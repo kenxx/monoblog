@@ -83,7 +83,8 @@ function Layout() {
   );
 }
 
-const router = createBrowserRouter([
+const router = createBrowserRouter(
+  [
   {
     element: (
       <AuthBridge>
@@ -104,7 +105,10 @@ const router = createBrowserRouter([
       { path: '*', element: guard(<Navigate to="/articles" replace />) },
     ],
   },
-]);
+  ],
+  // 后台由 Rust 服务托管在 /admin 下，basename 让刷新/深链正常工作
+  { basename: '/admin' },
+);
 
 /**
  * 后台 SPA 入口。使用 data router，以便编辑页的 useBlocker
