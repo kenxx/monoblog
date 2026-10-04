@@ -1,17 +1,11 @@
 /**
- * 后台 API client 骨架。
+ * 后台 API client（完整版）。
  *
- * 对应 Rust 侧 monoblog-api 的路由（见 crates/api/src/main.rs）：
- * - POST /api/admin/login  { password } -> { ok, expires_at }（Set-Cookie: session）
- * - POST /api/admin/logout
- * - GET  /api/admin/posts?status=&q=&limit=&offset= -> { posts, total }
- * - POST /api/admin/posts  （第 2 步接）
- * - GET/PUT/DELETE /api/admin/posts/:id  （第 2 步接）
- * - POST /api/admin/posts/:id/publish, /unpublish  （第 2 步接发布流水线）
- *
- * 会话靠 HttpOnly Cookie，fetch 必须带 credentials: 'include'。
- * 第 2 步在这里补全：文章增改删、发布/撤回、media 签名、相册、评论审核、
- * settings 读写、手动触发构建。
+ * 对应 Rust 侧 monoblog-api 的 /api/admin/* 路由（见 crates/api/src/main.rs）。
+ * 约定：
+ * - JSON 全部 snake_case；
+ * - 会话靠 HttpOnly Cookie，fetch 必须带 credentials: 'include'；
+ * - 任何请求返回 401 时，触发 setUnauthorizedHandler 注册的回调（App 里注册为跳登录页）。
  */
 
 export class ApiError extends Error {
@@ -24,21 +18,77 @@ export class ApiError extends Error {
   }
 }
 
+let unauthorizedHandler: (() => void) | null = null;
+
+/** 注册 401 全局处理（App 启动时注册为跳转 /login）。 */
+export function setUnauthorizedHandler(fn: (() => void) | null) {
+  unauthorizedHandler = fn;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    ...init,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      ...init,
+    });
+  } catch (err) {
+    throw new ApiError(0, `网络请求失败：${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (res.status === 401 && unauthorizedHandler) {
+    try {
+      unauthorizedHandler();
+    } catch {
+      /* 忽略回调自身异常 */
+    }
+  }
   if (res.status === 204) return undefined as T;
-  const data = (await res.json()) as unknown;
+  const text = await res.text();
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text) as unknown;
+    } catch {
+      data = text;
+    }
+  }
   if (!res.ok) {
     const msg =
-      (data as { error?: string } | null)?.error ?? `request failed: ${res.status}`;
+      (data as { error?: string } | null)?.error ??
+      (typeof data === 'string' && data.length > 0 ? data : null) ??
+      `请求失败（HTTP ${res.status}）`;
     throw new ApiError(res.status, msg);
   }
   return data as T;
 }
+
+function qs(params: Record<string, string | number | undefined>): string {
+  const s = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== '') s.set(k, String(v));
+  }
+  const str = s.toString();
+  return str ? `?${str}` : '';
+}
+
+/* ---------------- 文章 ---------------- */
+
+export interface TagDto {
+  id: number;
+  name: string;
+  slug: string;
+}
+
+export interface CategoryDto {
+  id: number;
+  name: string;
+  slug: string;
+  description: string;
+  sort_order: number;
+}
+
+export type PostStatus = 'draft' | 'published';
 
 export interface PostDto {
   id: number;
@@ -47,18 +97,143 @@ export interface PostDto {
   content_md: string;
   summary: string;
   category_id: number | null;
-  status: 'draft' | 'published';
+  status: PostStatus;
+  is_page: boolean;
+  nav_order: number;
+  comments_enabled: boolean;
   published_at: string | null;
+  created_at: string;
+  updated_at: string;
+  /** 详情接口返回 */
+  tags?: TagDto[];
+}
+
+export interface PostInput {
+  title: string;
+  slug?: string;
+  content_md?: string;
+  summary?: string;
+  category_id?: number | null;
+  tags?: number[];
+  comments_enabled?: boolean;
+  is_page?: boolean;
+  nav_order?: number;
+  status?: PostStatus;
+}
+
+export type PostPatch = Partial<PostInput>;
+
+export interface PostPageResult {
+  posts: PostDto[];
+  total: number;
+}
+
+/* ---------------- 媒体（图床） ---------------- */
+
+export interface MediaSignResult {
+  upload_url: string;
+  key: string;
+  public_url: string;
+  expires_in: number;
+}
+
+export interface MediaCompleteResult {
+  ok: boolean;
+  id?: number;
+  url?: string;
+}
+
+/* ---------------- 相册 ---------------- */
+
+export interface AlbumDto {
+  id: number;
+  name: string;
+  slug: string;
+  description: string;
+  cover_photo_id: number | null;
+  cover_url: string | null;
+  photo_count: number;
   created_at: string;
   updated_at: string;
 }
 
-export interface Page<T> {
-  posts: T[];
-  total: number;
+export interface PhotoDto {
+  id: number;
+  album_id: number;
+  s3_key: string;
+  url: string;
+  thumb_url: string | null;
+  caption: string;
+  taken_at: string | null;
+  sort_order: number;
+  created_at: string;
 }
 
+export interface AlbumInput {
+  name: string;
+  slug?: string;
+  description?: string;
+}
+
+export interface AddPhotoInput {
+  s3_key: string;
+  url: string;
+  thumb_url?: string;
+  caption?: string;
+  taken_at?: string;
+}
+
+/**
+ * 照片更新体。契约未明确字段，这里按 caption / taken_at / sort_order 发送，
+ * 若 Rust 侧不支持 sort_order，排序按钮会降级（见页面注释）。
+ */
+export interface PhotoPatch {
+  caption?: string;
+  taken_at?: string | null;
+  sort_order?: number;
+}
+
+/* ---------------- 评论 ---------------- */
+
+export type CommentStatus = 'pending' | 'approved' | 'rejected' | 'spam';
+
+export interface CommentDto {
+  id: number;
+  post_id: number;
+  post_title: string;
+  author_name: string;
+  content: string;
+  status: CommentStatus;
+  created_at: string;
+}
+
+export type CommentAction = 'approve' | 'reject' | 'spam';
+
+/* ---------------- 构建 ---------------- */
+
+export interface BuildResult {
+  ok: boolean;
+  duration_ms: number;
+  pages: number;
+  warnings: number;
+  log: string;
+}
+
+export interface BuildRecord {
+  id?: number;
+  started_at: string;
+  finished_at?: string | null;
+  duration_ms: number;
+  pages: number | null;
+  warnings: number | null;
+  ok: boolean;
+  log?: string;
+}
+
+/* ---------------- client ---------------- */
+
 export const adminApi = {
+  /* 会话 */
   login: (password: string) =>
     request<{ ok: boolean; expires_at: string }>('/admin/login', {
       method: 'POST',
@@ -67,14 +242,163 @@ export const adminApi = {
 
   logout: () => request<{ ok: boolean }>('/admin/logout', { method: 'POST' }),
 
-  listPosts: (params: { status?: string; q?: string; limit?: number; offset?: number } = {}) => {
-    const qs = new URLSearchParams();
-    if (params.status) qs.set('status', params.status);
-    if (params.q) qs.set('q', params.q);
-    qs.set('limit', String(params.limit ?? 20));
-    qs.set('offset', String(params.offset ?? 0));
-    return request<Page<PostDto>>(`/admin/posts?${qs.toString()}`);
-  },
+  /* 文章 */
+  listPosts: (
+    params: { status?: string; q?: string; limit?: number; offset?: number } = {},
+  ) =>
+    request<PostPageResult>(
+      `/admin/posts${qs({ status: params.status, q: params.q, limit: params.limit ?? 20, offset: params.offset ?? 0 })}`,
+    ),
+
+  createPost: (input: PostInput) =>
+    request<PostDto>('/admin/posts', { method: 'POST', body: JSON.stringify(input) }),
 
   getPost: (id: number) => request<PostDto>(`/admin/posts/${id}`),
+
+  updatePost: (id: number, patch: PostPatch) =>
+    request<PostDto>(`/admin/posts/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(patch),
+    }),
+
+  deletePost: (id: number) =>
+    request<void>(`/admin/posts/${id}`, { method: 'DELETE' }),
+
+  publishPost: (id: number) =>
+    request<PostDto>(`/admin/posts/${id}/publish`, { method: 'POST' }),
+
+  unpublishPost: (id: number) =>
+    request<PostDto>(`/admin/posts/${id}/unpublish`, { method: 'POST' }),
+
+  /** 导航页（is_page 文章） */
+  listPages: () => request<{ posts: PostDto[] }>('/admin/pages'),
+
+  /* 分类 */
+  listCategories: () => request<{ categories: CategoryDto[] }>('/admin/categories'),
+
+  createCategory: (input: { name: string; slug?: string; description?: string; sort_order?: number }) =>
+    request<CategoryDto>('/admin/categories', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  updateCategory: (
+    id: number,
+    patch: { name?: string; slug?: string; description?: string; sort_order?: number },
+  ) =>
+    request<CategoryDto>(`/admin/categories/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(patch),
+    }),
+
+  deleteCategory: (id: number) =>
+    request<void>(`/admin/categories/${id}`, { method: 'DELETE' }),
+
+  /* 标签 */
+  listTags: () => request<{ tags: TagDto[] }>('/admin/tags'),
+
+  createTag: (input: { name: string; slug?: string }) =>
+    request<TagDto>('/admin/tags', { method: 'POST', body: JSON.stringify(input) }),
+
+  updateTag: (id: number, patch: { name?: string; slug?: string }) =>
+    request<TagDto>(`/admin/tags/${id}`, { method: 'PUT', body: JSON.stringify(patch) }),
+
+  deleteTag: (id: number) => request<void>(`/admin/tags/${id}`, { method: 'DELETE' }),
+
+  mergeTags: (from_id: number, to_id: number) =>
+    request<{ ok: boolean }>('/admin/tags/merge', {
+      method: 'POST',
+      body: JSON.stringify({ from_id, to_id }),
+    }),
+
+  /* 媒体（图床） */
+  signMedia: (input: { filename: string; content_type: string; kind: string }) =>
+    request<MediaSignResult>('/admin/media/sign', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  completeMedia: (input: { key: string; url: string; kind: string; size: number }) =>
+    request<MediaCompleteResult>('/admin/media/complete', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  /* 相册 */
+  listAlbums: () => request<{ albums: AlbumDto[] }>('/admin/albums'),
+
+  createAlbum: (input: AlbumInput) =>
+    request<AlbumDto>('/admin/albums', { method: 'POST', body: JSON.stringify(input) }),
+
+  updateAlbum: (id: number, patch: Partial<AlbumInput>) =>
+    request<AlbumDto>(`/admin/albums/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(patch),
+    }),
+
+  deleteAlbum: (id: number) => request<void>(`/admin/albums/${id}`, { method: 'DELETE' }),
+
+  listPhotos: (albumId: number) =>
+    request<{ photos: PhotoDto[] }>(`/admin/albums/${albumId}/photos`),
+
+  addPhoto: (albumId: number, input: AddPhotoInput) =>
+    request<PhotoDto>(`/admin/albums/${albumId}/photos`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  updatePhoto: (id: number, patch: PhotoPatch) =>
+    request<PhotoDto>(`/admin/photos/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(patch),
+    }),
+
+  deletePhoto: (id: number) => request<void>(`/admin/photos/${id}`, { method: 'DELETE' }),
+
+  setAlbumCover: (albumId: number, photo_id: number) =>
+    request<{ ok: boolean }>(`/admin/albums/${albumId}/cover`, {
+      method: 'POST',
+      body: JSON.stringify({ photo_id }),
+    }),
+
+  /* 评论 */
+  listComments: (status?: string) =>
+    request<{ comments: CommentDto[] }>(`/admin/comments${qs({ status })}`),
+
+  approveComment: (id: number) =>
+    request<{ ok: boolean }>(`/admin/comments/${id}/approve`, { method: 'POST' }),
+
+  rejectComment: (id: number) =>
+    request<{ ok: boolean }>(`/admin/comments/${id}/reject`, { method: 'POST' }),
+
+  spamComment: (id: number) =>
+    request<{ ok: boolean }>(`/admin/comments/${id}/spam`, { method: 'POST' }),
+
+  batchComments: (ids: number[], action: CommentAction) =>
+    request<{ ok: boolean }>('/admin/comments/batch', {
+      method: 'POST',
+      body: JSON.stringify({ ids, action }),
+    }),
+
+  /* 设置 */
+  getSettings: async (): Promise<Record<string, string>> => {
+    const data = await request<Record<string, string> | { settings: Record<string, string> }>(
+      '/admin/settings',
+    );
+    if (data && typeof data === 'object' && 'settings' in data && typeof data.settings === 'object') {
+      return data.settings as Record<string, string>;
+    }
+    return (data ?? {}) as Record<string, string>;
+  },
+
+  saveSettings: (settings: Record<string, string>) =>
+    request<{ ok: boolean }>('/admin/settings', {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    }),
+
+  /* 构建 */
+  triggerBuild: () => request<BuildResult>('/admin/build', { method: 'POST' }),
+
+  listBuilds: () => request<{ builds: BuildRecord[] }>('/admin/builds'),
 };

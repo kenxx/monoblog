@@ -6,3 +6,384 @@
  * 第 4 步（阅读增强）时，表格/代码块/mermaid 的自定义样式也加在这里，
  * 与 markdown.ts 里的 rehype 插件输出的 class 保持一致。
  */
+
+/* ================= 阅读增强样式（与 lib/markdown.ts 的输出 class 对应） ================= */
+
+/* ---- 表格：滚动容器 + 斑马纹 + 可排序表头 ---- */
+.table-scroll {
+  overflow-x: auto;
+  margin: 1.25em 0;
+  border: 1px solid var(--color-neutral-200);
+  border-radius: 0.5rem;
+}
+@media (prefers-color-scheme: dark) {
+  .table-scroll {
+    border-color: var(--color-neutral-800);
+  }
+}
+.table-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  margin: 0;
+}
+.table-scroll th,
+.table-scroll td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--color-neutral-200);
+  text-align: left;
+  white-space: nowrap;
+}
+@media (prefers-color-scheme: dark) {
+  .table-scroll th,
+  .table-scroll td {
+    border-bottom-color: var(--color-neutral-800);
+  }
+}
+.table-scroll thead th {
+  background: var(--color-neutral-50);
+  font-weight: 600;
+}
+@media (prefers-color-scheme: dark) {
+  .table-scroll thead th {
+    background: var(--color-neutral-900);
+  }
+}
+.table-scroll tbody tr:nth-child(even) {
+  background: var(--color-neutral-50);
+}
+@media (prefers-color-scheme: dark) {
+  .table-scroll tbody tr:nth-child(even) {
+    background: color-mix(in srgb, var(--color-neutral-900) 60%, transparent);
+  }
+}
+.table-scroll tbody tr:last-child td {
+  border-bottom: none;
+}
+th[data-sortable] {
+  cursor: pointer;
+  user-select: none;
+}
+th[data-sortable]:hover {
+  background: var(--color-neutral-100);
+}
+@media (prefers-color-scheme: dark) {
+  th[data-sortable]:hover {
+    background: var(--color-neutral-800);
+  }
+}
+th[data-sortable]::after {
+  content: ' ⇅';
+  opacity: 0.4;
+  font-weight: 400;
+}
+th[aria-sort='ascending']::after {
+  content: ' ↑';
+  opacity: 1;
+}
+th[aria-sort='descending']::after {
+  content: ' ↓';
+  opacity: 1;
+}
+
+/* ---- 代码块：容器 / 头部 / 语言标签 / 按钮 / 折叠 ---- */
+.code-block {
+  margin: 1.25em 0;
+  border: 1px solid var(--color-neutral-200);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: var(--color-neutral-50);
+}
+@media (prefers-color-scheme: dark) {
+  .code-block {
+    border-color: var(--color-neutral-800);
+    background: #0c0c0e;
+  }
+}
+.code-block pre {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+}
+.code-block code {
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+.code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.375rem 0.75rem;
+  border-bottom: 1px solid var(--color-neutral-200);
+  background: var(--color-neutral-100);
+}
+@media (prefers-color-scheme: dark) {
+  .code-head {
+    border-bottom-color: var(--color-neutral-800);
+    background: var(--color-neutral-900);
+  }
+}
+.code-lang {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-neutral-500);
+  text-transform: lowercase;
+}
+.code-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+.code-copy,
+.code-fold {
+  font-size: 0.75rem;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--color-neutral-300);
+  border-radius: 0.375rem;
+  background: white;
+  color: var(--color-neutral-600);
+  cursor: pointer;
+}
+.code-copy:hover,
+.code-fold:hover {
+  border-color: var(--color-sky-500);
+  color: var(--color-sky-700);
+}
+@media (prefers-color-scheme: dark) {
+  .code-copy,
+  .code-fold {
+    border-color: var(--color-neutral-700);
+    background: var(--color-neutral-800);
+    color: var(--color-neutral-300);
+  }
+}
+.code-block.code-collapsed pre {
+  max-height: 12rem;
+  overflow: hidden;
+  position: relative;
+}
+.code-block.code-collapsed pre::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 3rem;
+  background: linear-gradient(to bottom, transparent, var(--color-neutral-50));
+}
+@media (prefers-color-scheme: dark) {
+  .code-block.code-collapsed pre::after {
+    background: linear-gradient(to bottom, transparent, #0c0c0e);
+  }
+}
+
+/* ---- highlight.js token 主题（浅色 / 深色）---- */
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-built_in { color: #7c3aed; }
+.hljs-string,
+.hljs-regexp { color: #047857; }
+.hljs-number,
+.hljs-literal { color: #b45309; }
+.hljs-comment,
+.hljs-quote { color: #6b7280; font-style: italic; }
+.hljs-title,
+.hljs-title-function_,
+.hljs-section { color: #1d4ed8; }
+.hljs-title-class_,
+.hljs-type { color: #0e7490; }
+.hljs-attr,
+.hljs-attribute,
+.hljs-variable,
+.hljs-template-variable { color: #be123c; }
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class { color: #15803d; }
+.hljs-symbol,
+.hljs-bullet,
+.hljs-link { color: #0369a1; }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 700; }
+.hljs-addition { color: #15803d; }
+.hljs-deletion { color: #be123c; }
+@media (prefers-color-scheme: dark) {
+  .hljs-keyword,
+  .hljs-selector-tag,
+  .hljs-built_in { color: #c4b5fd; }
+  .hljs-string,
+  .hljs-regexp { color: #6ee7b7; }
+  .hljs-number,
+  .hljs-literal { color: #fcd34d; }
+  .hljs-comment,
+  .hljs-quote { color: #9ca3af; }
+  .hljs-title,
+  .hljs-title-function_,
+  .hljs-section { color: #93c5fd; }
+  .hljs-title-class_,
+  .hljs-type { color: #67e8f9; }
+  .hljs-attr,
+  .hljs-attribute,
+  .hljs-variable,
+  .hljs-template-variable { color: #fda4af; }
+  .hljs-name,
+  .hljs-selector-id,
+  .hljs-selector-class { color: #86efac; }
+  .hljs-symbol,
+  .hljs-bullet,
+  .hljs-link { color: #7dd3fc; }
+}
+
+/* ---- Mermaid 内联 SVG ---- */
+.mermaid-diagram {
+  margin: 1.25em 0;
+  overflow-x: auto;
+  text-align: center;
+}
+.mermaid-diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+.mermaid-fallback {
+  border: 1px dashed var(--color-amber-500);
+}
+
+/* ---- 文章目录 ---- */
+.toc {
+  border: 1px solid var(--color-neutral-200);
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  background: var(--color-neutral-50);
+}
+@media (prefers-color-scheme: dark) {
+  .toc {
+    border-color: var(--color-neutral-800);
+    background: var(--color-neutral-900);
+  }
+}
+.toc-title {
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+.toc ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.toc-level-3 { padding-left: 1rem; }
+.toc-level-4 { padding-left: 2rem; }
+.toc-level-5 { padding-left: 3rem; }
+.toc-level-6 { padding-left: 4rem; }
+.toc a {
+  color: var(--color-neutral-600);
+  text-decoration: none;
+}
+.toc a:hover {
+  color: var(--color-sky-700);
+  text-decoration: underline;
+}
+@media (prefers-color-scheme: dark) {
+  .toc a { color: var(--color-neutral-400); }
+}
+
+/* ---- 评论区 ---- */
+.comments-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+.comments-items {
+  list-style: none;
+  margin: 0 0 2rem 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.comments-item {
+  border: 1px solid var(--color-neutral-200);
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+}
+@media (prefers-color-scheme: dark) {
+  .comments-item { border-color: var(--color-neutral-800); }
+}
+.comments-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.375rem;
+}
+.comments-author {
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+.comments-date {
+  font-size: 0.75rem;
+  color: var(--color-neutral-500);
+}
+.comments-content {
+  font-size: 0.9375rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.comments-empty {
+  color: var(--color-neutral-500);
+  font-size: 0.875rem;
+  margin-bottom: 2rem;
+}
+.comments-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 36rem;
+}
+.comments-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.comments-input {
+  border: 1px solid var(--color-neutral-300);
+  border-radius: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  background: white;
+  color: inherit;
+}
+@media (prefers-color-scheme: dark) {
+  .comments-input {
+    border-color: var(--color-neutral-700);
+    background: var(--color-neutral-900);
+  }
+}
+.comments-submit {
+  align-self: flex-start;
+  padding: 0.5rem 1.25rem;
+  border-radius: 0.375rem;
+  background: var(--color-sky-600);
+  color: white;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.comments-submit:hover:not(:disabled) {
+  background: var(--color-sky-700);
+}
+.comments-submit:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.comments-status {
+  font-size: 0.875rem;
+  color: var(--color-emerald-700);
+}
+.comments-status.comments-error {
+  color: var(--color-red-600);
+}

@@ -3,47 +3,51 @@
 个人博客系统（单人自用）：Rust 底座 + React 预渲染静态前台 + SPA 写作后台。
 计划书见 `~/workspace/your_files/blog-system-plan/blog-system-plan.pdf`。
 
-当前为**第 1 步：地基**——SQLite 建表、单账号登录、文章 CRUD 最小集、
-内容导出 + 静态站构建。P1/P2（标签页、分类页、时间轴、评论、相册、Mermaid、
-搜索等）一律不在本步范围。
+## 一句话
 
-> 说明：第 1 步曾用手写 Rust 模板做 SSG（`crates/ssg`），后按需求改为
-> 现代前端管线（Vite + React + TypeScript + TailwindCSS），旧代码已删除
-> （git 历史可查）。Rust 侧现在只负责导出 JSON，页面由 React 在构建时预渲染。
+- **公开站**：构建期生成的**多页静态站**（非 SPA），Vite + React + TS + Tailwind，
+  Markdown 在构建时经 remark/rehype 渲染（含表格增强、Mermaid 转 SVG、代码高亮）。
+- **后台**：SPA 写作台（`/admin`，由 Rust 服务托管），Markdown 编辑 + 实时预览、
+  图片粘贴直传 S3、一键发布。
+- **Rust**：Axum API（管理/评论/上传签名/构建触发）+ SQLite + 内容导出 JSON。
+- **评论**：自建，站点级总开关默认**关闭**，可逐篇文章开启，人工审核后展示。
+- **相册**：独立于文章，后台上传管理，前台三级浏览页。
 
 ## 目录结构
 
 ```
 monoblog/
-├── Cargo.toml              # workspace（成员：core / api / export）
+├── Cargo.toml              # workspace（core / api / export）
+├── scripts/publish.sh      # 一键发布：export → vite build → 同步 S3 →（可选）刷 CDN
 ├── crates/
-│   ├── core/               # 数据模型、SQLite 访问、Markdown 渲染（Rust 侧）
-│   │   ├── migrations/     # sqlx 迁移：0001_init.sql
-│   │   └── src/            # lib/db/models/posts/auth/markdown
-│   ├── api/                # Axum 后台 API（monoblog-api）：登录/文章 CRUD/发布
-│   └── export/             # 内容导出（monoblog-export）：已发布文章/分类/标签 -> JSON
-└── web/                    # 前端（Vite + React 19 + TS strict + Tailwind v4）
-    ├── package.json        # npm run build = export → prerender → vite build → fixup
-    ├── vite.config.ts      # 公开站 MPA 构建（预渲染 HTML 为入口）
-    ├── vite.admin.config.ts# 后台 SPA 构建/开发
-    ├── admin.html          # 后台 SPA 入口
+│   ├── core/               # 数据模型、SQLite 访问、S3 SigV4 presign、Markdown(Rust 侧已废弃)
+│   │   ├── migrations/     # 0001_init.sql / 0002_p2.sql（albums/photos/comments/media/settings）
+│   │   └── src/            # db/models/posts/auth/categories/tags/comments/albums/media/settings/s3/slug
+│   ├── api/                # monoblog-api：Axum 服务（管理 API + 公开评论 API + 托管后台 SPA）
+│   └── export/             # monoblog-export：已发布内容 → web/src/content/content.json（v2）
+└── web/                    # 前端（Vite 8 + React 19 + TS strict + Tailwind v4）
+    ├── vite.config.ts      # 公开站 MPA 构建
+    ├── vite.admin.config.ts# 后台 SPA 构建 → dist-admin/
+    ├── admin.html
     ├── src/
-    │   ├── main.css        # Tailwind 入口（+ typography）
+    │   ├── main.css
     │   ├── content/        # content.json（构建时生成，gitignored）
-    │   ├── lib/            # content.ts（类型）/ markdown.ts（remark/rehype 管线）
-    │   ├── components/     # Layout 等公开站组件
-    │   ├── pages/          # HomePage / PostPage（构建时预渲染）
-    │   └── admin/          # 后台 SPA：main/App/路由/页面占位/api client 骨架
+    │   ├── lib/           # content.ts（v2 类型）/ markdown.ts（构建时渲染管线）/ mermaid-node.ts
+    │   ├── components/     # Layout 等
+    │   ├── pages/          # HomePage / PostPage / ArchivePage / TagPage / CategoryPage / AlbumPages…
+    │   ├── comments.ts     # 评论岛（仅评论开启的文章页注入）
+    │   ├── enhancements/   # table-sort.ts / code-tools.ts（渐进增强小脚本，按需注入）
+    │   └── admin/          # 后台 SPA：路由守卫/写作台/内容管理/相册/评论审核/设置/发布
     └── scripts/
-        ├── prerender.tsx   # React → 静态 HTML（.prerender/）
-        └── fixup.mjs       # 构建后处理：dist/.prerender/* 上移到 dist/
+        ├── prerender.tsx     # 薄入口
+        ├── prerender-lib.tsx # buildSite：content.json → .prerender/**.html + feed.xml + sitemap.xml
+        └── fixup.mjs         # 构建后处理：产物上移到 dist/
 ```
 
 ## 前置要求
 
-- Rust stable（`rustup` 安装）
-- C 编译器（gcc，用于编译 sqlx 内置的 SQLite）
-- Node.js 18+（`node --version` 检查）
+- Rust stable（`rustup`）+ C 编译器（sqlx 内置 SQLite 需要）
+- Node.js 18+
 
 ## 后端（Rust）
 
@@ -51,7 +55,7 @@ monoblog/
 cd ~/workspace/monoblog
 cargo build
 
-# 首次启动：设置管理员口令（>= 8 位），自动建库 + 建表 + 播种账号
+# 首次启动：设置管理员口令（>= 8 位），自动建库 + 跑迁移 + 播种账号
 ADMIN_PASSWORD='你的口令' ./target/debug/monoblog-api
 ```
 
@@ -59,11 +63,22 @@ ADMIN_PASSWORD='你的口令' ./target/debug/monoblog-api
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `DATABASE_URL` | `sqlite:monoblog.db` | SQLite 路径（相对当前目录） |
+| `DATABASE_URL` | `sqlite:monoblog.db` | SQLite 路径 |
 | `ADMIN_PASSWORD` | 无 | 仅首次启动播种账号时需要 |
 | `PORT` | `3000` | 监听端口 |
+| `S3_BUCKET` | 无 | 图床/站点桶（未设则上传签名接口 503，构建同步跳过） |
+| `S3_REGION` | `us-east-1` | |
+| `S3_ACCESS_KEY` / `S3_SECRET_KEY` | 无 | S3 凭证（只放环境变量/secret 管理，不进代码） |
+| `S3_ENDPOINT` | 无 | 可选，兼容 S3 协议的对象存储 |
+| `S3_PUBLIC_BASE` | `https://{bucket}.s3.{region}.amazonaws.com` | 公开访问基地址 |
+| `PUBLISH_SCRIPT` | 自动查找 `scripts/publish.sh` | 一键发布脚本路径覆盖 |
+| `MONOBLOG_DB` | （publish.sh 透传） | 发布时导出用的库 |
 
-登录限速：同一 IP 5 分钟内超过 10 次登录尝试会收到 429。
+登录限速：同一 IP 5 分钟内超过 10 次登录尝试 → 429。
+评论提交限频：同一 IP 每小时最多 10 条；内容 ≤ 2000 字、链接数 ≤ 3。
+
+后台 SPA 访问：`http://localhost:3000/admin/`（由 API 进程托管 `web/dist-admin`，
+需先 `cd web && npm run build:admin`）。
 
 ## 前端构建（发布流程）
 
@@ -71,98 +86,88 @@ ADMIN_PASSWORD='你的口令' ./target/debug/monoblog-api
 cd web
 npm install
 
-# 一条命令走完：Rust 导出 JSON → React 预渲染 → Vite 打包 → dist/
-# 默认读 ../monoblog.db；用 MONOBLOG_DB 环境变量可换库
-npm run build
+# 一条命令：Rust 导出 JSON → React 预渲染 → Vite 打包 → dist/
+# 默认读 ../monoblog.db；MONOBLOG_DB 可换库；BUILD_SITE_URL 给 feed/sitemap 用域名
+MONOBLOG_DB=/path/to.db BUILD_SITE_URL=https://example.com npm run build
 ```
 
-产物在 `web/dist/`：`index.html`、`posts/<slug>/index.html`、
-`assets/main-[hash].css`。v1 无客户端 JS，CSS 带内容哈希（可配 immutable 缓存）。
+产物在 `web/dist/`：首页（含分页 `/page/2/`…）、`posts/<slug>/`、`tags/`、
+`categories/`、`/archive/`（时间轴）、`/pages/<slug>/`（自定义导航页）、
+`/albums/` 三级、`feed.xml`、`sitemap.xml`。
 
-分步执行（排查用）：
+渲染特性（全部构建时完成，默认**零客户端 JS**；只有表格排序、代码复制/折叠、
+评论区这三处按需注入极小脚本做渐进增强）：
+
+- 表格：横向滚动容器、斑马纹、可排序表头
+- Mermaid：构建期转内联 SVG（失败则退化为代码块 + 构建警告，不中断）
+- 代码：构建期高亮、语言标签、复制按钮、>30 行折叠
+- 外链自动 `rel="noopener"`、标题锚点、文章目录 TOC
+
+## 一键发布
+
+后台「设置」页点「一键发布」，或：
 
 ```bash
-npm run export      # cargo run monoblog-export → src/content/content.json
-npm run prerender   # tsx：React 预渲染 → .prerender/
-npx vite build      # MPA 打包（需先 prerender）
-node scripts/fixup.mjs
+MONOBLOG_DB=/path/to.db SYNC_CMD='rsync -av web/dist/ user@host:/var/www/' ./scripts/publish.sh
 ```
 
-其他：
+流程：export → `npm run build` → 同步 `web/dist`（`SYNC_CMD` 优先，否则
+`aws s3 sync web/dist s3://$S3_BUCKET/site/ --delete`，未配则跳过）→
+`PURGE_CMD`（可选，CDN 刷新钩子）。每次构建写 `PAGES=n` / `WARNINGS=n`，
+API 记入 `build:last` / `build:history`（保留 20 条），后台可查。
 
-```bash
-npm run typecheck   # tsc --noEmit
-npm run build:admin # 后台 SPA → dist-admin/（第 2 步由 Rust 服务托管）
-npm run dev:admin   # 后台开发服务器（HMR）
-```
+## 接口一览
 
-## 设计要点
-
-- **Markdown 是唯一真相源**：`content.json` 里只放原文，渲染发生在前端构建时
-  （`src/lib/markdown.ts`，remark/rehype）。表格增强 / Mermaid / 代码高亮的
-  扩展点已在该文件里标好，是第 4 步的事。
-- **公开站非 SPA**：React 只在构建时把页面渲染成静态 HTML，线上不跑 JS
-  （后台 SPA 除外，它是独立入口 `admin.html`）。
-- **API client 骨架**在 `src/admin/api/client.ts`，路由与占位页在
-  `src/admin/pages/`，完整编辑器是第 2 步的事。
-
-## 走通验证（curl，后端）
-
-```bash
-# 1. 健康检查
-curl localhost:3000/healthz
-
-# 2. 登录（错误口令应 401）
-curl -i -c /tmp/jar -X POST localhost:3000/api/admin/login \
-  -H 'Content-Type: application/json' -d '{"password":"你的口令"}'
-# → 200，并返回 Set-Cookie: session=...; HttpOnly
-
-# 3. 新建草稿
-curl -b /tmp/jar -X POST localhost:3000/api/admin/posts \
-  -H 'Content-Type: application/json' \
-  -d '{"title":"你好，monoblog","content_md":"# 第一篇\n\nHello **world**!","summary":"开篇"}'
-# → 201，记住返回的 id
-
-# 4. 发布（把 <id> 换成上一步的）
-curl -b /tmp/jar -X POST localhost:3000/api/admin/posts/<id>/publish
-
-# 5. 导出 + 构建静态站并查看
-cd web && npm run build
-python3 -m http.server -d dist 8000
-# 浏览器打开 http://localhost:8000/ 应看到文章列表，点进去是正文页
-```
-
-## 接口一览（需登录会话，除登录外）
+管理 API（`/api/admin/*`，需登录会话；JSON snake_case）：
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | /api/admin/login | 登录，限速 |
-| POST | /api/admin/logout | 登出（清会话 + 清 Cookie） |
-| GET | /api/admin/posts?status=&q=&limit=&offset= | 列表 |
-| POST | /api/admin/posts | 新建（title 必填；slug 可选，不给则自动生成） |
-| GET | /api/admin/posts/{id} | 详情 |
-| PUT | /api/admin/posts/{id} | 更新（slug 发布后不可改） |
-| DELETE | /api/admin/posts/{id} | 硬删除 |
-| POST | /api/admin/posts/{id}/publish | 发布（draft → published） |
-| POST | /api/admin/posts/{id}/unpublish | 撤回（published → draft） |
-| GET | /healthz | 健康检查（公开） |
+| POST | /api/admin/login · /api/admin/logout | 单账号登录/登出（限速） |
+| GET/POST | /api/admin/posts | 列表（status/q/分页）· 新建 |
+| GET/PUT/DELETE | /api/admin/posts/:id | 详情（含 tags）· 更新 · 硬删除 |
+| POST | /api/admin/posts/:id/publish · /unpublish | 发布/撤回 |
+| GET | /api/admin/pages | 导航页（is_page=1）列表 |
+| GET/POST · PUT/DELETE | /api/admin/categories[/:id] | 分类管理 |
+| GET/POST · PUT/DELETE | /api/admin/tags[/:id] | 标签管理 |
+| POST | /api/admin/tags/merge | 标签合并 {from_id,to_id} |
+| POST | /api/admin/media/sign | S3 presigned PUT（未配 S3 → 503） |
+| POST | /api/admin/media/complete | 上传后登记 |
+| GET/POST · PUT/DELETE | /api/admin/albums[/:id] | 相册管理 |
+| GET/POST | /api/admin/albums/:id/photos | 照片列表/登记 |
+| PUT/DELETE | /api/admin/photos/:id | 改说明/排序/移动相册/删除 |
+| POST | /api/admin/albums/:id/cover | 设封面 |
+| GET | /api/admin/comments?status= | 审核队列（含 post_title） |
+| POST | /api/admin/comments/:id/approve\|reject\|spam | 审核 |
+| POST | /api/admin/comments/batch | 批量 {ids,action} |
+| GET/PUT | /api/admin/settings | 站点设置（5 键白名单） |
+| POST · GET | /api/admin/build · /api/admin/builds | 触发构建/构建历史 |
+
+公开 API：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | /api/public/posts/:slug/comments | 已通过评论（未开启则 404） |
+| POST | /api/public/posts/:slug/comments | 提交（pending，不回显） |
+
+## 测试
+
+```bash
+cargo test        # 36 个：鉴权/限速、文章 CRUD、发布/撤回、分类标签、评论提交+审核、相册、export v2
+cd web && npm test  # 36 个：markdown 渲染、页面组件、prerender 产物、评论岛
+cd web && npx tsc --noEmit
+```
 
 ## 约定（来自计划书，不再讨论）
 
-- 只按 SQLite 写普通 SQL，不做跨库抽象层；SQL 无方言依赖。
-- 时间一律存 UTC ISO8601 文本（如 `2026-10-04T05:30:00Z`），时间计算放在 Rust 侧。
-- 主键自增整数；slug 唯一、发布后锁定（改名需求走 P2 的重定向）。
-- 会话只存 token 的 SHA-256；Cookie 为 HttpOnly。
-- 删除为硬删除，靠备份兜底（备份为 P2/运维项）。
+- 只按 SQLite 写普通 SQL，不做跨库抽象层；时间一律存 UTC ISO8601 文本，时间计算放 Rust 侧。
+- 主键自增整数；slug 唯一、发布后锁定；删除为硬删除，靠备份兜底。
+- 会话只存 token 的 SHA-256；Cookie HttpOnly；评论只存 IP 的 SHA-256。
+- Markdown 是唯一真相源：库里只存原文，HTML 永远是构建时派生产物。
 
-## 后续步骤（下一步，第 2 步）
+## 已知限制
 
-按计划书第 11 章实施路线：
-
-1. **写作闭环**：SPA 后台写作台（编辑器 + 实时预览）、图片粘贴直传 S3、
-   一键发布流水线（构建 → 同步 S3 → 刷 CDN）与构建日志。
-2. **内容形状**：分类/标签管理 API + 聚合页、时间轴、自定义导航页、RSS/sitemap。
-3. **阅读增强**：表格增强、Mermaid、代码高亮与复制、标题目录锚点。
-4. **相册与评论**：独立相册全链路；评论（默认关闭、逐篇开启、审核队列）。
-
-生长点（第一版不实现）：站内搜索、PostgreSQL 迁移、换主题。
+- S3 相关（上传签名、发布同步、CDN 刷新）需用户配置凭证/命令后才真实可用；
+  未配置时上传明确 503、构建同步跳过，功能可编译可跑。
+- Mermaid 在 Node 构建期的文本度量是启发式的，复杂图表版式可能与浏览器略有出入。
+- 相册单张页直接用原图 URL（无中间"大图预览"档），点击即原图。
+- 公开站评论区、表格排序、代码复制是仅有的三处客户端 JS（渐进增强），其余页面零 JS。
