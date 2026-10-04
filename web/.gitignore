@@ -1,0 +1,14 @@
+# 依赖
+node_modules/
+
+# 构建产物
+dist/
+dist-admin/
+.prerender/
+
+# 内容导出（构建时由 monoblog-export 生成，不要提交）
+src/content/content.json
+
+# 环境变量
+*.local
+.env

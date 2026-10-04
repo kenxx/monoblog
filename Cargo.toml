@@ -1,10 +1,12 @@
 [workspace]
-members = ["crates/core", "crates/api", "crates/ssg"]
+members = ["crates/core", "crates/api", "crates/export"]
 resolver = "2"
 
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
 
-# monoblog: 个人博客系统（Rust 底座 + SSG 前台 + SPA 后台）
-# 第 1 步：地基 —— SQLite + 登录 + 文章 CRUD + SSG
+# monoblog: 个人博客系统（Rust 底座 + React 预渲染前台 + SPA 后台）
+# 第 1 步：地基 —— SQLite + 登录 + 文章 CRUD
+# 前端：第 1 步重做 —— Rust 只导出 JSON（monoblog-export），页面由 web/ 的
+# React 在构建时预渲染为静态 HTML（手写模板的 crates/ssg 已删除，见 git 历史）

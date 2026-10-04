@@ -1,0 +1,8 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+/*
+ * 主题与排版微调集中在这里。
+ * 第 4 步（阅读增强）时，表格/代码块/mermaid 的自定义样式也加在这里，
+ * 与 markdown.ts 里的 rehype 插件输出的 class 保持一致。
+ */
