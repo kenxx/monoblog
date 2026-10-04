@@ -1,0 +1,14 @@
+[package]
+name = "monoblog-ssg"
+version.workspace = true
+edition.workspace = true
+description = "monoblog 静态站生成器：读出已发布文章，渲染 Markdown，输出静态 HTML"
+
+[[bin]]
+name = "monoblog-ssg"
+path = "src/main.rs"
+
+[dependencies]
+monoblog-core = { path = "../core" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+anyhow = "1"

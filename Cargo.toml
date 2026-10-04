@@ -1,0 +1,10 @@
+[workspace]
+members = ["crates/core", "crates/api", "crates/ssg"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+# monoblog: 个人博客系统（Rust 底座 + SSG 前台 + SPA 后台）
+# 第 1 步：地基 —— SQLite + 登录 + 文章 CRUD + SSG

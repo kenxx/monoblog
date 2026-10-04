@@ -1,0 +1,17 @@
+[package]
+name = "monoblog-core"
+version.workspace = true
+edition.workspace = true
+description = "monoblog 核心：数据模型、SQLite 访问、Markdown 渲染"
+
+[dependencies]
+sqlx = { version = "0.8", features = ["sqlite", "runtime-tokio", "macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+pulldown-cmark = "0.12"
+argon2 = "0.5"
+rand = "0.8"
+hex = "0.4"
+sha2 = "0.10"
+chrono = "0.4"
+serde = { version = "1", features = ["derive"] }
+thiserror = "1"
