@@ -24,7 +24,7 @@ export function AlbumIndexPage({
       ) : (
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           {albums.map((a) => {
-            const cover = a.coverUrl ?? a.photos[0]?.thumbUrl;
+            const cover = a.coverUrl || a.photos[0]?.thumbUrl || a.photos[0]?.url;
             return (
               <li key={a.id}>
                 <a href={`/albums/${a.slug}/`} className="group block">
@@ -90,7 +90,7 @@ export function AlbumPage({
                 className="block overflow-hidden rounded-lg bg-neutral-100 dark:bg-neutral-900"
               >
                 <img
-                  src={p.thumbUrl}
+                  src={p.thumbUrl || p.url}
                   alt={p.caption || `照片 ${p.id}`}
                   loading="lazy"
                   className="aspect-square h-full w-full object-cover transition hover:scale-105"
