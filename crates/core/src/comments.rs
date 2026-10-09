@@ -74,16 +74,17 @@ pub async fn submit_comment(
     }
 
     // 限频：同一 IP 最近 1 小时内的提交数。
+    // 先取得写锁，确保并发请求不能同时通过配额检查。
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     let hash = ip_hash(ip);
     let since = (chrono::Utc::now() - chrono::Duration::hours(1))
         .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
-    let n: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM comments WHERE ip_hash = ? AND created_at > ?",
-    )
-    .bind(&hash)
-    .bind(&since)
-    .fetch_one(pool)
-    .await?;
+    let n: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM comments WHERE ip_hash = ? AND created_at > ?")
+            .bind(&hash)
+            .bind(&since)
+            .fetch_one(&mut *tx)
+            .await?;
     if n >= MAX_PER_HOUR_PER_IP {
         return Err(Error::RateLimited(
             "too many comments from this IP, try again later".into(),
@@ -101,10 +102,13 @@ pub async fn submit_comment(
     .bind(content)
     .bind(&hash)
     .bind(&now)
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
 
-    get_comment(pool, result.last_insert_rowid())
+    let id = result.last_insert_rowid();
+    tx.commit().await?;
+
+    get_comment(pool, id)
         .await?
         .ok_or(Error::InvalidInput("comment vanished after insert".into()))
 }
@@ -169,17 +173,23 @@ pub async fn batch_set_status(
     if ids.is_empty() {
         return Ok(0);
     }
-    // 普通 SQL 拼 IN 列表（id 均为 i64，安全）。
-    let placeholders = ids.iter().map(|_| "?").collect::<Vec<_>>().join(",");
-    let sql = format!(
-        "UPDATE comments SET status = ? WHERE id IN ({placeholders})"
-    );
-    let mut q = sqlx::query(&sql).bind(status.as_str());
-    for id in ids {
-        q = q.bind(id);
+    let mut seen = std::collections::HashSet::new();
+    let ids: Vec<i64> = ids.iter().copied().filter(|id| seen.insert(*id)).collect();
+    // 小批量查询避免超出 SQLite 的参数上限；去重确保跨批次也只计数一次。
+    let mut tx = pool.begin().await?;
+    let mut updated = 0;
+    for batch in ids.chunks(500) {
+        let placeholders = batch.iter().map(|_| "?").collect::<Vec<_>>().join(",");
+        let sql = format!("UPDATE comments SET status = ? WHERE id IN ({placeholders})");
+        // 动态部分只有 ? 占位符，全部外部值通过 bind 传入。
+        let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str())).bind(status.as_str());
+        for id in batch {
+            q = q.bind(id);
+        }
+        updated += q.execute(&mut *tx).await?.rows_affected();
     }
-    let r = q.execute(pool).await?;
-    Ok(r.rows_affected())
+    tx.commit().await?;
+    Ok(updated)
 }
 
 /// 公开评论列表：仅已通过审核的，按时间正序（只含可公开字段）。
@@ -218,6 +228,7 @@ mod tests {
                 slug: None,
                 content_md: None,
                 summary: None,
+                cover_url: None,
                 category_id: None,
                 status: None,
                 tags: None,
@@ -237,6 +248,53 @@ mod tests {
             author_email: Some("a@b.c".into()),
             content: content.into(),
         }
+    }
+
+    #[tokio::test]
+    async fn concurrent_submissions_share_the_same_quota() {
+        let (pool, _dir) = test_pool().await;
+        let pid = make_post(&pool).await;
+        let mut tasks = Vec::new();
+        for _ in 0..20 {
+            let pool = pool.clone();
+            tasks.push(tokio::spawn(async move {
+                submit_comment(&pool, pid, &new_comment("n", "content"), "9.9.9.9").await
+            }));
+        }
+        let mut accepted = 0;
+        for task in tasks {
+            match task.await.unwrap() {
+                Ok(_) => accepted += 1,
+                Err(Error::RateLimited(_)) => {}
+                Err(err) => panic!("unexpected error: {err}"),
+            }
+        }
+        assert_eq!(accepted, MAX_PER_HOUR_PER_IP);
+    }
+
+    #[tokio::test]
+    async fn large_moderation_batches_do_not_exceed_sqlite_parameter_limits() {
+        let (pool, _dir) = test_pool().await;
+        let pid = make_post(&pool).await;
+        let comment = submit_comment(&pool, pid, &new_comment("n", "content"), "1.2.3.4")
+            .await
+            .unwrap();
+        let mut ids: Vec<i64> = (1..=40000).collect();
+        ids.push(comment.id);
+        assert_eq!(
+            batch_set_status(&pool, &ids, CommentStatus::Approved)
+                .await
+                .unwrap(),
+            1
+        );
+        assert_eq!(
+            get_comment(&pool, comment.id)
+                .await
+                .unwrap()
+                .unwrap()
+                .status,
+            "approved"
+        );
     }
 
     #[tokio::test]

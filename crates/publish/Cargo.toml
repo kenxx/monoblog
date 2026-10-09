@@ -1,0 +1,19 @@
+[package]
+name = "monoblog-publish"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "monoblog 原生发布器：内容快照、已编译渲染器、原子静态目录激活"
+
+[dependencies]
+monoblog-core = { path = "../core" }
+monoblog-export = { path = "../export" }
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "process", "io-util", "time"] }
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true

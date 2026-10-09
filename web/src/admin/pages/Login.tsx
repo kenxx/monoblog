@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
+import { IconLogin } from '@tabler/icons-react';
 import { ApiError, adminApi } from '../api/client';
-import { ErrorText } from '../components/ui';
+import { Btn, ErrorText, Field, Input } from '../components/ui';
 import { useAuth } from '../lib/auth';
 
 export function LoginPage() {
@@ -12,19 +13,23 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { status, refresh } = useAuth();
+  const requested = (location.state as { from?: unknown } | null)?.from;
+  const from = typeof requested === 'string' && requested.startsWith('/') &&
+    !requested.startsWith('//') && !requested.includes('\\') && !requested.startsWith('/login')
+    ? requested : '/articles';
 
   if (status === 'authed') {
-    return <Navigate to="/articles" replace />;
+    return <Navigate to={from} replace />;
   }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (busy || !password) return;
     setError('');
     setBusy(true);
     try {
       await adminApi.login(password);
-      refresh();
-      const from = (location.state as { from?: string } | null)?.from ?? '/articles';
+      await refresh();
       navigate(from, { replace: true });
     } catch (err) {
       setError(
@@ -44,23 +49,27 @@ export function LoginPage() {
       <h1 className="mb-1 text-xl font-bold">monoblog 后台</h1>
       <p className="mb-4 text-sm text-neutral-500">单账号登录，请输入管理员口令。</p>
       <form onSubmit={onSubmit} className="space-y-3">
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="管理员口令"
-          autoComplete="current-password"
-          autoFocus
-          className="w-full rounded border border-neutral-300 px-3 py-2"
-        />
+        <Field label="管理员口令">
+          <Input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="管理员口令"
+            autoComplete="current-password"
+            autoFocus
+            disabled={busy}
+          />
+        </Field>
         <ErrorText message={error} />
-        <button
+        <Btn
           type="submit"
+          variant="primary"
+          icon={<IconLogin size={16} />}
           disabled={busy || password.length === 0}
-          className="w-full rounded bg-neutral-900 px-3 py-2 text-white disabled:opacity-50"
+          className="w-full"
         >
           {busy ? '登录中…' : '登录'}
-        </button>
+        </Btn>
       </form>
     </div>
   );

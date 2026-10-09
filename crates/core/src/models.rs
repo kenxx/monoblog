@@ -1,6 +1,15 @@
 //! 数据模型（字段按计划书第 5 章；时间一律为 UTC ISO8601 文本）。
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
+
+/// 保留 PATCH 中省略字段与显式 null 的区别。
+fn deserialize_nullable_patch<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
+}
 
 // ================= 文章 =================
 
@@ -37,6 +46,8 @@ pub struct Post {
     pub title: String,
     pub content_md: String,
     pub summary: String,
+    #[serde(default)]
+    pub cover_url: Option<String>,
     pub category_id: Option<i64>,
     pub status: String,
     pub is_page: bool,
@@ -68,6 +79,7 @@ pub struct NewPost {
     pub slug: Option<String>,
     pub content_md: Option<String>,
     pub summary: Option<String>,
+    pub cover_url: Option<String>,
     pub category_id: Option<i64>,
     /// "draft" | "published"，缺省为 draft。
     pub status: Option<String>,
@@ -80,13 +92,17 @@ pub struct NewPost {
 
 /// 更新文章的输入：None 表示不改动该字段（第 1 步简化约定）。
 /// tags 为替换式：Some(列表) 则把文章的标签整体替换为该列表。
+/// category_id / cover_url 可用显式 null 清空，省略时不改动。
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct PostPatch {
     pub title: Option<String>,
     pub slug: Option<String>,
     pub content_md: Option<String>,
     pub summary: Option<String>,
-    pub category_id: Option<i64>,
+    #[serde(default, deserialize_with = "deserialize_nullable_patch")]
+    pub cover_url: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_nullable_patch")]
+    pub category_id: Option<Option<i64>>,
     pub tags: Option<Vec<i64>>,
     pub comments_enabled: Option<bool>,
     pub is_page: Option<bool>,
@@ -160,7 +176,7 @@ pub struct Album {
     pub updated_at: String,
 }
 
-/// 相册列表项：相册行 + 照片数。
+/// 相册列表项：相册行 + 照片数与封面图片地址。
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct AlbumWithCount {
     pub id: i64,
@@ -172,6 +188,7 @@ pub struct AlbumWithCount {
     pub created_at: String,
     pub updated_at: String,
     pub photo_count: i64,
+    pub cover_url: Option<String>,
 }
 
 /// 新建相册的输入。
@@ -200,18 +217,37 @@ pub struct Photo {
     pub s3_key: String,
     pub url: String,
     pub thumb_url: String,
+    #[serde(default = "default_photo_media_type")]
+    pub media_type: String,
+    #[serde(default)]
+    pub original_url: String,
+    #[serde(default)]
+    pub video_url: String,
+    #[serde(default)]
+    pub motion_original_url: String,
+    #[serde(default)]
+    pub duration_ms: Option<i64>,
     pub caption: String,
     pub taken_at: Option<String>,
     pub sort_order: i64,
     pub created_at: String,
 }
 
-/// 新建照片的输入（照片本体已直传 S3，这里只登记元数据）。
+fn default_photo_media_type() -> String {
+    "image".into()
+}
+
+/// 新建照片的输入（照片已上传到本地或 S3，这里只登记元数据）。
 #[derive(Debug, Clone, Deserialize)]
 pub struct NewPhoto {
     pub s3_key: String,
     pub url: String,
     pub thumb_url: Option<String>,
+    pub media_type: Option<String>,
+    pub original_url: Option<String>,
+    pub video_url: Option<String>,
+    pub motion_original_url: Option<String>,
+    pub duration_ms: Option<i64>,
     pub caption: Option<String>,
     pub taken_at: Option<String>,
     pub sort_order: Option<i64>,
@@ -219,9 +255,10 @@ pub struct NewPhoto {
 
 /// 更新照片的输入：None 表示不改动；taken_at 用 Some(None) 清空。
 #[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PhotoPatch {
     pub caption: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_nullable_patch")]
     pub taken_at: Option<Option<String>>,
     pub sort_order: Option<i64>,
     pub album_id: Option<i64>,
@@ -321,7 +358,7 @@ pub struct Media {
     pub created_at: String,
 }
 
-/// 登记一条图床记录的输入（文件已直传 S3）。
+/// 登记一条媒体记录的输入（文件已上传到本地或 S3）。
 #[derive(Debug, Clone, Deserialize)]
 pub struct NewMedia {
     pub key: String,

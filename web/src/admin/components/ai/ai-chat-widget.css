@@ -1,0 +1,84 @@
+.article-ai-widget {
+  --article-ai-edge: 1rem;
+  --article-ai-left: calc(var(--article-ai-edge) + env(safe-area-inset-left, 0px));
+  --article-ai-right: calc(var(--article-ai-edge) + env(safe-area-inset-right, 0px));
+  --article-ai-bottom: calc(var(--article-ai-edge) + env(safe-area-inset-bottom, 0px));
+  --article-ai-top: calc(var(--article-ai-edge) + env(safe-area-inset-top, 0px));
+  position: fixed;
+  left: var(--article-ai-left);
+  bottom: var(--article-ai-bottom);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  width: min(24rem, calc(100% - var(--article-ai-left) - var(--article-ai-right)));
+  max-height: calc(100dvh - var(--article-ai-top) - var(--article-ai-bottom));
+  pointer-events: none;
+}
+
+.article-ai-launcher {
+  order: 2;
+  pointer-events: auto;
+}
+
+.article-ai-panel {
+  order: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: min(32.5rem, calc(100dvh - var(--article-ai-top) - var(--article-ai-bottom) - 3rem));
+  min-height: 0;
+  pointer-events: auto;
+}
+
+.article-ai-panel[hidden] {
+  display: none;
+}
+
+.article-ai-panel .article-ai-status {
+  max-height: 5rem;
+  overflow-y: auto;
+}
+
+.article-ai-panel .article-ai-messages {
+  overscroll-behavior-y: contain;
+}
+
+.article-ai-panel .article-ai-composer-input {
+  min-height: 4.5rem;
+  height: 4.5rem;
+  max-height: 7.5rem;
+}
+
+@media (max-width: 30rem) {
+  .article-ai-widget {
+    --article-ai-edge: 0.75rem;
+  }
+
+  .article-ai-panel {
+    height: min(32.5rem, 70dvh, calc(100dvh - var(--article-ai-top) - var(--article-ai-bottom) - 3rem));
+  }
+}
+
+/* Keep the composer and sending controls visible on short or narrow viewports. */
+@media (max-width: 30rem), (max-height: 40rem) {
+  .article-ai-panel .article-ai-context-caption {
+    display: none;
+  }
+
+  .article-ai-panel .article-ai-composer-input {
+    min-height: 3rem;
+    height: 3rem;
+    max-height: 3rem;
+    resize: none;
+  }
+
+  .article-ai-panel .article-ai-messages {
+    padding-block: 0.25rem;
+  }
+
+  .article-ai-panel .article-ai-empty-message {
+    padding-block: 0.5rem;
+  }
+}

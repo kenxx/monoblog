@@ -1,209 +1,325 @@
-/**
- * Markdown 编辑器：<textarea> + 实时预览。
- * - Tab 缩进（选中多行时整块缩进，Shift+Tab 反缩进）；
- * - 图片粘贴 / 拖拽即上传（sign → PUT 直传 S3 → complete 登记 → 插入 Markdown 图片链接）；
- * - 预览复用公开站同一条渲染管线 src/lib/markdown.ts（只读引用，保证与前台一致）；
- * - 字数统计与预计阅读时长。
- */
+/** Own Markdown document/transaction editor. Source remains the persisted format. */
 import { useEffect, useRef, useState } from 'react';
-import type { ClipboardEvent, DragEvent, KeyboardEvent } from 'react';
+import type { ClipboardEvent, DragEvent, KeyboardEvent, ReactNode } from 'react';
+import { IconEye, IconCode, IconColumns } from '@tabler/icons-react';
 import { renderMarkdown } from '../../lib/markdown';
+import { readMetadata } from '../../lib/markdown-metadata';
 import { uploadPostImage } from '../lib/upload';
+import { Toolbar } from './editor/Toolbar';
+import type { InputActions } from './editor/Toolbar';
+import { useVisualEditor } from './editor/useVisualEditor';
+import type { MathRequest } from './editor/nodeviews';
+import type { EditorAction } from './editor/commands';
+import { indentSource, markdownImage, sourceAction } from './editor/source';
+import { Button, Textarea } from './ui';
+import { SourceHistory } from './editor/source-history';
+import type { SourceSnapshot } from './editor/source-history';
+import type { ImageUploadTarget } from './editor/upload-target';
+import 'prosemirror-view/style/prosemirror.css';
+import './editor/editor.css';
 
-interface Props {
+export interface MarkdownEditorProps {
   value: string;
-  onChange: (v: string) => void;
+  onChange: (value: string) => void;
   disabled?: boolean;
+  metadataEditor?: ReactNode;
+  headerAction?: ReactNode;
+  onUploadingChange?: (pending: boolean) => void;
+  onRequestMath?: (request: MathRequest) => void;
 }
 
-export function MarkdownEditor({ value, onChange, disabled }: Props) {
+type Mode = 'visual' | 'source' | 'split';
+
+export function MarkdownEditor(props: MarkdownEditorProps) {
+  const { value, disabled, metadataEditor } = props;
+  const latest = useRef(props);
+  latest.current = props;
+  const valueRef = useRef(value);
+  const sourceHistory = useRef(new SourceHistory());
+  const beforeInput = useRef<SourceSnapshot | null>(null);
+  const [, refreshHistory] = useState(0);
+  const sourceRequests = useRef(new Set<{ start: number; end: number; invalid: boolean }>());
+  const uploadTargets = useRef(new Set<ImageUploadTarget>());
+  if (valueRef.current !== value) {
+    sourceHistory.current.external(valueRef.current, value);
+    const previous = readMetadata(valueRef.current);
+    const next = readMetadata(value);
+    if (!previous.error && !next.error && previous.body === next.body) mapSourceRequests(valueRef.current, value);
+    else {
+      for (const request of sourceRequests.current) request.invalid = true;
+      sourceRequests.current.clear();
+    }
+  }
+  valueRef.current = value;
   const taRef = useRef<HTMLTextAreaElement>(null);
+  const mounted = useRef(true);
+  const [mode, setMode] = useState<Mode>('visual');
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
   const [html, setHtml] = useState('');
   const [previewError, setPreviewError] = useState('');
   const [uploading, setUploading] = useState(0);
   const [uploadError, setUploadError] = useState('');
   const [dragOver, setDragOver] = useState(false);
+  const metadata = readMetadata(value);
 
-  /* 实时预览：防抖 400ms，渲染管线与公开站构建期完全一致 */
+  function mapSourceRequests(old: string, next: string) {
+    let prefix = 0;
+    while (prefix < old.length && prefix < next.length && old[prefix] === next[prefix]) prefix++;
+    let suffix = 0;
+    while (suffix < old.length - prefix && suffix < next.length - prefix && old[old.length - 1 - suffix] === next[next.length - 1 - suffix]) suffix++;
+    const oldEnd = old.length - suffix;
+    const delta = next.length - old.length;
+    for (const request of sourceRequests.current) {
+      const collapsed = request.start === request.end;
+      if ((request.end > prefix && request.start < oldEnd)
+        || (oldEnd === prefix && prefix > request.start && prefix < request.end)) request.invalid = true;
+      if (request.start >= oldEnd) request.start += delta;
+      if (request.end > oldEnd || request.end === oldEnd && (collapsed || oldEnd > prefix)) request.end += delta;
+    }
+  }
+
+  function snapshot(): SourceSnapshot {
+    const length = valueRef.current.length;
+    return { value: valueRef.current, start: Math.min(length, taRef.current?.selectionStart ?? length), end: Math.min(length, taRef.current?.selectionEnd ?? length) };
+  }
+
+  function emit(next: string, selection?: { start: number; end: number }, typing = false, record = true) {
+    if (!mounted.current || latest.current.disabled) return;
+    if (record) {
+      if (modeRef.current === 'visual') sourceHistory.current.clear();
+      else {
+        const previous = typing && beforeInput.current?.value === valueRef.current ? beforeInput.current : snapshot();
+        sourceHistory.current.record(previous, { value: next, start: selection?.start ?? next.length, end: selection?.end ?? next.length }, typing);
+      }
+      refreshHistory((revision) => revision + 1);
+    }
+    beforeInput.current = null;
+    mapSourceRequests(valueRef.current, next);
+    valueRef.current = next;
+    latest.current.onChange(next);
+  }
+
+  const visual = useVisualEditor({ value, disabled, active: mode === 'visual', valueRef, emit, onRequestMath: props.onRequestMath, upload: (files) => { void uploadFiles(files); } });
+
   useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      for (const target of uploadTargets.current) target.cancel();
+      uploadTargets.current.clear(); sourceRequests.current.clear();
+      latest.current.onUploadingChange?.(false);
+    };
+  }, []);
+  useEffect(() => { props.onUploadingChange?.(uploading > 0); }, [uploading, props.onUploadingChange]);
+  useEffect(() => {
+    if (disabled) for (const target of uploadTargets.current) target.cancel();
+  }, [disabled]);
+
+  useEffect(() => {
+    if (mode !== 'split') return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      renderMarkdown(value)
-        .then((h) => {
-          if (!cancelled) {
-            setHtml(h);
-            setPreviewError('');
-          }
-        })
-        .catch(() => {
-          if (!cancelled) setPreviewError('预览渲染失败');
-        });
-    }, 400);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [value]);
+      renderMarkdown(value).then((next) => { if (!cancelled) { setHtml(next); setPreviewError(''); } })
+        .catch(() => { if (!cancelled) setPreviewError('预览渲染失败'); });
+    }, 250);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [value, mode]);
 
-  function insertAtCursor(text: string) {
-    const ta = taRef.current;
-    if (!ta) {
-      onChange(`${value}${text}`);
-      return;
-    }
-    const start = ta.selectionStart ?? value.length;
-    const end = ta.selectionEnd ?? value.length;
-    const next = value.slice(0, start) + text + value.slice(end);
-    onChange(next);
-    const pos = start + text.length;
+  function applySource(next: SourceSnapshot, record = true) {
+    emit(next.value, next, false, record);
     requestAnimationFrame(() => {
-      ta.focus();
-      ta.setSelectionRange(pos, pos);
+      if (!mounted.current || latest.current.disabled) return;
+      const ta = taRef.current;
+      ta?.focus(); ta?.setSelectionRange(next.start, next.end);
     });
   }
 
-  /** Tab 缩进：无选区插两个空格；多行选区整块缩进；Shift+Tab 反缩进。 */
-  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key !== 'Tab') return;
-    e.preventDefault();
-    const ta = e.currentTarget;
-    const start = ta.selectionStart;
-    const end = ta.selectionEnd;
-    const before = value.slice(0, start);
-    const sel = value.slice(start, end);
-    const after = value.slice(end);
-    const INDENT = '  ';
+  function sourceSelection() {
+    const current = valueRef.current;
+    const header = readMetadata(current);
+    if (header.error) { setUploadError('请先修复元数据，再使用正文工具'); return null; }
+    const ta = taRef.current;
+    let start = ta?.selectionStart ?? current.length;
+    let end = ta?.selectionEnd ?? current.length;
+    if (start === end && start < header.prefix.length) start = end = header.prefix.length;
+    else if (start < header.prefix.length) { setUploadError('请选择元数据之后的正文，再应用格式'); return null; }
+    return { start, end };
+  }
 
-    if (e.shiftKey) {
-      // 反缩进：选区每行行首去掉最多两个空格
-      const lines = sel.split('\n');
-      const dedented = lines
-        .map((l) => (l.startsWith(INDENT) ? l.slice(2) : l.startsWith(' ') ? l.slice(1) : l))
-        .join('\n');
-      const removed = sel.length - dedented.length;
-      const next = before + dedented + after;
-      onChange(next);
-      requestAnimationFrame(() => {
-        ta.focus();
-        ta.setSelectionRange(start, Math.max(start, end - removed));
-      });
-      return;
+  function insertSource(text: string, before = '', after = '', selection = sourceSelection()) {
+    if (!selection || !mounted.current || latest.current.disabled) return;
+    const current = valueRef.current;
+    const { start, end } = selection;
+    const middle = text || current.slice(start, end);
+    const inserted = before + middle + after;
+    const cursor = start + inserted.length;
+    applySource({ value: current.slice(0, start) + inserted + current.slice(end), start: text ? cursor : start + before.length, end: text ? cursor : start + before.length + middle.length });
+  }
+
+  function run(action: EditorAction) {
+    if (modeRef.current === 'visual' && !metadata.error) visual.run(action);
+    else {
+      if (action === 'undo' || action === 'redo') {
+        if (latest.current.disabled) return;
+        const next = sourceHistory.current[action](snapshot());
+        if (next) { applySource(next, false); refreshHistory((revision) => revision + 1); }
+        return;
+      }
+      const selection = sourceSelection();
+      if (!selection) return;
+      const next = sourceAction(valueRef.current, selection.start, selection.end, action);
+      if (next) applySource(next);
     }
+  }
 
-    if (sel.includes('\n')) {
-      // 选区跨越多行：把光标所在行行首到选区末尾的整个区域逐行缩进
-      const lineStart = value.lastIndexOf('\n', start - 1) + 1;
-      const region = value.slice(lineStart, end);
-      const regionIndented = region
-        .split('\n')
-        .map((l) => INDENT + l)
-        .join('\n');
-      onChange(value.slice(0, lineStart) + regionIndented + after);
-      const added = regionIndented.length - region.length;
-      requestAnimationFrame(() => {
-        ta.focus();
-        ta.setSelectionRange(lineStart, end + added);
-      });
-      return;
+  function requestMath() {
+    if (modeRef.current === 'visual') { visual.requestMath(); return; }
+    const selection = sourceSelection();
+    if (!selection) return;
+    for (const old of sourceRequests.current) old.invalid = true;
+    sourceRequests.current.clear();
+    const request = { ...selection, invalid: false };
+    sourceRequests.current.add(request);
+    const onSubmit = (latex: string, display = false) => {
+      sourceRequests.current.delete(request);
+      if (!latex.trim() || request.invalid) return;
+      insertSource(latex, display ? '\n$$\n' : '$', display ? '\n$$\n' : '$', request);
+    };
+    if (latest.current.onRequestMath) latest.current.onRequestMath({ latex: '', display: false, onSubmit });
+    else { const latex = window.prompt('输入 LaTeX 公式', ''); if (latex !== null) onSubmit(latex); }
+  }
+
+  function beginInput(): InputActions | null {
+    if (modeRef.current === 'visual') return visual.beginInput();
+    const selection = sourceSelection();
+    if (!selection) return null;
+    const request = { ...selection, invalid: false };
+    sourceRequests.current.add(request);
+    function submit(text: string, before = '', after = '') {
+      sourceRequests.current.delete(request);
+      if (!request.invalid) insertSource(text, before, after, request);
     }
+    return {
+      link: (url) => {
+        const selected = valueRef.current.slice(request.start, request.end);
+        if (url) submit(selected || '链接文字', '[', `](${url})`);
+        else submit(selected.replace(/^\[([\s\S]*)\]\([^\n]*\)$/, '$1'));
+      },
+      color: (color) => {
+        const selected = valueRef.current.slice(request.start, request.end);
+        if (color) submit(selected || '彩色文字', `<color=${color}>`, '</color>');
+        else submit(selected.replace(/^<color=[^>]+>([\s\S]*)<\/color>$/, '$1'));
+      },
+      image: (url, alt) => submit(markdownImage(url, alt)),
+      cancel: () => { request.invalid = true; sourceRequests.current.delete(request); },
+    };
+  }
 
-    const next = before + INDENT + after;
-    onChange(next);
-    requestAnimationFrame(() => {
-      ta.focus();
-      ta.setSelectionRange(start + INDENT.length, start + INDENT.length);
-    });
+  function beginSourceUpload(): ImageUploadTarget | null {
+    const selection = sourceSelection();
+    if (!selection) return null;
+    const request = { ...selection, invalid: false };
+    sourceRequests.current.add(request);
+    return {
+      insert: (url, alt) => {
+        if (request.invalid || !mounted.current || latest.current.disabled) return false;
+        sourceRequests.current.delete(request);
+        const text = markdownImage(url, alt);
+        insertSource(text, '', '', request);
+        request.start += text.length;
+        request.end = request.start;
+        sourceRequests.current.add(request);
+        return true;
+      },
+      cancel: () => { request.invalid = true; sourceRequests.current.delete(request); },
+    };
+  }
+
+  function changeMode(target: Mode) {
+    if ((target === 'visual') !== (modeRef.current === 'visual')) {
+      for (const request of uploadTargets.current) request.cancel();
+    }
+    setMode(target);
   }
 
   async function uploadFiles(files: FileList | File[]) {
-    const images = Array.from(files).filter((f) => f.type.startsWith('image/'));
-    if (images.length === 0) return;
-    setUploadError('');
-    setUploading((n) => n + images.length);
+    if (!mounted.current || latest.current.disabled) return;
+    const images = Array.from(files).filter((file) => file.type.startsWith('image/'));
+    if (!images.length) return;
+    const target = modeRef.current === 'visual' ? visual.beginUpload() : beginSourceUpload();
+    if (!target) return;
+    uploadTargets.current.add(target);
+    setUploadError(''); setUploading((count) => count + images.length);
     try {
       for (const file of images) {
-        const { url } = await uploadPostImage(file);
+        const result = await uploadPostImage(file);
+        if (!mounted.current || latest.current.disabled) return;
         const alt = file.name.replace(/\.[a-zA-Z0-9]+$/, '') || '图片';
-        insertAtCursor(`\n![${alt}](${url})\n`);
+        if (!target.insert(result.url, alt)) {
+          setUploadError('正文或编辑模式已改变，上传的图片未插入，请重新添加');
+          break;
+        }
       }
-    } catch (err) {
-      setUploadError(err instanceof Error ? err.message : '图片上传失败');
+    } catch (error) {
+      if (mounted.current) setUploadError(error instanceof Error ? error.message : '图片上传失败');
     } finally {
-      setUploading((n) => Math.max(0, n - images.length));
+      target.cancel(); uploadTargets.current.delete(target);
+      if (mounted.current) setUploading((count) => Math.max(0, count - images.length));
     }
   }
 
-  function onPaste(e: ClipboardEvent<HTMLTextAreaElement>) {
-    const files = e.clipboardData?.files;
-    if (files && files.length > 0) {
-      e.preventDefault();
-      void uploadFiles(files);
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    beforeInput.current = snapshot();
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.key.toLowerCase() === 'z' || event.key.toLowerCase() === 'y')) {
+      event.preventDefault();
+      run(event.key.toLowerCase() === 'y' || event.shiftKey ? 'redo' : 'undo');
+      return;
     }
+    if (event.key !== 'Tab') return;
+    event.preventDefault();
+    applySource(indentSource(valueRef.current, event.currentTarget.selectionStart, event.currentTarget.selectionEnd, event.shiftKey));
   }
-
-  function onDrop(e: DragEvent<HTMLDivElement>) {
-    e.preventDefault();
+  function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const files = event.clipboardData?.files;
+    if (!disabled && files && Array.from(files).some((file) => file.type.startsWith('image/'))) { event.preventDefault(); void uploadFiles(files); }
+  }
+  function onDrop(event: DragEvent<HTMLDivElement>) {
     setDragOver(false);
-    const files = e.dataTransfer?.files;
-    if (files && files.length > 0) void uploadFiles(files);
+    const files = event.dataTransfer?.files;
+    if (files?.length) { event.preventDefault(); if (!disabled) void uploadFiles(files); }
   }
 
-  const chars = value.replace(/\s/g, '').length;
-  const minutes = Math.max(1, Math.round(chars / 400));
+  const chars = metadata.body.replace(/\s/g, '').length;
+  const visualMode = mode === 'visual' && !metadata.error;
+  const toolDisabled = disabled || (mode === 'visual' && !!metadata.error);
+  const modes = [{ mode: 'visual' as const, label: '所见即所得', icon: IconEye }, { mode: 'source' as const, label: '源码', icon: IconCode }, { mode: 'split' as const, label: '双栏', icon: IconColumns }];
 
-  return (
-    <div>
-      <div className="mb-1 flex items-center justify-between text-xs text-neutral-500">
-        <span>
-          正文（Markdown）· 支持 Tab 缩进 · 图片可直接粘贴 / 拖入上传
-        </span>
-        <span>
-          {chars} 字 · 预计阅读 {minutes} 分钟
-        </span>
+  return <div>
+    <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500">
+      <div className="inline-flex rounded-lg border border-neutral-200 bg-neutral-50 p-0.5" role="group" aria-label="编辑模式">
+        {modes.map(({ mode: target, label, icon: Glyph }) => <Button key={target} size="sm" disabled={disabled} variant={mode === target ? 'secondary' : 'ghost'} icon={<Glyph size={15} />} aria-pressed={mode === target} onClick={() => changeMode(target)} className={mode === target ? 'shadow-sm' : ''}>{label}</Button>)}
       </div>
-      <div className="grid gap-3 lg:grid-cols-2">
-        <div
-          className={`relative rounded border bg-white ${dragOver ? 'border-neutral-900 ring-2 ring-neutral-200' : 'border-neutral-300'}`}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragOver(true);
-          }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={onDrop}
-        >
-          <textarea
-            ref={taRef}
-            value={value}
-            disabled={disabled}
-            onChange={(e) => onChange(e.target.value)}
-            onKeyDown={onKeyDown}
-            onPaste={onPaste}
-            spellCheck={false}
-            placeholder="在这里写作…（Markdown）"
-            className="h-[480px] w-full resize-y rounded bg-transparent p-3 font-mono text-sm leading-6 focus:outline-none disabled:opacity-60"
-          />
-          {dragOver && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded bg-neutral-900/5 text-sm font-medium text-neutral-700">
-              松开以上传图片
-            </div>
-          )}
-        </div>
-        <div className="overflow-y-auto rounded border border-neutral-200 bg-white p-4">
-          <div className="mb-2 text-xs font-medium text-neutral-400">实时预览（与前台渲染管线一致）</div>
-          {previewError ? (
-            <p className="text-sm text-red-600">{previewError}</p>
-          ) : (
-            <div
-              className="prose prose-neutral max-w-none text-sm"
-              dangerouslySetInnerHTML={{ __html: html }}
-            />
-          )}
-        </div>
-      </div>
-      <div className="mt-1 min-h-5 text-xs">
-        {uploading > 0 && <span className="text-neutral-500">正在上传图片（{uploading}）…</span>}
-        {uploadError && <span className="text-red-600">{uploadError}</span>}
-      </div>
+      <span>{chars} 字 · 预计阅读 {Math.max(1, Math.round(chars / 400))} 分钟</span>
     </div>
-  );
+    {mode === 'visual' && metadataEditor && <div className="mb-3">{metadataEditor}</div>}
+    {metadata.error && <p role="alert" className="mb-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{metadata.error}。原文已保留，请在源码中修复元数据。</p>}
+    <div className={`editor-surface relative overflow-hidden rounded-xl border bg-white ${dragOver ? 'border-neutral-900 ring-2 ring-neutral-200' : 'border-neutral-300'}`}
+      onDragOver={(event) => { if (!event.dataTransfer.types.includes('Files')) return; event.preventDefault(); if (!disabled) setDragOver(true); }}
+      onDragLeave={() => setDragOver(false)} onDrop={onDrop}>
+      <Toolbar disabled={toolDisabled} state={visualMode ? visual.viewRef.current?.state : undefined} view={visualMode ? visual.viewRef.current : null} run={run}
+        canUndo={visualMode ? undefined : sourceHistory.current.canUndo} canRedo={visualMode ? undefined : sourceHistory.current.canRedo}
+        math={requestMath} beginInput={beginInput} upload={(files) => { void uploadFiles(files); }} action={props.headerAction} />
+      <div ref={visual.mountRef} hidden={!visualMode} aria-hidden={!visualMode} className={disabled ? 'opacity-60' : ''} />
+      {!visualMode && <div className={mode === 'split' ? 'editor-source-split' : ''}>
+        <div className="min-w-0"><Textarea ref={taRef} aria-label="Markdown 源码" value={value} disabled={disabled} onBeforeInput={() => { beforeInput.current = snapshot(); }} onChange={(event) => emit(event.target.value, { start: event.target.selectionStart, end: event.target.selectionEnd }, true)} onKeyDown={onKeyDown} onPaste={onPaste} spellCheck={false} placeholder="在这里写作…" className="editor-source h-[480px] rounded-none border-0 bg-transparent p-4 font-mono text-sm leading-6 focus:ring-0 disabled:opacity-60" /></div>
+        {mode === 'split' && <div className="max-h-[480px] overflow-y-auto p-5">
+          <div className="mb-3 text-xs text-neutral-400">实时预览</div>
+          {previewError ? <p role="alert" className="text-sm text-red-600">{previewError}</p> : <div className="prose prose-neutral max-w-none text-sm" dangerouslySetInnerHTML={{ __html: html }} />}
+        </div>}
+      </div>}
+      {dragOver && <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-neutral-900/5 text-sm font-medium">松开以上传图片</div>}
+    </div>
+    <div className="mt-2 flex min-h-5 items-center justify-between gap-2 text-xs text-neutral-500"><span>{visualMode ? '段落起始 / 选择块样式 · 行内语法按空格确认 · 块简写按 Enter 转换' : '源码支持 Tab 缩进'} · 图片可粘贴或拖入</span><span aria-live="polite">{uploading > 0 && `正在上传图片（${uploading}）…`}{uploadError && <span role="alert" className="text-red-600">{uploadError}</span>}</span></div>
+  </div>;
 }

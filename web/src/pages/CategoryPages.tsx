@@ -5,26 +5,7 @@ import type {
   ContentPost,
   SiteInfo,
 } from '../lib/content';
-import { formatDate } from './HomePage';
-
-function PostLine({ post }: { post: ContentPost }) {
-  return (
-    <li className="flex items-baseline gap-3">
-      <time
-        dateTime={post.publishedAt ?? ''}
-        className="shrink-0 text-sm text-neutral-500"
-      >
-        {formatDate(post.publishedAt)}
-      </time>
-      <a
-        href={`/posts/${post.slug}/`}
-        className="font-medium text-sky-700 hover:underline dark:text-sky-400"
-      >
-        {post.title}
-      </a>
-    </li>
-  );
-}
+import { PostListRow } from '../components/PostListRow';
 
 export function CategoryIndexPage({
   site,
@@ -47,7 +28,7 @@ export function CategoryIndexPage({
           {categories.map((c) => (
             <li key={c.id}>
               <a
-                href={`/categories/${c.slug}/`}
+                href={`/categories/${encodeURIComponent(c.slug)}/`}
                 className="text-lg font-semibold text-sky-700 hover:underline dark:text-sky-400"
               >
                 {c.name}
@@ -94,7 +75,7 @@ export function CategoryPage({
       ) : (
         <ul className="space-y-3">
           {posts.map((p) => (
-            <PostLine key={p.id} post={p} />
+            <PostListRow key={p.id} post={p} />
           ))}
         </ul>
       )}

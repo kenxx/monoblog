@@ -4,26 +4,23 @@
 //! from 的全部文章关联搬到 to（去重），再删除 from 标签。
 
 use crate::models::{NewTag, Tag, TagPatch};
-use crate::slug::{slugify, valid_slug};
+use crate::slug::{normalize_explicit_slug, slugify, with_suffix};
 use crate::Error;
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqlitePool};
 
-async fn slug_exists(pool: &SqlitePool, slug: &str) -> Result<bool, Error> {
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM tags WHERE slug = ?")
-        .bind(slug)
-        .fetch_one(pool)
-        .await?;
-    Ok(n > 0)
-}
-
-async fn unique_slug(pool: &SqlitePool, base: &str) -> Result<String, Error> {
-    if !slug_exists(pool, base).await? {
-        return Ok(base.to_string());
-    }
-    for n in 2..1000 {
-        let cand = format!("{base}-{n}");
-        if !slug_exists(pool, &cand).await? {
-            return Ok(cand);
+async fn unique_slug(conn: &mut SqliteConnection, base: &str) -> Result<String, Error> {
+    for n in 1..1000 {
+        let candidate = if n == 1 {
+            base.to_string()
+        } else {
+            with_suffix(base, n)
+        };
+        let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM tags WHERE slug = ?)")
+            .bind(&candidate)
+            .fetch_one(&mut *conn)
+            .await?;
+        if !exists {
+            return Ok(candidate);
         }
     }
     Err(Error::InvalidInput("cannot find a unique slug".into()))
@@ -36,23 +33,20 @@ pub async fn create_tag(pool: &SqlitePool, input: &NewTag) -> Result<Tag, Error>
         return Err(Error::InvalidInput("name must not be empty".into()));
     }
     let base_slug = match &input.slug {
-        Some(s) => {
-            let s = s.trim().to_lowercase();
-            if !valid_slug(&s) {
-                return Err(Error::InvalidInput("invalid slug".into()));
-            }
-            s
-        }
+        Some(s) => normalize_explicit_slug(s, "tag")?,
         None => slugify(name, "tag"),
     };
-    let slug = unique_slug(pool, &base_slug).await?;
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let slug = unique_slug(&mut tx, &base_slug).await?;
 
     let result = sqlx::query("INSERT INTO tags (name, slug) VALUES (?, ?)")
         .bind(name)
         .bind(&slug)
-        .execute(pool)
+        .execute(&mut *tx)
         .await?;
-    get_tag(pool, result.last_insert_rowid())
+    let id = result.last_insert_rowid();
+    tx.commit().await?;
+    get_tag(pool, id)
         .await?
         .ok_or(Error::InvalidInput("tag vanished after insert".into()))
 }
@@ -75,7 +69,11 @@ pub async fn list_tags(pool: &SqlitePool) -> Result<Vec<Tag>, Error> {
 }
 
 /// 更新标签（改名 / 改 slug）。
-pub async fn update_tag(pool: &SqlitePool, id: i64, patch: &TagPatch) -> Result<Option<Tag>, Error> {
+pub async fn update_tag(
+    pool: &SqlitePool,
+    id: i64,
+    patch: &TagPatch,
+) -> Result<Option<Tag>, Error> {
     if get_tag(pool, id).await?.is_none() {
         return Ok(None);
     }
@@ -84,17 +82,17 @@ pub async fn update_tag(pool: &SqlitePool, id: i64, patch: &TagPatch) -> Result<
             return Err(Error::InvalidInput("name must not be empty".into()));
         }
     }
-    if let Some(s) = &patch.slug {
-        let s = s.trim().to_lowercase();
-        if !valid_slug(&s) {
-            return Err(Error::InvalidInput("invalid slug".into()));
-        }
-        let n: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM tags WHERE slug = ? AND id != ?")
-                .bind(&s)
-                .bind(id)
-                .fetch_one(pool)
-                .await?;
+    let slug = patch
+        .slug
+        .as_deref()
+        .map(|value| normalize_explicit_slug(value, "tag"))
+        .transpose()?;
+    if let Some(s) = &slug {
+        let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM tags WHERE slug = ? AND id != ?")
+            .bind(s)
+            .bind(id)
+            .fetch_one(pool)
+            .await?;
         if n > 0 {
             return Err(Error::InvalidInput("slug already exists".into()));
         }
@@ -109,24 +107,21 @@ pub async fn update_tag(pool: &SqlitePool, id: i64, patch: &TagPatch) -> Result<
     }
     if !sets.is_empty() {
         let sql = format!("UPDATE tags SET {} WHERE id = ?", sets.join(", "));
-        let mut q = sqlx::query(&sql);
+        // 动态 SQL 仅含代码内的固定列名和 ? 占位符；外部值全部通过 bind 传入。
+        let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()));
         if let Some(n) = &patch.name {
             q = q.bind(n.trim());
         }
-        if let Some(s) = &patch.slug {
-            q = q.bind(s.trim().to_lowercase());
+        if let Some(s) = &slug {
+            q = q.bind(s);
         }
         q.bind(id).execute(pool).await?;
     }
     get_tag(pool, id).await
 }
 
-/// 删除标签：先清关联（硬删除）。
+/// 删除标签：外键在同一条语句中级联清理关联（硬删除）。
 pub async fn delete_tag(pool: &SqlitePool, id: i64) -> Result<bool, Error> {
-    sqlx::query("DELETE FROM post_tags WHERE tag_id = ?")
-        .bind(id)
-        .execute(pool)
-        .await?;
     let result = sqlx::query("DELETE FROM tags WHERE id = ?")
         .bind(id)
         .execute(pool)
@@ -139,14 +134,16 @@ pub async fn merge_tags(pool: &SqlitePool, from_id: i64, to_id: i64) -> Result<(
     if from_id == to_id {
         return Err(Error::InvalidInput("cannot merge a tag into itself".into()));
     }
-    if get_tag(pool, from_id).await?.is_none() {
-        return Err(Error::InvalidInput(format!("tag {from_id} not found")));
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    for id in [from_id, to_id] {
+        let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM tags WHERE id = ?)")
+            .bind(id)
+            .fetch_one(&mut *tx)
+            .await?;
+        if !exists {
+            return Err(Error::InvalidInput(format!("tag {id} not found")));
+        }
     }
-    if get_tag(pool, to_id).await?.is_none() {
-        return Err(Error::InvalidInput(format!("tag {to_id} not found")));
-    }
-
-    let mut tx = pool.begin().await?;
     // 目标已有关联的行会被 IGNORE 跳过（主键冲突），随后残留的 from 行整体删除。
     sqlx::query("UPDATE OR IGNORE post_tags SET tag_id = ? WHERE tag_id = ?")
         .bind(to_id)
@@ -179,7 +176,10 @@ mod tests {
     }
 
     fn new_tag(name: &str) -> NewTag {
-        NewTag { name: name.into(), slug: None }
+        NewTag {
+            name: name.into(),
+            slug: None,
+        }
     }
 
     fn new_post(title: &str, tags: Vec<i64>) -> NewPost {
@@ -188,6 +188,7 @@ mod tests {
             slug: None,
             content_md: None,
             summary: None,
+            cover_url: None,
             category_id: None,
             status: None,
             tags: Some(tags),
@@ -205,21 +206,37 @@ mod tests {
         let t2 = create_tag(&pool, &new_tag("rust-lang")).await.unwrap();
 
         // 改名
-        let patch = TagPatch { name: Some("Rust Lang".into()), ..Default::default() };
+        let patch = TagPatch {
+            name: Some("Rust Lang".into()),
+            ..Default::default()
+        };
         let updated = update_tag(&pool, t2.id, &patch).await.unwrap().unwrap();
         assert_eq!(updated.name, "Rust Lang");
 
         // 两篇文章：一篇同时打两个标签，一篇只打 from
-        let p1 = crate::posts::create_post(&pool, &new_post("p1", vec![t1.id, t2.id])).await.unwrap();
-        let p2 = crate::posts::create_post(&pool, &new_post("p2", vec![t1.id])).await.unwrap();
+        let p1 = crate::posts::create_post(&pool, &new_post("p1", vec![t1.id, t2.id]))
+            .await
+            .unwrap();
+        let p2 = crate::posts::create_post(&pool, &new_post("p2", vec![t1.id]))
+            .await
+            .unwrap();
 
         merge_tags(&pool, t1.id, t2.id).await.unwrap();
 
-        assert!(get_tag(&pool, t1.id).await.unwrap().is_none(), "from 标签已删除");
-        let d1 = crate::posts::get_post_detail(&pool, p1.id).await.unwrap().unwrap();
+        assert!(
+            get_tag(&pool, t1.id).await.unwrap().is_none(),
+            "from 标签已删除"
+        );
+        let d1 = crate::posts::get_post_detail(&pool, p1.id)
+            .await
+            .unwrap()
+            .unwrap();
         assert_eq!(d1.tags.len(), 1, "重复关联去重");
         assert_eq!(d1.tags[0].id, t2.id);
-        let d2 = crate::posts::get_post_detail(&pool, p2.id).await.unwrap().unwrap();
+        let d2 = crate::posts::get_post_detail(&pool, p2.id)
+            .await
+            .unwrap()
+            .unwrap();
         assert_eq!(d2.tags.len(), 1);
         assert_eq!(d2.tags[0].id, t2.id);
 
@@ -235,7 +252,10 @@ mod tests {
 
         // 删除标签清关联
         assert!(delete_tag(&pool, t2.id).await.unwrap());
-        let d1 = crate::posts::get_post_detail(&pool, p1.id).await.unwrap().unwrap();
+        let d1 = crate::posts::get_post_detail(&pool, p1.id)
+            .await
+            .unwrap()
+            .unwrap();
         assert!(d1.tags.is_empty());
     }
 }

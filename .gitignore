@@ -1,12 +1,20 @@
 # Rust 构建产物
 target/
-Cargo.lock
+
+# pnpm 在当前文件系统上的本地缓存
+.pnpm-store/
 
 # 本地数据库（开发/验证用）
 *.db
 *.db-shm
 *.db-wal
 *.db-journal
+
+# 本地上传文件与临时写入
+data/
+
+# 本地媒体测试图包（包含原件和压缩包）
+/test-images/
 
 # 环境变量
 .env

@@ -1,0 +1,49 @@
+.editor-document { min-height: 440px; outline: none; padding: 1.25rem; line-height: 1.85; overflow-wrap: anywhere; }
+.editor-surface { container: article-editor / inline-size; }
+.editor-surface:focus-within { border-color: var(--color-neutral-400); }
+.editor-source-split { display: grid; grid-template-columns: minmax(0, 1fr); }
+@container article-editor (min-width: 48rem) {
+  .editor-source-split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* The shared input ring belongs to standalone fields; the editor has one border. */
+.editor-surface .editor-source,
+.editor-surface .editor-source:is(:focus, :focus-visible) {
+  border: 0; border-radius: 0; outline: none; box-shadow: none;
+  --tw-ring-shadow: 0 0 #0000; --tw-ring-offset-shadow: 0 0 #0000;
+}
+.editor-surface .editor-document:is(:focus, :focus-visible) { outline: none; box-shadow: none; }
+.editor-document p { margin: .55em 0; }
+.editor-document h1, .editor-document h2, .editor-document h3, .editor-document h4 { margin: 1em 0 .5em; font-weight: 650; line-height: 1.3; }
+.editor-document h1 { font-size: 2em; } .editor-document h2 { font-size: 1.5em; } .editor-document h3 { font-size: 1.25em; }
+.editor-document blockquote { border-left: 3px solid #d4d4d4; padding-left: 1em; color: #525252; }
+.editor-document ul, .editor-document ol { margin: .65em 0; padding-left: 1.7em; }
+.editor-document ul { list-style: disc; } .editor-document ol { list-style: decimal; }
+.editor-surface :is(.editor-document, .prose) li,
+.editor-surface :is(.editor-document, .prose) li p,
+.editor-surface :is(.editor-document, .prose) li :is(ul, ol) { margin-block: 0; }
+.editor-document pre { position: relative; margin: 1em 0; border-radius: .5rem; background: #f5f5f5; padding: 1.6rem 1rem 1rem; white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: .88em; }
+.editor-document pre[data-language]::before { content: attr(data-language); position: absolute; top: .2rem; right: .7rem; color: #737373; font-size: .75em; }
+.editor-document code { border-radius: .2rem; background: #f5f5f5; padding: .1em .25em; font-family: ui-monospace, monospace; }
+.editor-document pre code { padding: 0; }
+.editor-document a { color: #2563eb; text-decoration: underline; }
+.editor-document img { display: inline-block; max-width: 100%; border-radius: .4rem; }
+.editor-document table { margin: 1em 0; width: 100%; table-layout: fixed; border-collapse: collapse; }
+.editor-document td, .editor-document th { border: 1px solid #d4d4d4; padding: .35rem .6rem; vertical-align: top; }
+.editor-document th { background: #fafafa; font-weight: 600; }
+.editor-document hr { margin: 1.5em 0; border: 0; }
+.editor-document .editor-task { display: flex; align-items: baseline; gap: .5rem; list-style: none; }
+.editor-task > div { flex: 1; min-width: 0; } .editor-task > input { flex-shrink: 0; }
+.editor-math { cursor: pointer; border-radius: .25rem; padding: .2rem; } .editor-math:hover { background: #eff6ff; }
+div.editor-math { margin: 1em 0; overflow-x: auto; text-align: center; }
+.editor-raw-block { margin: .75rem 0; padding: .6rem; border: 1px dashed #d4d4d4; border-radius: .4rem; background: #fafafa; }
+.editor-raw-block > div { font-size: .75rem; color: #737373; margin-bottom: .25rem; }
+.editor-raw-block textarea { width: 100%; padding: .4rem; outline: none; background: white; font-family: ui-monospace, monospace; font-size: .85rem; }
+.editor-raw-inline { background: #fef3c7; padding: .1em .25em; border-radius: .2rem; font-family: ui-monospace, monospace; font-size: .85em; cursor: pointer; }
+.editor-selection-tools { position: fixed; z-index: 40; display: flex; gap: .1rem; padding: .25rem; border: 1px solid #e5e5e5; border-radius: .5rem; background: white; box-shadow: 0 3px 12px #0002; }
+.ProseMirror-selectednode { outline: 2px solid #93c5fd; }
+.ProseMirror-hideselection *::selection { background: transparent; }
+.editor-quick-menu { position: fixed; z-index: 60; overflow-y: auto; overscroll-behavior: contain; padding: .4rem; border-radius: .65rem; background: white; box-shadow: 0 6px 24px #0003; }
+.editor-quick-menu-heading, .editor-quick-menu-empty { margin: .2rem .45rem .5rem; font-size: .75rem; color: #737373; }
+.editor-quick-option { width: 100%; justify-content: space-between; text-align: left; }
+.editor-quick-option[aria-selected="true"] { background: #f5f5f5; }
+.editor-quick-option-hint { margin-left: 1rem; color: #737373; font-family: ui-monospace, monospace; font-weight: 400; }

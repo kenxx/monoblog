@@ -1,0 +1,334 @@
+/* 只在后台挂载时启用，body 中的 Select/Dialog/MathLive portal 同样继承。 */
+html[data-admin-theme] {
+  --admin-content-width: 64rem;
+  --admin-link: #2563eb;
+  --admin-selection: #d4d4d4;
+  --admin-keyword: #7c3aed;
+  --admin-string: #047857;
+  --admin-number: #b45309;
+  --admin-function: #1d4ed8;
+  --admin-type: #0e7490;
+  --admin-attribute: #be123c;
+  --admin-name: #15803d;
+  --admin-symbol: #0369a1;
+  --keyboard-background: var(--color-neutral-100);
+  --keyboard-border: var(--color-neutral-300);
+  --keyboard-accent-color: var(--color-neutral-900);
+  --keyboard-toolbar-text: var(--color-neutral-700);
+  --keyboard-toolbar-text-active: var(--color-neutral-900);
+  --keyboard-toolbar-background-hover: var(--color-neutral-200);
+  --keyboard-horizontal-rule: 1px solid var(--color-neutral-300);
+  --keycap-background: var(--color-white);
+  --keycap-background-hover: var(--color-neutral-200);
+  --keycap-background-active: var(--color-neutral-900);
+  --keycap-background-pressed: var(--color-neutral-900);
+  --keycap-border: var(--color-neutral-300);
+  --keycap-border-bottom: var(--color-neutral-400);
+  --keycap-text: var(--color-neutral-900);
+  --keycap-text-active: var(--color-white);
+  --keycap-text-pressed: var(--color-white);
+  --keycap-primary-background: var(--color-neutral-900);
+  --keycap-primary-background-hover: var(--color-neutral-700);
+  --keycap-primary-text: var(--color-white);
+  --keycap-secondary-background: var(--color-neutral-200);
+  --keycap-secondary-background-hover: var(--color-neutral-300);
+  --keycap-secondary-text: var(--color-neutral-900);
+  --keycap-secondary-border: var(--color-neutral-300);
+  --keycap-secondary-border-bottom: var(--color-neutral-400);
+  --variant-panel-background: var(--color-white);
+  --environment-panel-background: var(--color-white);
+  --environment-panel-button-background: var(--color-white);
+  --environment-panel-button-background-hover: var(--color-neutral-200);
+  --environment-panel-button-background-active: var(--color-neutral-200);
+  --environment-panel-button-text: var(--color-neutral-700);
+  --accent-color: var(--color-neutral-600);
+  --caret-color: var(--color-neutral-900);
+  --selection-color: var(--color-neutral-900);
+  --selection-background-color: var(--admin-selection);
+  --contains-highlight-background-color: var(--color-neutral-100);
+  --contains-highlight-color: var(--color-neutral-900);
+  --smart-fence-color: var(--color-neutral-900);
+  --placeholder-color: var(--color-neutral-500);
+  --latex-color: var(--admin-link);
+  --neutral-100: var(--color-neutral-100);
+  --neutral-200: var(--color-neutral-200);
+  --neutral-400: var(--color-neutral-400);
+  --neutral-500: var(--color-neutral-500);
+}
+
+html[data-admin-theme='light'] { color-scheme: light; }
+
+/* 控件使用共用 Tailwind 色值，主题反转同时覆盖表单和 portal。
+ * white 也是表面/反色文字的 token，主按钮因此保持清晰的反色对比。 */
+html[data-admin-theme='dark'] {
+  color-scheme: dark;
+  --color-white: #171717;
+  --color-black: #f5f5f5;
+  --color-neutral-50: #101010;
+  --color-neutral-100: #222222;
+  --color-neutral-200: #333333;
+  --color-neutral-300: #484848;
+  --color-neutral-400: #858585;
+  --color-neutral-500: #a3a3a3;
+  --color-neutral-600: #bdbdbd;
+  --color-neutral-700: #d4d4d4;
+  --color-neutral-800: #e5e5e5;
+  --color-neutral-900: #f5f5f5;
+  --color-neutral-950: #fafafa;
+  --color-red-50: #321c1c;
+  --color-red-100: #422020;
+  --color-red-200: #703434;
+  --color-red-500: #ef7777;
+  --color-red-600: #f38b8b;
+  --color-red-700: #fca5a5;
+  --color-green-100: #1a3427;
+  --color-green-600: #86d5a2;
+  --color-green-700: #a4e6ba;
+  --color-amber-50: #342a18;
+  --color-amber-200: #6e5427;
+  --color-amber-700: #e6c06b;
+  --color-amber-800: #f1d38e;
+  --color-sky-50: #182b3c;
+  --color-sky-600: #7dd3fc;
+  --color-sky-700: #a5e4ff;
+  --admin-link: #93c5fd;
+  --admin-selection: #484848;
+  --admin-keyword: #c4b5fd;
+  --admin-string: #6ee7b7;
+  --admin-number: #fcd34d;
+  --admin-function: #93c5fd;
+  --admin-type: #67e8f9;
+  --admin-attribute: #fda4af;
+  --admin-name: #86efac;
+  --admin-symbol: #7dd3fc;
+}
+
+/* 暖米色表面与深色墨迹；仍保留状态颜色和清楚的反色按钮。 */
+html[data-admin-theme='sepia'] {
+  color-scheme: light;
+  --color-white: #fffaf0;
+  --color-black: #312b23;
+  --color-neutral-50: #f7f2e7;
+  --color-neutral-100: #f0e8d8;
+  --color-neutral-200: #e3d6be;
+  --color-neutral-300: #cbbba1;
+  --color-neutral-400: #806e5b;
+  --color-neutral-500: #786857;
+  --color-neutral-600: #655748;
+  --color-neutral-700: #524738;
+  --color-neutral-800: #40372d;
+  --color-neutral-900: #312b23;
+  --color-neutral-950: #221e18;
+  --color-red-50: #f8e7de;
+  --color-red-100: #efd5c8;
+  --color-red-200: #e0b8a7;
+  --color-red-500: #bb5144;
+  --color-red-600: #b0473c;
+  --color-red-700: #9a3c33;
+  --color-green-100: #e2ead8;
+  --color-green-600: #396548;
+  --color-green-700: #31583f;
+  --color-amber-50: #f6ebcf;
+  --color-amber-200: #dcc88f;
+  --color-amber-700: #87591f;
+  --color-amber-800: #73491f;
+  --color-sky-50: #e6eceb;
+  --color-sky-500: #55838c;
+  --color-sky-600: #416b70;
+  --color-sky-700: #315860;
+  --admin-link: #76542a;
+  --admin-selection: #dfcda9;
+  --admin-keyword: #79536b;
+  --admin-string: #3e6650;
+  --admin-number: #8a5e29;
+  --admin-function: #52637b;
+  --admin-type: #3e6870;
+  --admin-attribute: #915251;
+  --admin-name: #496646;
+  --admin-symbol: #4b6770;
+  --admin-floating-shadow: 0 3px 12px rgb(55 40 25 / 18%);
+}
+
+html[data-admin-width='half'] { --admin-content-width: 80rem; }
+html[data-admin-width='full'] { --admin-content-width: none; }
+.admin-container { width: 100%; max-width: var(--admin-content-width, 64rem); margin-inline: auto; }
+
+html[data-admin-theme] body {
+  background: var(--color-neutral-50);
+  color: var(--color-neutral-900);
+}
+
+/* 统一页面、编辑器和 portal 内的原生滚动条，保留系统强制颜色模式。 */
+@media (forced-colors: none) {
+  html[data-admin-theme] {
+    --admin-scrollbar-thumb: color-mix(in srgb, var(--color-neutral-400) 70%, var(--color-neutral-100));
+  }
+
+  /* 标准属性的非 auto 值会覆盖 WebKit 伪元素，两个分支分别启用。 */
+  @supports not selector(::-webkit-scrollbar) {
+    html[data-admin-theme], html[data-admin-theme] * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--admin-scrollbar-thumb) transparent;
+    }
+  }
+
+  @supports selector(::-webkit-scrollbar) {
+    html[data-admin-theme]::-webkit-scrollbar,
+    html[data-admin-theme] *::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+
+    html[data-admin-theme]::-webkit-scrollbar-track,
+    html[data-admin-theme] *::-webkit-scrollbar-track,
+    html[data-admin-theme]::-webkit-scrollbar-corner,
+    html[data-admin-theme] *::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+
+    html[data-admin-theme]::-webkit-scrollbar-thumb,
+    html[data-admin-theme] *::-webkit-scrollbar-thumb {
+      min-width: 2rem;
+      min-height: 2rem;
+      border: 2px solid transparent;
+      border-radius: 999px;
+      background: var(--admin-scrollbar-thumb);
+      background-clip: padding-box;
+    }
+
+    html[data-admin-theme]::-webkit-scrollbar-thumb:hover,
+    html[data-admin-theme] *::-webkit-scrollbar-thumb:hover {
+      background-color: var(--color-neutral-500);
+    }
+
+    html[data-admin-theme]::-webkit-scrollbar-thumb:active,
+    html[data-admin-theme] *::-webkit-scrollbar-thumb:active {
+      background-color: var(--color-neutral-600);
+    }
+
+    html[data-admin-theme]::-webkit-scrollbar-button,
+    html[data-admin-theme] *::-webkit-scrollbar-button {
+      display: none;
+    }
+  }
+}
+
+html[data-admin-theme] :is(button, input, textarea, [role='combobox']) { --tw-ring-offset-color: var(--color-white); }
+html[data-admin-theme] ::selection { background: var(--admin-selection); color: var(--color-neutral-900); }
+html[data-admin-theme] [class~='bg-neutral-950/35'] { background: rgb(0 0 0 / 45%); }
+html[data-admin-theme='dark'] [role='dialog'],
+html[data-admin-theme='dark'] [role='listbox'] { box-shadow: 0 12px 40px rgb(0 0 0 / 45%); }
+html:is([data-admin-theme='dark'], [data-admin-theme='sepia']) pre[class~='bg-neutral-900'] { background: var(--color-neutral-100); color: var(--color-neutral-900); }
+html:is([data-admin-theme='dark'], [data-admin-theme='sepia']) input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px var(--color-white) inset;
+  -webkit-text-fill-color: var(--color-neutral-900);
+  caret-color: var(--color-neutral-900);
+}
+
+/* 后台预览与系统偏好解耦，公开站仍使用原阅读样式。 */
+html[data-admin-theme] .prose {
+  --tw-prose-body: var(--color-neutral-700);
+  --tw-prose-headings: var(--color-neutral-900);
+  --tw-prose-lead: var(--color-neutral-600);
+  --tw-prose-links: var(--admin-link);
+  --tw-prose-bold: var(--color-neutral-900);
+  --tw-prose-counters: var(--color-neutral-500);
+  --tw-prose-bullets: var(--color-neutral-400);
+  --tw-prose-hr: var(--color-neutral-200);
+  --tw-prose-quotes: var(--color-neutral-800);
+  --tw-prose-quote-borders: var(--color-neutral-300);
+  --tw-prose-captions: var(--color-neutral-500);
+  --tw-prose-kbd: var(--color-neutral-900);
+  --tw-prose-kbd-shadows: 128 128 128;
+  --tw-prose-code: var(--color-neutral-900);
+  --tw-prose-pre-code: var(--color-neutral-900);
+  --tw-prose-pre-bg: var(--color-neutral-100);
+  --tw-prose-th-borders: var(--color-neutral-300);
+  --tw-prose-td-borders: var(--color-neutral-200);
+}
+html[data-admin-theme] .admin-article-editor hr { border: 0; box-shadow: none; height: 1rem; margin-block: 1.5rem; }
+html[data-admin-theme] .table-scroll,
+html[data-admin-theme] .table-scroll :is(th, td) { border-color: var(--color-neutral-300); }
+html[data-admin-theme] .table-scroll thead th,
+html[data-admin-theme] .table-scroll tbody tr:nth-child(even) { background: var(--color-neutral-100); }
+html[data-admin-theme] th[data-sortable]:hover { background: var(--color-neutral-200); }
+html[data-admin-theme] :is(.code-block, .toc) { background: var(--color-neutral-100); border-color: var(--color-neutral-300); color: var(--color-neutral-900); }
+html[data-admin-theme] .code-head { background: var(--color-neutral-200); border-color: var(--color-neutral-300); }
+html[data-admin-theme='sepia'] .code-lang { color: var(--color-neutral-600); }
+html[data-admin-theme] :is(.code-copy, .code-fold) { background: var(--color-white); border-color: var(--color-neutral-300); color: var(--color-neutral-700); }
+html[data-admin-theme] .code-block pre { background: transparent; color: inherit; }
+html[data-admin-theme] .code-block.code-collapsed pre::after { background: linear-gradient(to bottom, transparent, var(--color-neutral-100)); }
+html[data-admin-theme] .toc a { color: var(--color-neutral-700); }
+html[data-admin-theme] .toc a:hover { color: var(--admin-link); }
+/* 媒体共享组件的 dark utility 跟随系统；后台应使用当前选择的表面 token。 */
+html[data-admin-theme] .album-media-surface { background: var(--color-neutral-100); }
+html[data-admin-theme] :is(.hljs-keyword, .hljs-selector-tag, .hljs-built_in) { color: var(--admin-keyword); }
+html[data-admin-theme] :is(.hljs-string, .hljs-regexp) { color: var(--admin-string); }
+html[data-admin-theme] :is(.hljs-number, .hljs-literal) { color: var(--admin-number); }
+html[data-admin-theme] :is(.hljs-comment, .hljs-quote) { color: var(--color-neutral-500); }
+html[data-admin-theme] :is(.hljs-title, .hljs-title-function_, .hljs-section) { color: var(--admin-function); }
+html[data-admin-theme] :is(.hljs-title-class_, .hljs-type) { color: var(--admin-type); }
+html[data-admin-theme] :is(.hljs-attr, .hljs-attribute, .hljs-variable, .hljs-template-variable, .hljs-deletion) { color: var(--admin-attribute); }
+html[data-admin-theme] :is(.hljs-name, .hljs-selector-id, .hljs-selector-class, .hljs-addition) { color: var(--admin-name); }
+html[data-admin-theme] :is(.hljs-symbol, .hljs-bullet, .hljs-link) { color: var(--admin-symbol); }
+html[data-admin-theme='dark'] .mermaid-diagram svg { filter: invert(.9) hue-rotate(180deg); }
+
+/* 编辑器固定色值通过后台主题覆盖，不改变编辑器的事务或 Markdown。 */
+html:is([data-admin-theme='dark'], [data-admin-theme='sepia']) .editor-document blockquote { border-color: var(--color-neutral-300); color: var(--color-neutral-600); }
+html:is([data-admin-theme='dark'], [data-admin-theme='sepia']) .editor-document :is(pre, code) { background: var(--color-neutral-100); }
+html:is([data-admin-theme='dark'], [data-admin-theme='sepia']) .editor-document pre[data-language]::before { color: var(--color-neutral-500); }
+html:is([data-admin-theme='dark'], [data-admin-theme='sepia']) .editor-document a { color: var(--admin-link); }
+html:is([data-admin-theme='dark'], [data-admin-theme='sepia']) .editor-document :is(td, th) { border-color: var(--color-neutral-300); }
+html:is([data-admin-theme='dark'], [data-admin-theme='sepia']) .editor-document th { background: var(--color-neutral-100); }
+html:is([data-admin-theme='dark'], [data-admin-theme='sepia']) .editor-math:hover { background: var(--color-neutral-200); }
+html:is([data-admin-theme='dark'], [data-admin-theme='sepia']) .editor-raw-block { border-color: var(--color-neutral-300); background: var(--color-neutral-100); }
+html:is([data-admin-theme='dark'], [data-admin-theme='sepia']) .editor-raw-block > div { color: var(--color-neutral-500); }
+html:is([data-admin-theme='dark'], [data-admin-theme='sepia']) .editor-raw-block textarea { background: var(--color-white); color: var(--color-neutral-900); }
+html:is([data-admin-theme='dark'], [data-admin-theme='sepia']) .editor-raw-inline { background: var(--color-amber-50); }
+html:is([data-admin-theme='dark'], [data-admin-theme='sepia']) .editor-selection-tools {
+  border-color: var(--color-neutral-300);
+  background: var(--color-white);
+  box-shadow: var(--admin-floating-shadow, 0 3px 12px rgb(0 0 0 / 40%));
+}
+html:is([data-admin-theme='dark'], [data-admin-theme='sepia']) .ProseMirror-selectednode { outline-color: var(--color-neutral-500); }
+html[data-admin-theme='sepia'] mark { background: #e4cc80; color: inherit; }
+
+html[data-admin-theme] math-field {
+  background: var(--color-white);
+  color: var(--color-neutral-900);
+  border-color: var(--color-neutral-300);
+  --neutral-100: var(--color-neutral-100);
+  --neutral-200: var(--color-neutral-200);
+  --neutral-400: var(--color-neutral-400);
+  --neutral-500: var(--color-neutral-500);
+  --neutral-900: var(--color-neutral-900);
+  --primary-color: var(--color-neutral-900);
+  --primary-color-reverse: var(--color-white);
+  --ui-menu-bg: var(--color-white);
+  --ui-menu-text: var(--color-neutral-900);
+  --ui-menu-bg-hover: var(--color-neutral-100);
+  --ui-menu-text-hover: var(--color-neutral-900);
+  --ui-menu-bg-active: var(--color-neutral-900);
+  --ui-menu-text-active: var(--color-white);
+  --ui-menu-bg-active-muted: var(--color-neutral-100);
+  --ui-menu-divider: transparent;
+}
+html[data-admin-theme] .editor-quick-menu { background: var(--color-white); color: var(--color-neutral-900); border-color: var(--color-neutral-300); box-shadow: 0 8px 24px rgb(0 0 0 / 18%); }
+html[data-admin-theme] .editor-quick-option { background: transparent; color: var(--color-neutral-900); }
+html[data-admin-theme] .editor-quick-option:is(:hover, [aria-selected='true']) { background: var(--color-neutral-100); }
+html[data-admin-theme] .editor-quick-option-hint { color: var(--color-neutral-500); }
+html[data-admin-theme] :is(.editor-quick-menu-heading, .editor-quick-menu-empty) { color: var(--color-neutral-500); }
+
+/* MathLive 的命令补全面板挂在 body，供应方颜色不读字段/键盘 token。 */
+html[data-admin-theme] #mathlive-suggestion-popover {
+  background: var(--color-white);
+  color: var(--color-neutral-900);
+  border: 1px solid var(--color-neutral-300);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+html[data-admin-theme] #mathlive-suggestion-popover.top-tip::after { border-bottom-color: var(--color-white); }
+html[data-admin-theme] #mathlive-suggestion-popover.bottom-tip::after { border-top-color: var(--color-white); }
+html[data-admin-theme] #mathlive-suggestion-popover li:is(:hover, .is-pressed, .is-active) { background: var(--color-neutral-100); }
+html[data-admin-theme] #mathlive-suggestion-popover .ML__popover__current { background: var(--color-neutral-900); color: var(--color-white); }
+html[data-admin-theme] #mathlive-suggestion-popover a,
+html[data-admin-theme] #mathlive-suggestion-popover a:hover { color: var(--admin-link); }

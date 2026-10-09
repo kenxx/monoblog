@@ -1,21 +1,22 @@
 /**
- * 图片上传工具：media/sign 拿 presigned URL → PUT 直传 S3 → media/complete 登记。
- * S3 未配置时后端返回 503，这里翻译成明确的中文错误。
+ * 图片上传：media/sign 选择本地或 S3 上传地址 → PUT → media/complete 登记。
+ * 默认本地存储无需配置；已启用但失效的 S3 配置返回 503。
  */
 import { ApiError, adminApi } from '../api/client';
 
 export const S3_NOT_CONFIGURED_MSG =
-  '图床未配置：服务器未启用 S3，无法上传图片。请先在服务器配置 S3（或联系管理员），再试一次。';
+  '文件上传失败：S3 配置不可用，请到后台设置检查配置，或停用 S3 使用本地存储。';
 
 export interface UploadedImage {
   url: string;
   key: string;
 }
 
-async function signPutComplete(
+export async function signPutComplete(
   blob: Blob,
   filename: string,
-  kind: string,
+  albumSlug?: string,
+  kind: 'image' | 'file' = 'image',
 ): Promise<UploadedImage> {
   let sign;
   try {
@@ -23,67 +24,71 @@ async function signPutComplete(
       filename,
       content_type: blob.type || 'application/octet-stream',
       kind,
+      ...(albumSlug ? { album_slug: albumSlug } : {}),
     });
   } catch (err) {
     if (err instanceof ApiError && err.status === 503) {
       throw new Error(S3_NOT_CONFIGURED_MSG);
     }
-    throw err;
+    throw new Error(`文件上传失败：${err instanceof Error ? err.message : String(err)}`);
   }
   let put: Response;
   try {
     put = await fetch(sign.upload_url, {
       method: 'PUT',
+      credentials: 'same-origin',
       headers: { 'Content-Type': blob.type || 'application/octet-stream' },
       body: blob,
     });
   } catch (err) {
-    throw new Error(`上传到对象存储失败：${err instanceof Error ? err.message : String(err)}`);
+    throw new Error(`文件上传失败：${err instanceof Error ? err.message : String(err)}`);
   }
   if (!put.ok) {
-    throw new Error(`上传到对象存储失败（HTTP ${put.status}）`);
+    throw new Error(`文件上传失败（HTTP ${put.status}）`);
   }
-  await adminApi.completeMedia({
-    key: sign.key,
-    url: sign.public_url,
-    kind,
-    size: blob.size,
-  });
+  try {
+    await adminApi.completeMedia({
+      key: sign.key,
+      url: sign.public_url,
+      kind,
+      size: blob.size,
+    });
+  } catch (err) {
+    throw new Error(`文件上传失败：登记文件时出错，${err instanceof Error ? err.message : String(err)}`);
+  }
   return { url: sign.public_url, key: sign.key };
 }
 
-/** 文章插图：单文件直传，kind='post'。 */
+/** 文章插图：单文件直传。 */
 export function uploadPostImage(file: File): Promise<UploadedImage> {
-  return signPutComplete(file, file.name, 'post');
+  return signPutComplete(file, file.name);
 }
 
 /* ---------------- 相册照片：三档直传 ---------------- */
 
-function loadBitmap(file: File): Promise<ImageBitmap> {
+async function loadBitmap(file: File): Promise<ImageBitmap | HTMLImageElement> {
   // imageOrientation: 'from-image' 让浏览器按 EXIF 纠正方向，避免手机照片躺倒。
-  return createImageBitmap(file, { imageOrientation: 'from-image' }).catch(
-    () =>
-      new Promise<ImageBitmap>((resolve, reject) => {
-        const url = URL.createObjectURL(file);
-        const img = new Image();
-        img.onload = () => {
-          createImageBitmap(img)
-            .then((bmp) => {
-              URL.revokeObjectURL(url);
-              resolve(bmp);
-            })
-            .catch(reject);
-        };
-        img.onerror = () => {
-          URL.revokeObjectURL(url);
-          reject(new Error('图片解码失败'));
-        };
-        img.src = url;
-      }),
-  );
+  if (typeof createImageBitmap === 'function') {
+    try {
+      return await createImageBitmap(file, { imageOrientation: 'from-image' });
+    } catch { /* 使用 Image 兼容不支持此图片格式的 ImageBitmap 实现 */ }
+  }
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('图片解码失败'));
+    };
+    img.src = url;
+  });
 }
 
-function drawScaled(bmp: ImageBitmap, maxEdge: number): HTMLCanvasElement {
+function drawScaled(bmp: ImageBitmap | HTMLImageElement, maxEdge: number): HTMLCanvasElement {
   const scale = Math.min(1, maxEdge / Math.max(bmp.width, bmp.height));
   const w = Math.max(1, Math.round(bmp.width * scale));
   const h = Math.max(1, Math.round(bmp.height * scale));
@@ -124,31 +129,36 @@ export interface AlbumVariants {
 
 /**
  * 相册照片上传：前端生成 large(~1600px)/thumb(~480px) 两档缩略图，
- * 连同原图共三份，分别 sign → PUT → complete，直传到 album/ 前缀。
+ * 连同原图共三份，分别 sign → PUT → complete，存储到 album/ 前缀。
  */
 export async function uploadAlbumPhoto(
-  albumId: number,
+  albumSlug: string,
   file: File,
   onStep?: (step: string) => void,
 ): Promise<AlbumVariants> {
   onStep?.('正在生成缩略图…');
   const bmp = await loadBitmap(file);
-  const ext = extFor(file.type);
-  const base = `album/${albumId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  // 非JPEG可能含透明像素，派生预览不能统一压成不透明JPEG。
+  const previewType = file.type === 'image/jpeg' ? 'image/jpeg'
+    : ['image/png', 'image/apng'].includes(file.type) ? 'image/png' : 'image/webp';
+  const ext = extFor(previewType);
+  const originalExtension = file.name.includes('.') ? file.name.split('.').pop() ?? '' : '';
+  const originalExt = /^[a-zA-Z0-9]{1,10}$/.test(originalExtension) ? originalExtension.toLowerCase() : ext;
+  const base = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   let largeBlob: Blob;
   let thumbBlob: Blob;
   try {
-    largeBlob = await canvasToBlob(drawScaled(bmp, 1600), file.type);
-    thumbBlob = await canvasToBlob(drawScaled(bmp, 480), file.type);
+    largeBlob = await canvasToBlob(drawScaled(bmp, 1600), previewType);
+    thumbBlob = await canvasToBlob(drawScaled(bmp, 480), previewType);
   } finally {
-    bmp.close();
+    if ('close' in bmp) bmp.close();
   }
 
   onStep?.('正在上传原图…');
-  const original = await signPutComplete(file, `${base}-orig.${ext}`, 'album');
+  const original = await signPutComplete(file, `${base}-orig.${originalExt}`, albumSlug);
   onStep?.('正在上传大图…');
-  const large = await signPutComplete(largeBlob, `${base}-large.${ext}`, 'album');
+  const large = await signPutComplete(largeBlob, `${base}-large.${extFor(largeBlob.type)}`, albumSlug);
   onStep?.('正在上传小图…');
-  const thumb = await signPutComplete(thumbBlob, `${base}-thumb.${ext}`, 'album');
+  const thumb = await signPutComplete(thumbBlob, `${base}-thumb.${extFor(thumbBlob.type)}`, albumSlug);
   return { original, large, thumb };
 }

@@ -4,51 +4,48 @@ import {
   Outlet,
   RouterProvider,
   createBrowserRouter,
-  useNavigate,
 } from 'react-router';
-import type { ReactNode } from 'react';
-import { AlbumDetailPage } from './pages/AlbumDetail';
-import { AlbumsPage } from './pages/Albums';
-import { ArticleEditPage } from './pages/ArticleEdit';
-import { ArticleListPage } from './pages/ArticleList';
-import { CommentsPage } from './pages/Comments';
-import { ContentPage } from './pages/Content';
-import { LoginPage } from './pages/Login';
-import { SettingsPage } from './pages/Settings';
-import { AuthBridge, RequireAuth, useAuth } from './lib/auth';
-import { adminApi } from './api/client';
+import { lazy, Suspense, type ReactNode } from 'react';
+import { IconArticle, IconExternalLink, IconLogout, IconMessageCircle, IconPhoto, IconSettings, IconTags } from '@tabler/icons-react';
+import { AuthBridge, RequireAuth, useAuth, useLogout } from './lib/auth';
+import { NavigationGuardProvider } from './lib/navigation-guard';
+import { Btn, buttonClassName } from './components/ui';
+import { DisplayControls } from './components/DisplayControls';
+import { useDisplayPreferences } from './lib/display-preferences';
+import './admin-theme.css';
 
-const NAV: { to: string; label: string }[] = [
-  { to: '/articles', label: '文章' },
-  { to: '/content', label: '内容管理' },
-  { to: '/albums', label: '相册' },
-  { to: '/comments', label: '评论' },
-  { to: '/settings', label: '设置' },
+const LoginPage = lazy(() => import('./pages/Login').then((page) => ({ default: page.LoginPage })));
+const ArticleListPage = lazy(() => import('./pages/ArticleList').then((page) => ({ default: page.ArticleListPage })));
+const ArticleEditPage = lazy(() => import('./pages/ArticleEdit').then((page) => ({ default: page.ArticleEditPage })));
+const ContentPage = lazy(() => import('./pages/Content').then((page) => ({ default: page.ContentPage })));
+const AlbumsPage = lazy(() => import('./pages/Albums').then((page) => ({ default: page.AlbumsPage })));
+const ArticleGalleryPage = lazy(() => import('./pages/ArticleGallery').then((page) => ({ default: page.ArticleGalleryPage })));
+const AlbumDetailPage = lazy(() => import('./pages/AlbumDetail').then((page) => ({ default: page.AlbumDetailPage })));
+const CommentsPage = lazy(() => import('./pages/Comments').then((page) => ({ default: page.CommentsPage })));
+const SettingsPage = lazy(() => import('./pages/Settings').then((page) => ({ default: page.SettingsPage })));
+
+const NAV: { to: string; label: string; icon: ReactNode }[] = [
+  { to: '/articles', label: '文章', icon: <IconArticle size={18} /> },
+  { to: '/content', label: '内容管理', icon: <IconTags size={18} /> },
+  { to: '/albums', label: '相册', icon: <IconPhoto size={18} /> },
+  { to: '/comments', label: '评论', icon: <IconMessageCircle size={18} /> },
+  { to: '/settings', label: '设置', icon: <IconSettings size={18} /> },
 ];
 
 function guard(page: ReactNode) {
-  return <RequireAuth>{page}</RequireAuth>;
+  return <RequireAuth><Suspense fallback={<p className="text-sm text-neutral-500">正在加载…</p>}>{page}</Suspense></RequireAuth>;
 }
 
 function Layout() {
-  const navigate = useNavigate();
-  const { status, refresh } = useAuth();
-
-  async function logout() {
-    try {
-      await adminApi.logout();
-    } catch {
-      /* 忽略登出时的网络错误，本地直接跳登录页 */
-    }
-    refresh();
-    navigate('/login', { replace: true });
-  }
+  const { status } = useAuth();
+  const { logout, busy: loggingOut } = useLogout();
+  const display = useDisplayPreferences();
 
   return (
     <div className="min-h-screen bg-neutral-50 font-sans text-neutral-900 antialiased">
-      <nav className="border-b border-neutral-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center gap-5 px-4 py-3">
-          <Link to="/articles" className="font-bold tracking-tight">
+      <nav className="bg-white">
+        <div className="admin-container flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3">
+          <Link to="/articles" className="shrink-0 font-bold tracking-tight">
             monoblog 后台
           </Link>
           {status === 'authed' && (
@@ -57,26 +54,30 @@ function Layout() {
                 <Link
                   key={n.to}
                   to={n.to}
-                  className="text-sm text-neutral-600 hover:text-neutral-900"
+                  className="inline-flex items-center gap-1.5 text-sm text-neutral-600 hover:text-neutral-900"
                 >
+                  <span aria-hidden="true">{n.icon}</span>
                   {n.label}
                 </Link>
               ))}
-              <span className="flex-1" />
-              <a href="/" className="text-sm text-neutral-600 hover:text-neutral-900">
-                查看前台 ↗
-              </a>
-              <button
-                onClick={() => void logout()}
-                className="text-sm text-neutral-600 hover:text-neutral-900"
-              >
-                登出
-              </button>
             </>
           )}
+          <div className="ml-auto flex flex-wrap items-center gap-1">
+            <DisplayControls {...display} />
+            {status === 'authed' && <>
+              <a href="/" className={buttonClassName('ghost', 'sm')}>
+                <IconExternalLink size={16} aria-hidden="true" />查看前台
+              </a>
+              <Btn variant="ghost" size="sm" icon={<IconLogout size={16} />}
+                disabled={loggingOut} onClick={() => void logout()}
+              >
+                登出
+              </Btn>
+            </>}
+          </div>
         </div>
       </nav>
-      <main className="mx-auto max-w-5xl px-4 py-6">
+      <main className="admin-container px-4 py-6">
         <Outlet />
       </main>
     </div>
@@ -87,18 +88,19 @@ const router = createBrowserRouter(
   [
   {
     element: (
-      <AuthBridge>
+      <NavigationGuardProvider><AuthBridge>
         <Layout />
-      </AuthBridge>
+      </AuthBridge></NavigationGuardProvider>
     ),
     children: [
-      { path: '/login', element: <LoginPage /> },
+      { path: '/login', element: <Suspense fallback={<p className="text-sm text-neutral-500">正在加载…</p>}><LoginPage /></Suspense> },
       { path: '/', element: guard(<Navigate to="/articles" replace />) },
       { path: '/articles', element: guard(<ArticleListPage />) },
       { path: '/articles/new', element: guard(<ArticleEditPage />) },
       { path: '/articles/:id', element: guard(<ArticleEditPage />) },
       { path: '/content', element: guard(<ContentPage />) },
       { path: '/albums', element: guard(<AlbumsPage />) },
+      { path: '/albums/article-images', element: guard(<ArticleGalleryPage />) },
       { path: '/albums/:id', element: guard(<AlbumDetailPage />) },
       { path: '/comments', element: guard(<CommentsPage />) },
       { path: '/settings', element: guard(<SettingsPage />) },

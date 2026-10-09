@@ -1,0 +1,358 @@
+{
+  "version": 1,
+  "directory": "data/test-media",
+  "sources": {
+    "exif": {
+      "repository": "https://github.com/recurser/exif-orientation-examples",
+      "commit": "219294e144531b0c01247913cb58b6f5531b5081",
+      "author": "Dave Perrett",
+      "license": "MIT",
+      "licenseFile": "licenses/exif-orientation-MIT.txt",
+      "sourcePage": "https://github.com/recurser/exif-orientation-examples/blob/219294e144531b0c01247913cb58b6f5531b5081/README.markdown"
+    },
+    "fox": {
+      "repository": "https://github.com/link-u/avif-sample-images",
+      "commit": "c666a368b73006246694919b5dbcc078317af6cc",
+      "author": "Kaede Fujisaki (@ledyba)",
+      "license": "CC-BY-SA-4.0",
+      "licenseFile": "licenses/CC-BY-SA-4.0.txt",
+      "sourcePage": "https://github.com/link-u/avif-sample-images/blob/c666a368b73006246694919b5dbcc078317af6cc/README.md#fox-parade---odd-dimensions-images"
+    },
+    "star": {
+      "repository": "https://github.com/link-u/avif-sample-images",
+      "commit": "c666a368b73006246694919b5dbcc078317af6cc",
+      "author": "Ryo Hirafuji (@ledyba-z)",
+      "license": "CC-BY-4.0",
+      "licenseFile": "licenses/CC-BY-4.0.txt",
+      "sourcePage": "https://github.com/link-u/avif-sample-images/blob/c666a368b73006246694919b5dbcc078317af6cc/README.md#twinkle-star---image-sequence-test"
+    },
+    "live": {
+      "repository": "https://github.com/thun888/LivePhoto",
+      "commit": "9f3ea6504403b95ea12417f71cbe1c0ff26b90a5",
+      "author": "thun888",
+      "license": "MIT",
+      "licenseFile": "licenses/livephoto-MIT.txt",
+      "sourcePage": "https://github.com/thun888/LivePhoto/blob/9f3ea6504403b95ea12417f71cbe1c0ff26b90a5/index.html"
+    }
+  },
+  "livePhotoPair": {
+    "still": "live-photo/IMG_E1887.heic",
+    "motion": "live-photo/IMG_E1887.mov",
+    "contentIdentifier": "9079230C-42A6-48F4-A743-6B456E207646",
+    "matching": "Apple MakerNote 17 and com.apple.quicktime.content.identifier (confirmed with ImageIO and ffprobe)",
+    "camera": "iPhone 17 Pro",
+    "note": "Original still and MOV retain Apple metadata; .heif alias is byte-identical and not a second independent photo."
+  },
+  "referenceTools": {
+    "magick": "ImageMagick 7.1.2-29 Q16-HDRI",
+    "ffmpeg": "9.0.1"
+  },
+  "files": [
+    {
+      "path": "landscape-orientation-1.jpg",
+      "source": "exif",
+      "url": "https://raw.githubusercontent.com/recurser/exif-orientation-examples/219294e144531b0c01247913cb58b6f5531b5081/Landscape_1.jpg",
+      "sha256": "a23b1b0eac8c5ee5ae0373d07984b8d57df152e6be363d2ab77b304285bcad81",
+      "bytes": 347327,
+      "expected": {
+        "format": [
+          "JPEG"
+        ],
+        "orientation": 1,
+        "frames": 1
+      }
+    },
+    {
+      "path": "landscape-orientation-2.jpg",
+      "source": "exif",
+      "url": "https://raw.githubusercontent.com/recurser/exif-orientation-examples/219294e144531b0c01247913cb58b6f5531b5081/Landscape_2.jpg",
+      "sha256": "4fdadb01889abd7df4bfd24c4c3e9d12017ae8d9b21851fcabd4279f9500f925",
+      "bytes": 349209,
+      "expected": {
+        "format": [
+          "JPEG"
+        ],
+        "orientation": 2,
+        "frames": 1
+      }
+    },
+    {
+      "path": "landscape-orientation-6.jpg",
+      "source": "exif",
+      "url": "https://raw.githubusercontent.com/recurser/exif-orientation-examples/219294e144531b0c01247913cb58b6f5531b5081/Landscape_6.jpg",
+      "sha256": "9b344e9f0c869d8637ea22e672df9451d8d3cc1d2d0b291af3b284e538e5f124",
+      "bytes": 352727,
+      "expected": {
+        "format": [
+          "JPEG"
+        ],
+        "orientation": 6,
+        "frames": 1
+      }
+    },
+    {
+      "path": "landscape-orientation-8.jpg",
+      "source": "exif",
+      "url": "https://raw.githubusercontent.com/recurser/exif-orientation-examples/219294e144531b0c01247913cb58b6f5531b5081/Landscape_8.jpg",
+      "sha256": "b89a4185fc8b8daa9313cb29957fc950e903e11714519af18862fb67417c39c2",
+      "bytes": 352067,
+      "expected": {
+        "format": [
+          "JPEG"
+        ],
+        "orientation": 8,
+        "frames": 1
+      }
+    },
+    {
+      "path": "fox-original.jpg",
+      "source": "fox",
+      "url": "https://raw.githubusercontent.com/link-u/avif-sample-images/c666a368b73006246694919b5dbcc078317af6cc/fox.jpg",
+      "sha256": "927997a90ae88ead007283bf9c1392159d0acd2e9890522146211fda2112a2d9",
+      "bytes": 272383,
+      "expected": {
+        "format": [
+          "JPEG"
+        ],
+        "width": 1204,
+        "height": 800,
+        "frames": 1
+      }
+    },
+    {
+      "path": "fox-10bit.avif",
+      "source": "fox",
+      "url": "https://raw.githubusercontent.com/link-u/avif-sample-images/c666a368b73006246694919b5dbcc078317af6cc/fox.profile0.10bpc.yuv420.avif",
+      "sha256": "811af5e96631309030a14cbc30c3bacfaa667f2e36e16a4f30434b8f5a23310c",
+      "bytes": 83040,
+      "expected": {
+        "format": [
+          "AVIF"
+        ],
+        "width": 1204,
+        "height": 800,
+        "depth": 10,
+        "frames": 1
+      }
+    },
+    {
+      "path": "star-transparent.png",
+      "source": "star",
+      "url": "https://raw.githubusercontent.com/link-u/avif-sample-images/c666a368b73006246694919b5dbcc078317af6cc/star.png",
+      "sha256": "18569167cf7ebd265ab6973d071d259aacfbb46c0408b7d4874c8cc9df9bb1ad",
+      "bytes": 3844,
+      "expected": {
+        "format": [
+          "PNG"
+        ],
+        "width": 159,
+        "height": 159,
+        "transparent": true,
+        "frames": 1
+      }
+    },
+    {
+      "path": "star-animated.gif",
+      "source": "star",
+      "url": "https://raw.githubusercontent.com/link-u/avif-sample-images/c666a368b73006246694919b5dbcc078317af6cc/star.gif",
+      "sha256": "389cdd02efbdce4f0205cae6e91c1f64e34fa0ca1fe02351da1b37e16cbb642a",
+      "bytes": 2900,
+      "expected": {
+        "format": [
+          "GIF"
+        ],
+        "width": 159,
+        "height": 159,
+        "transparent": true,
+        "frames": 4
+      }
+    },
+    {
+      "path": "live-photo/IMG_E1887.heic",
+      "source": "live",
+      "url": "https://raw.githubusercontent.com/thun888/LivePhoto/9f3ea6504403b95ea12417f71cbe1c0ff26b90a5/images/IMG_E1887.heic",
+      "sha256": "d922b59b7a65e5f92ff7cbb1e5d4004e4363a627e506d59175a40ee26f7c3eaa",
+      "bytes": 1104985,
+      "expected": {
+        "format": [
+          "HEIC",
+          "HEIF"
+        ],
+        "width": 4032,
+        "height": 2268,
+        "frames": 1
+      }
+    },
+    {
+      "path": "live-photo/IMG_E1887.mov",
+      "source": "live",
+      "url": "https://raw.githubusercontent.com/thun888/LivePhoto/9f3ea6504403b95ea12417f71cbe1c0ff26b90a5/images/IMG_E1887.mov",
+      "sha256": "053dd975b452b48c5bce5fb9e67f8ab853a58b39a3e992b799741b21001ff21b",
+      "bytes": 5819435,
+      "expected": {
+        "codec": "hevc",
+        "width": 1920,
+        "height": 1080,
+        "duration": 2.975
+      }
+    },
+    {
+      "path": "fox-static.webp",
+      "source": "fox",
+      "recipe": "webp-static",
+      "sha256": "6f755531a4da5992fe6c81228a02173800a38444914d78f21e691f66ac676bc2",
+      "bytes": 42374,
+      "expected": {
+        "format": [
+          "WEBP"
+        ],
+        "width": 640,
+        "height": 425,
+        "frames": 1
+      }
+    },
+    {
+      "path": "star-animated.webp",
+      "source": "star",
+      "recipe": "webp-animated",
+      "sha256": "b7093af9c27584daef6e74491d08efdeaf0ae69cbe91889467a7fa79e9f09c26",
+      "bytes": 3820,
+      "expected": {
+        "format": [
+          "WEBP"
+        ],
+        "transparent": true,
+        "frames": 4
+      }
+    },
+    {
+      "path": "fox.bmp",
+      "source": "fox",
+      "recipe": "bmp",
+      "sha256": "1e3caaa7698ab2aabf2172acbfca854ae3f9facd130e641edc2a4fda36b9428c",
+      "bytes": 204534,
+      "expected": {
+        "format": [
+          "BMP3",
+          "BMP"
+        ],
+        "width": 320,
+        "height": 213,
+        "frames": 1
+      }
+    },
+    {
+      "path": "fox-16bit.tiff",
+      "source": "fox",
+      "recipe": "tiff-16bit",
+      "sha256": "5f4a1451e71ad4b0a4424b63ee165791ff724a57eaf83325f7d3668230d64ebf",
+      "bytes": 511860,
+      "expected": {
+        "format": [
+          "TIFF"
+        ],
+        "width": 320,
+        "height": 213,
+        "depth": 16,
+        "frames": 1
+      }
+    },
+    {
+      "path": "fox-progressive.jpg",
+      "source": "fox",
+      "recipe": "jpeg-progressive",
+      "sha256": "91e4a7e832fd044c0650ae599bf7189cffde1d8e90eb4f765bf690cc262580ba",
+      "bytes": 78736,
+      "expected": {
+        "format": [
+          "JPEG"
+        ],
+        "width": 640,
+        "height": 425,
+        "interlace": "JPEG",
+        "frames": 1
+      }
+    },
+    {
+      "path": "iphone-original.heif",
+      "source": "live",
+      "recipe": "heif-extension-alias",
+      "sha256": "d922b59b7a65e5f92ff7cbb1e5d4004e4363a627e506d59175a40ee26f7c3eaa",
+      "bytes": 1104985,
+      "expected": {
+        "format": [
+          "HEIC",
+          "HEIF"
+        ],
+        "width": 4032,
+        "height": 2268,
+        "frames": 1
+      }
+    },
+    {
+      "path": "clip-h264.mp4",
+      "source": "live",
+      "recipe": "h264-short",
+      "sha256": "28fde295dc854c45795a8fc0653b331bbe136b8b9e332882aa1ef01a5157d4e4",
+      "bytes": 163117,
+      "expected": {
+        "codec": "h264",
+        "width": 480,
+        "height": 270,
+        "duration": 1
+      }
+    },
+    {
+      "path": "clip-vp9.webm",
+      "source": "live",
+      "recipe": "webm-short",
+      "sha256": "eabe18c83f74a69fe770ed844507f951d98d465774ace0dd015ca5977b554423",
+      "bytes": 292732,
+      "expected": {
+        "codec": "vp9",
+        "width": 480,
+        "height": 270,
+        "duration": 1
+      }
+    },
+    {
+      "path": "star-animated.apng",
+      "source": "star",
+      "recipe": "apng",
+      "sha256": "1b84c264fdbb3742e2d76e7dcf1647bbc4f427c0dfc766ee547f95d174d61130",
+      "bytes": 6134,
+      "expected": {
+        "format": [
+          "PNG",
+          "APNG"
+        ],
+        "width": 159,
+        "height": 159,
+        "transparent": true,
+        "frames": 4,
+        "apng": true
+      }
+    },
+    {
+      "path": "star-multisize.ico",
+      "source": "star",
+      "recipe": "ico-multisize",
+      "sha256": "af5d890f255f15def780479e7473b58f07fb1d9e235a616658b4b13dcfc87375",
+      "bytes": 22382,
+      "expected": {
+        "format": [
+          "ICO"
+        ],
+        "width": 64,
+        "height": 64,
+        "transparent": true,
+        "frames": 3,
+        "frameSizes": [
+          "64x64",
+          "32x32",
+          "16x16"
+        ]
+      }
+    }
+  ]
+}

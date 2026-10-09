@@ -1,29 +1,28 @@
 //! 相册 / 照片管理：建册、照片登记、排序、设封面、删除。
 //!
 //! 照片本体已直传 S3，这里只登记元数据。删除相册时其照片一并删除；
-//! 删除照片时，若有相册拿它当封面则封面置空（外键语义在 Rust 侧显式执行）。
+//! 删除照片时，若有相册拿它当封面则封面置空（由外键在同一条语句中完成）。
 
 use crate::models::{Album, AlbumPatch, AlbumWithCount, NewAlbum, NewPhoto, Photo, PhotoPatch};
-use crate::slug::{slugify, valid_slug};
+use crate::slug::{normalize_explicit_slug, slugify, with_suffix};
 use crate::{utc_now_iso, Error};
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqlitePool};
 
-async fn slug_exists(pool: &SqlitePool, slug: &str) -> Result<bool, Error> {
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM albums WHERE slug = ?")
-        .bind(slug)
-        .fetch_one(pool)
-        .await?;
-    Ok(n > 0)
-}
+mod media;
 
-async fn unique_slug(pool: &SqlitePool, base: &str) -> Result<String, Error> {
-    if !slug_exists(pool, base).await? {
-        return Ok(base.to_string());
-    }
-    for n in 2..1000 {
-        let cand = format!("{base}-{n}");
-        if !slug_exists(pool, &cand).await? {
-            return Ok(cand);
+async fn unique_slug(conn: &mut SqliteConnection, base: &str) -> Result<String, Error> {
+    for n in 1..1000 {
+        let candidate = if n == 1 {
+            base.to_string()
+        } else {
+            with_suffix(base, n)
+        };
+        let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM albums WHERE slug = ?)")
+            .bind(&candidate)
+            .fetch_one(&mut *conn)
+            .await?;
+        if !exists {
+            return Ok(candidate);
         }
     }
     Err(Error::InvalidInput("cannot find a unique slug".into()))
@@ -38,16 +37,11 @@ pub async fn create_album(pool: &SqlitePool, input: &NewAlbum) -> Result<Album, 
         return Err(Error::InvalidInput("name must not be empty".into()));
     }
     let base_slug = match &input.slug {
-        Some(s) => {
-            let s = s.trim().to_lowercase();
-            if !valid_slug(&s) {
-                return Err(Error::InvalidInput("invalid slug".into()));
-            }
-            s
-        }
+        Some(s) => normalize_explicit_slug(s, "album")?,
         None => slugify(name, "album"),
     };
-    let slug = unique_slug(pool, &base_slug).await?;
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let slug = unique_slug(&mut tx, &base_slug).await?;
     let sort_order = input.sort_order.unwrap_or(0);
     if sort_order < 0 {
         return Err(Error::InvalidInput("sort_order must be >= 0".into()));
@@ -64,9 +58,11 @@ pub async fn create_album(pool: &SqlitePool, input: &NewAlbum) -> Result<Album, 
     .bind(sort_order)
     .bind(&now)
     .bind(&now)
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
-    get_album(pool, result.last_insert_rowid())
+    let id = result.last_insert_rowid();
+    tx.commit().await?;
+    get_album(pool, id)
         .await?
         .ok_or(Error::InvalidInput("album vanished after insert".into()))
 }
@@ -80,12 +76,14 @@ pub async fn get_album(pool: &SqlitePool, id: i64) -> Result<Option<Album>, Erro
     Ok(a)
 }
 
-/// 相册列表（附照片数），按 sort_order、id 排序。
+/// 相册列表（附照片数与封面地址），按 sort_order、id 排序。
 pub async fn list_albums(pool: &SqlitePool) -> Result<Vec<AlbumWithCount>, Error> {
     let rows = sqlx::query_as::<_, AlbumWithCount>(
         "SELECT a.id, a.name, a.slug, a.description, a.cover_photo_id, a.sort_order,
-                a.created_at, a.updated_at, COUNT(p.id) AS photo_count
+                a.created_at, a.updated_at, COUNT(p.id) AS photo_count,
+                COALESCE(NULLIF(cover.thumb_url, ''), cover.url) AS cover_url
          FROM albums a LEFT JOIN photos p ON p.album_id = a.id
+         LEFT JOIN photos cover ON cover.id = a.cover_photo_id AND cover.album_id = a.id
          GROUP BY a.id ORDER BY a.sort_order, a.id",
     )
     .fetch_all(pool)
@@ -107,13 +105,14 @@ pub async fn update_album(
             return Err(Error::InvalidInput("name must not be empty".into()));
         }
     }
-    if let Some(s) = &patch.slug {
-        let s = s.trim().to_lowercase();
-        if !valid_slug(&s) {
-            return Err(Error::InvalidInput("invalid slug".into()));
-        }
+    let slug = patch
+        .slug
+        .as_deref()
+        .map(|value| normalize_explicit_slug(value, "album"))
+        .transpose()?;
+    if let Some(s) = &slug {
         let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM albums WHERE slug = ? AND id != ?")
-            .bind(&s)
+            .bind(s)
             .bind(id)
             .fetch_one(pool)
             .await?;
@@ -141,12 +140,13 @@ pub async fn update_album(
         sets.push("sort_order = ?");
     }
     let sql = format!("UPDATE albums SET {} WHERE id = ?", sets.join(", "));
-    let mut q = sqlx::query(&sql).bind(utc_now_iso());
+    // 动态 SQL 仅含代码内的固定列名和 ? 占位符；外部值全部通过 bind 传入。
+    let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str())).bind(utc_now_iso());
     if let Some(n) = &patch.name {
         q = q.bind(n.trim());
     }
-    if let Some(s) = &patch.slug {
-        q = q.bind(s.trim().to_lowercase());
+    if let Some(s) = &slug {
+        q = q.bind(s);
     }
     if let Some(d) = &patch.description {
         q = q.bind(d);
@@ -160,10 +160,6 @@ pub async fn update_album(
 
 /// 删除相册：其照片一并删除（硬删除）。
 pub async fn delete_album(pool: &SqlitePool, id: i64) -> Result<bool, Error> {
-    sqlx::query("DELETE FROM photos WHERE album_id = ?")
-        .bind(id)
-        .execute(pool)
-        .await?;
     let result = sqlx::query("DELETE FROM albums WHERE id = ?")
         .bind(id)
         .execute(pool)
@@ -177,7 +173,12 @@ pub async fn set_cover(
     album_id: i64,
     photo_id: i64,
 ) -> Result<Option<Album>, Error> {
-    let photo = match get_photo(pool, photo_id).await? {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let photo = match sqlx::query_as::<_, Photo>("SELECT * FROM photos WHERE id = ?")
+        .bind(photo_id)
+        .fetch_optional(&mut *tx)
+        .await?
+    {
         Some(p) => p,
         None => return Err(Error::InvalidInput(format!("photo {photo_id} not found"))),
     };
@@ -186,7 +187,11 @@ pub async fn set_cover(
             "photo does not belong to this album".into(),
         ));
     }
-    if get_album(pool, album_id).await?.is_none() {
+    let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM albums WHERE id = ?)")
+        .bind(album_id)
+        .fetch_one(&mut *tx)
+        .await?;
+    if !exists {
         return Ok(None);
     }
     let now = utc_now_iso();
@@ -194,8 +199,9 @@ pub async fn set_cover(
         .bind(photo_id)
         .bind(&now)
         .bind(album_id)
-        .execute(pool)
+        .execute(&mut *tx)
         .await?;
+    tx.commit().await?;
     get_album(pool, album_id).await
 }
 
@@ -215,27 +221,46 @@ pub async fn create_photo(
         return Err(Error::InvalidInput("s3_key must not be empty".into()));
     }
     let url = input.url.trim();
-    if url.is_empty() {
-        return Err(Error::InvalidInput("url must not be empty".into()));
+    if !crate::media::valid_url(url) {
+        return Err(Error::InvalidInput(
+            "url must be HTTP(S) or a safe relative URL".into(),
+        ));
+    }
+    let thumb_url = input.thumb_url.as_deref().unwrap_or_default().trim();
+    if !thumb_url.is_empty() && !crate::media::valid_url(thumb_url) {
+        return Err(Error::InvalidInput(
+            "thumb_url must be HTTP(S) or a safe relative URL".into(),
+        ));
     }
     let sort_order = input.sort_order.unwrap_or(0);
     if sort_order < 0 {
         return Err(Error::InvalidInput("sort_order must be >= 0".into()));
     }
 
+    if let Some(value) = &input.taken_at {
+        validate_taken_at(value)?;
+    }
+    let media = media::validate(input)?;
+
     let now = utc_now_iso();
     let result = sqlx::query(
-        "INSERT INTO photos (album_id, s3_key, url, thumb_url, caption, taken_at, sort_order, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO photos (album_id, s3_key, url, thumb_url, caption, taken_at, sort_order, created_at,
+                            media_type, original_url, video_url, motion_original_url, duration_ms)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(album_id)
     .bind(s3_key)
     .bind(url)
-    .bind(input.thumb_url.clone().unwrap_or_default())
+    .bind(thumb_url)
     .bind(input.caption.clone().unwrap_or_default())
     .bind(input.taken_at.clone())
     .bind(sort_order)
     .bind(&now)
+    .bind(media.media_type)
+    .bind(media.original_url)
+    .bind(media.video_url)
+    .bind(media.motion_original_url)
+    .bind(media.duration_ms)
     .execute(pool)
     .await?;
     get_photo(pool, result.last_insert_rowid())
@@ -269,11 +294,23 @@ pub async fn update_photo(
     id: i64,
     patch: &PhotoPatch,
 ) -> Result<Option<Photo>, Error> {
-    if get_photo(pool, id).await?.is_none() {
-        return Ok(None);
+    if let Some(Some(value)) = &patch.taken_at {
+        validate_taken_at(value)?;
     }
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let existing = sqlx::query_as::<_, Photo>("SELECT * FROM photos WHERE id = ?")
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
+    let Some(existing) = existing else {
+        return Ok(None);
+    };
     if let Some(album_id) = patch.album_id {
-        if get_album(pool, album_id).await?.is_none() {
+        let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM albums WHERE id = ?)")
+            .bind(album_id)
+            .fetch_one(&mut *tx)
+            .await?;
+        if !exists {
             return Err(Error::InvalidInput(format!("album {album_id} not found")));
         }
     }
@@ -281,6 +318,19 @@ pub async fn update_photo(
         if o < 0 {
             return Err(Error::InvalidInput("sort_order must be >= 0".into()));
         }
+    }
+
+    if patch
+        .album_id
+        .is_some_and(|album_id| album_id != existing.album_id)
+    {
+        sqlx::query(
+            "UPDATE albums SET cover_photo_id = NULL, updated_at = ? WHERE cover_photo_id = ?",
+        )
+        .bind(utc_now_iso())
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
     }
 
     let mut sets: Vec<&str> = Vec::new();
@@ -298,7 +348,8 @@ pub async fn update_photo(
     }
     if !sets.is_empty() {
         let sql = format!("UPDATE photos SET {} WHERE id = ?", sets.join(", "));
-        let mut q = sqlx::query(&sql);
+        // 动态 SQL 仅含代码内的固定列名和 ? 占位符；外部值全部通过 bind 传入。
+        let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()));
         if let Some(c) = &patch.caption {
             q = q.bind(c);
         }
@@ -311,17 +362,14 @@ pub async fn update_photo(
         if let Some(a) = patch.album_id {
             q = q.bind(a);
         }
-        q.bind(id).execute(pool).await?;
+        q.bind(id).execute(&mut *tx).await?;
     }
+    tx.commit().await?;
     get_photo(pool, id).await
 }
 
 /// 删除照片：若有相册拿它当封面，封面置空。
 pub async fn delete_photo(pool: &SqlitePool, id: i64) -> Result<bool, Error> {
-    sqlx::query("UPDATE albums SET cover_photo_id = NULL WHERE cover_photo_id = ?")
-        .bind(id)
-        .execute(pool)
-        .await?;
     let result = sqlx::query("DELETE FROM photos WHERE id = ?")
         .bind(id)
         .execute(pool)
@@ -329,92 +377,11 @@ pub async fn delete_photo(pool: &SqlitePool, id: i64) -> Result<bool, Error> {
     Ok(result.rows_affected() > 0)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::db;
-
-    async fn test_pool() -> (SqlitePool, tempfile::TempDir) {
-        let dir = tempfile::tempdir().unwrap();
-        let url = format!("sqlite:{}/test.db", dir.path().display());
-        let pool = db::connect(&url).await.unwrap();
-        (pool, dir)
-    }
-
-    fn new_album(name: &str) -> NewAlbum {
-        NewAlbum { name: name.into(), slug: None, description: None, sort_order: None }
-    }
-
-    fn new_photo(key: &str) -> NewPhoto {
-        NewPhoto {
-            s3_key: key.into(),
-            url: format!("https://cdn.example/{key}"),
-            thumb_url: None,
-            caption: None,
-            taken_at: None,
-            sort_order: None,
-        }
-    }
-
-    #[tokio::test]
-    async fn album_photo_flow() {
-        let (pool, _dir) = test_pool().await;
-        let album = create_album(&pool, &new_album("2026 旅行")).await.unwrap();
-
-        let mut p1 = new_photo("album/a/1.jpg");
-        p1.sort_order = Some(2);
-        p1.caption = Some("第一张".into());
-        let ph1 = create_photo(&pool, album.id, &p1).await.unwrap();
-        let mut p2 = new_photo("album/a/2.jpg");
-        p2.sort_order = Some(1);
-        let ph2 = create_photo(&pool, album.id, &p2).await.unwrap();
-
-        // sort_order 排序
-        let photos = list_photos(&pool, album.id).await.unwrap();
-        assert_eq!(photos[0].id, ph2.id);
-        assert_eq!(photos[1].id, ph1.id);
-
-        let albums = list_albums(&pool).await.unwrap();
-        assert_eq!(albums[0].photo_count, 2);
-
-        // 设封面
-        let album = set_cover(&pool, album.id, ph1.id).await.unwrap().unwrap();
-        assert_eq!(album.cover_photo_id, Some(ph1.id));
-
-        // 跨相册设封面报错
-        let other = create_album(&pool, &new_album("日常")).await.unwrap();
-        assert!(matches!(
-            set_cover(&pool, other.id, ph1.id).await,
-            Err(Error::InvalidInput(_))
-        ));
-
-        // 改说明 + 移动相册
-        let patch = PhotoPatch {
-            caption: Some("新说明".into()),
-            taken_at: Some(Some("2026-05-01T00:00:00Z".into())),
-            album_id: Some(other.id),
-            ..Default::default()
-        };
-        let moved = update_photo(&pool, ph2.id, &patch).await.unwrap().unwrap();
-        assert_eq!(moved.caption, "新说明");
-        assert_eq!(moved.taken_at.as_deref(), Some("2026-05-01T00:00:00Z"));
-        assert_eq!(moved.album_id, other.id);
-
-        // 删除封面照片 → 封面置空
-        assert!(delete_photo(&pool, ph1.id).await.unwrap());
-        let album = get_album(&pool, album.id).await.unwrap().unwrap();
-        assert_eq!(album.cover_photo_id, None);
-
-        // 删除相册 → 照片级联
-        assert!(delete_album(&pool, other.id).await.unwrap());
-        assert!(get_photo(&pool, ph2.id).await.unwrap().is_none());
-
-        // 不存在的相册/照片
-        assert!(matches!(
-            create_photo(&pool, 99999, &new_photo("x")).await,
-            Err(Error::InvalidInput(_))
-        ));
-        assert!(update_photo(&pool, 99999, &PhotoPatch::default()).await.unwrap().is_none());
-        assert!(!delete_photo(&pool, 99999).await.unwrap());
-    }
+fn validate_taken_at(value: &str) -> Result<(), Error> {
+    chrono::DateTime::parse_from_rfc3339(value)
+        .map(|_| ())
+        .map_err(|_| Error::InvalidInput("taken_at must be an RFC3339 timestamp".into()))
 }
+
+#[cfg(test)]
+mod tests;

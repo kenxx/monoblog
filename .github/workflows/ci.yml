@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.9.1
+      - name: Source file length
+        run: node scripts/check-source-lines.mjs
+      - name: Install project Rust toolchain
+        run: rustup show active-toolchain
+      - name: Rust format, lint, tests and build
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+          cargo test --workspace --locked
+          cargo build --workspace --locked
+      - name: Install frontend dependencies
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+      - name: Frontend types, tests and code compilation
+        working-directory: web
+        run: |
+          pnpm typecheck
+          pnpm test
+          pnpm build
+          pnpm audit
+      - name: API and content publishing integration
+        run: node scripts/smoke-test.mjs --skip-code-build

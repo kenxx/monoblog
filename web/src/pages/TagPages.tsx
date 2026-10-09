@@ -1,25 +1,6 @@
 import { Layout } from '../components/Layout';
 import type { ContentPage, ContentPost, ContentTag, SiteInfo } from '../lib/content';
-import { formatDate } from './HomePage';
-
-function PostLine({ post }: { post: ContentPost }) {
-  return (
-    <li className="flex items-baseline gap-3">
-      <time
-        dateTime={post.publishedAt ?? ''}
-        className="shrink-0 text-sm text-neutral-500"
-      >
-        {formatDate(post.publishedAt)}
-      </time>
-      <a
-        href={`/posts/${post.slug}/`}
-        className="font-medium text-sky-700 hover:underline dark:text-sky-400"
-      >
-        {post.title}
-      </a>
-    </li>
-  );
-}
+import { PostListRow } from '../components/PostListRow';
 
 export function TagIndexPage({
   site,
@@ -42,7 +23,7 @@ export function TagIndexPage({
           {tags.map((t) => (
             <li key={t.id}>
               <a
-                href={`/tags/${t.slug}/`}
+                href={`/tags/${encodeURIComponent(t.slug)}/`}
                 className="inline-block rounded-full border border-neutral-200 px-3 py-1 text-sm text-neutral-700 hover:border-sky-500 hover:text-sky-700 dark:border-neutral-700 dark:text-neutral-300"
               >
                 {t.name}
@@ -81,7 +62,7 @@ export function TagPage({
       ) : (
         <ul className="space-y-3">
           {posts.map((p) => (
-            <PostLine key={p.id} post={p} />
+            <PostListRow key={p.id} post={p} />
           ))}
         </ul>
       )}

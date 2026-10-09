@@ -7,7 +7,7 @@
  * API（由 Rust 服务提供）：
  * - GET  /api/public/posts/:slug/comments  已通过审核的评论列表
  * - POST /api/public/posts/:slug/comments  {author_name, author_email?, content}
- * API 基地址取构建时环境变量 PUBLIC_API_BASE（默认 "" 即同源），
+ * API 基地址取发布时环境变量 PUBLIC_API_BASE（默认 "" 即同源），
  * 以 data-api-base 属性写在挂载点上。
  *
  * 提交成功只提示“已提交，审核后展示”，不即时回显未审内容（计划书 6.2 / 9.1）。
@@ -90,6 +90,7 @@ function showStatus(mount: HTMLElement, message: string, isError: boolean): void
   if (!box) {
     box = el('p', 'comments-status');
     box.setAttribute('data-comments-status', '');
+    box.setAttribute('role', 'status');
     mount.querySelector('[data-comments-form-wrap]')?.appendChild(box);
   }
   box.textContent = message;
@@ -101,7 +102,7 @@ function buildForm(mount: HTMLElement, slug: string, apiBase: string): void {
   if (!wrap) return;
 
   const form = el('form', 'comments-form') as HTMLFormElement;
-  form.noValidate = true;
+  let submitting = false;
 
   const nameLabel = el('label', 'comments-label', '昵称 *');
   const nameInput = el('input', 'comments-input') as HTMLInputElement;
@@ -133,12 +134,16 @@ function buildForm(mount: HTMLElement, slug: string, apiBase: string): void {
 
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
+    if (submitting) return;
+    if (!form.reportValidity()) return;
     const authorName = nameInput.value.trim();
     const content = contentInput.value.trim();
+    const submittedValue = contentInput.value;
     if (!authorName || !content) {
       showStatus(mount, '请填写昵称和评论内容。', true);
       return;
     }
+    submitting = true;
     submit.disabled = true;
     try {
       const res = await fetch(`${apiBase}/api/public/posts/${encodeURIComponent(slug)}/comments`, {
@@ -151,11 +156,12 @@ function buildForm(mount: HTMLElement, slug: string, apiBase: string): void {
         }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      contentInput.value = '';
+      if (contentInput.value === submittedValue) contentInput.value = '';
       showStatus(mount, '已提交，审核后展示', false);
     } catch {
       showStatus(mount, '提交失败，请稍后重试。', true);
     } finally {
+      submitting = false;
       submit.disabled = false;
     }
   });
@@ -197,9 +203,13 @@ function init(): void {
   initComments(document);
 }
 
+const initialized = new WeakSet<HTMLElement>();
+
 /** 扫描 scope 下的 [data-comments] 挂载点并启动（导出以便测试）。 */
 export function initComments(scope: ParentNode = document): void {
   for (const mount of scope.querySelectorAll<HTMLElement>('[data-comments]')) {
+    if (initialized.has(mount)) continue;
+    initialized.add(mount);
     void boot(mount);
   }
 }

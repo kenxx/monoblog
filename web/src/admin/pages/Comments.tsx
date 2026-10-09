@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { IconBan, IconCheck, IconListCheck, IconX } from '@tabler/icons-react';
 import { adminApi } from '../api/client';
-import type { CommentAction, CommentDto, CommentStatus } from '../api/client';
-import { Btn, EmptyState, ErrorText } from '../components/ui';
+import type { CommentAction, CommentDto } from '../api/client';
+import { Btn, Checkbox, EmptyState, ErrorText, List, ListItem, Select } from '../components/ui';
+import { ManagementItemMeta, ManagementItemTitle, ManagementPage, ManagementRowActions, ManagementSearch, ManagementTabs } from '../components/ManagementPage';
 
-const TABS: { key: string; label: string }[] = [
-  { key: 'pending', label: '待审' },
-  { key: 'approved', label: '已通过' },
-  { key: 'rejected', label: '已拒绝' },
-  { key: 'spam', label: '垃圾' },
+type CommentStatus = 'pending' | 'approved' | 'rejected' | 'spam';
+const TABS: readonly { value: CommentStatus; label: string }[] = [
+  { value: 'pending', label: '待审' },
+  { value: 'approved', label: '已通过' },
+  { value: 'rejected', label: '已拒绝' },
+  { value: 'spam', label: '垃圾' },
 ];
 
 const ACTION_LABEL: Record<CommentAction, string> = {
@@ -17,34 +20,52 @@ const ACTION_LABEL: Record<CommentAction, string> = {
 };
 
 export function CommentsPage() {
-  const [status, setStatus] = useState<string>('pending');
+  const [status, setStatus] = useState<CommentStatus>('pending');
+  const [query, setQuery] = useState('');
   const [comments, setComments] = useState<CommentDto[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<number[]>([]);
   const [batchAction, setBatchAction] = useState<CommentAction>('approve');
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const requests = useRef(0);
+
+  const term = query.trim().toLocaleLowerCase();
+  const visibleComments = comments.filter((comment) => !term ||
+    `${comment.author_name}\n${comment.content}\n${comment.post_title}`.toLocaleLowerCase().includes(term));
+  const visibleIds = visibleComments.map((comment) => comment.id);
+  const visibleSelected = selected.filter((id) => visibleIds.includes(id));
 
   const load = useCallback(async () => {
+    const request = ++requests.current;
     setLoading(true);
     setError('');
     try {
       const res = await adminApi.listComments(status);
+      if (request !== requests.current) return;
       setComments(res.comments);
       setSelected([]);
     } catch (err) {
+      if (request !== requests.current) return;
       setError(err instanceof Error ? err.message : '加载失败');
     } finally {
-      setLoading(false);
+      if (request === requests.current) setLoading(false);
     }
   }, [status]);
 
   useEffect(() => {
+    setComments([]);
+    setSelected([]);
     void load();
+    return () => { ++requests.current; };
   }, [load]);
 
   async function act(id: number, action: CommentAction) {
+    if (busyRef.current || loading) return;
+    busyRef.current = true;
     setBusy(true);
+    setError('');
     try {
       if (action === 'approve') await adminApi.approveComment(id);
       else if (action === 'reject') await adminApi.rejectComment(id);
@@ -53,21 +74,25 @@ export function CommentsPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : '操作失败');
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
 
   async function batch() {
-    if (selected.length === 0) return;
-    if (!window.confirm(`确定对选中的 ${selected.length} 条评论执行「${ACTION_LABEL[batchAction]}」吗？`))
+    if (visibleSelected.length === 0 || busyRef.current || loading) return;
+    if (!window.confirm(`确定对选中的 ${visibleSelected.length} 条评论执行「${ACTION_LABEL[batchAction]}」吗？`))
       return;
+    busyRef.current = true;
     setBusy(true);
+    setError('');
     try {
-      await adminApi.batchComments(selected, batchAction);
+      await adminApi.batchComments(visibleSelected, batchAction);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : '批量操作失败');
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
@@ -77,104 +102,105 @@ export function CommentsPage() {
   }
 
   function toggleAll() {
-    setSelected((prev) => (prev.length === comments.length ? [] : comments.map((c) => c.id)));
+    setSelected((prev) => visibleIds.every((id) => prev.includes(id))
+      ? prev.filter((id) => !visibleIds.includes(id))
+      : [...new Set([...prev, ...visibleIds])]);
   }
 
   return (
-    <div>
-      <h1 className="mb-4 text-xl font-bold">评论审核</h1>
-
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="flex rounded border border-neutral-300 bg-white text-sm">
-          {TABS.map((t) => (
-            <button
-              key={t.key}
-              onClick={() => setStatus(t.key)}
-              className={`px-3 py-1.5 ${status === t.key ? 'bg-neutral-900 text-white' : 'text-neutral-600 hover:bg-neutral-100'}`}
-            >
-              {t.label}
-            </button>
+    <ManagementPage
+      title="评论"
+      count={comments.length}
+      description="审核读者评论与处理垃圾内容。"
+      actions={<>
+        <div className="w-40 shrink-0"><Select
+          aria-label="批量评论操作"
+          value={batchAction}
+          disabled={busy || loading}
+          onChange={(e) => setBatchAction(e.target.value as CommentAction)}
+        >
+          {(Object.keys(ACTION_LABEL) as CommentAction[]).map((a) => (
+            <option key={a} value={a}>
+              {ACTION_LABEL[a]}
+            </option>
           ))}
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          <select
-            value={batchAction}
-            onChange={(e) => setBatchAction(e.target.value as CommentAction)}
-            className="rounded border border-neutral-300 px-2 py-1.5 text-sm"
-          >
-            {(Object.keys(ACTION_LABEL) as CommentAction[]).map((a) => (
-              <option key={a} value={a}>
-                {ACTION_LABEL[a]}
-              </option>
-            ))}
-          </select>
-          <Btn variant="primary" disabled={selected.length === 0 || busy} onClick={() => void batch()}>
-            批量操作（{selected.length}）
-          </Btn>
-        </div>
-      </div>
-
+        </Select></div>
+        <Btn variant="primary" icon={<IconListCheck size={16} />} disabled={visibleSelected.length === 0 || busy || loading} onClick={() => void batch()}>
+          批量操作（{visibleSelected.length}）
+        </Btn>
+      </>}
+      filters={<>
+        <ManagementTabs label="评论状态" value={status} options={TABS} disabled={busy} onChange={(next) => {
+          if (busyRef.current) return;
+          setSelected([]);
+          setStatus(next);
+        }} />
+        <ManagementSearch label="搜索评论" value={query} onChange={setQuery} placeholder="搜索作者、内容或文章" disabled={busy} />
+      </>}
+    >
       <ErrorText message={error} />
       {loading ? (
         <p className="py-8 text-center text-sm text-neutral-500">加载中…</p>
-      ) : comments.length === 0 ? (
-        <EmptyState text="这个分组暂无评论" />
+      ) : visibleComments.length === 0 ? (
+        <EmptyState text={comments.length === 0 ? '这个分组暂无评论' : '没有找到匹配的评论'} />
       ) : (
-        <ul className="divide-y divide-neutral-200 rounded border border-neutral-200 bg-white">
-          <li className="flex items-center gap-2 bg-neutral-50 px-4 py-2 text-xs text-neutral-500">
-            <input
-              type="checkbox"
-              checked={selected.length === comments.length && comments.length > 0}
+        <List>
+          <ListItem className="flex items-center gap-2 bg-neutral-50 text-xs text-neutral-500">
+            <Checkbox
+              disabled={busy}
+              checked={visibleSelected.length === visibleComments.length && visibleComments.length > 0}
               onChange={toggleAll}
-            />
-            全选
-          </li>
-          {comments.map((c) => (
-            <li key={c.id} className="flex gap-3 px-4 py-3">
-              <input
-                type="checkbox"
-                checked={selected.includes(c.id)}
-                onChange={() => toggleSelect(c.id)}
-                className="mt-1"
-              />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-baseline gap-2 text-sm">
-                  <span className="font-medium">{c.author_name}</span>
-                  <span className="text-xs text-neutral-500">
-                    评论于「{c.post_title}」
-                  </span>
-                  <span className="text-xs text-neutral-400">
-                    {new Date(c.created_at).toLocaleString('zh-CN')}
-                  </span>
+            >全选</Checkbox>
+          </ListItem>
+          {visibleComments.map((c) => (
+            <ListItem key={c.id} className="flex flex-col gap-3 md:flex-row md:items-start">
+              <div className="flex min-w-0 flex-1 gap-3">
+                <Checkbox
+                  aria-label={`选择 ${c.author_name} 的评论`}
+                  disabled={busy}
+                  checked={selected.includes(c.id)}
+                  onChange={() => toggleSelect(c.id)}
+                  className="mt-1"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    <ManagementItemTitle className="min-w-0 max-w-full">{c.author_name}</ManagementItemTitle>
+                    <ManagementItemMeta className="min-w-0 max-w-full [overflow-wrap:anywhere]">
+                      评论于「{c.post_title}」
+                    </ManagementItemMeta>
+                    <ManagementItemMeta>
+                      {new Date(c.created_at).toLocaleString('zh-CN')}
+                    </ManagementItemMeta>
+                  </div>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-sm text-neutral-700 [overflow-wrap:anywhere]">{c.content}</p>
                 </div>
-                <p className="mt-1 whitespace-pre-wrap text-sm text-neutral-700">{c.content}</p>
               </div>
-              <div className="flex shrink-0 flex-col gap-1">
+              <ManagementRowActions className="pl-7 md:pl-0">
                 {c.status === 'pending' && (
                   <>
-                    <Btn variant="primary" disabled={busy} onClick={() => void act(c.id, 'approve')}>
+                    <Btn size="sm" variant="primary" icon={<IconCheck size={16} />} disabled={busy} onClick={() => void act(c.id, 'approve')}>
                       通过
                     </Btn>
-                    <Btn disabled={busy} onClick={() => void act(c.id, 'reject')}>
+                    <Btn size="sm" icon={<IconX size={16} />} disabled={busy} onClick={() => void act(c.id, 'reject')}>
                       拒绝
                     </Btn>
                   </>
                 )}
                 {c.status !== 'spam' && (
-                  <Btn variant="danger" disabled={busy} onClick={() => void act(c.id, 'spam')}>
+                  <Btn size="sm" variant="danger" icon={<IconBan size={16} />} disabled={busy} onClick={() => void act(c.id, 'spam')}>
                     标记垃圾
                   </Btn>
                 )}
                 {c.status === 'approved' && (
-                  <Btn disabled={busy} onClick={() => void act(c.id, 'reject')}>
+                  <Btn size="sm" icon={<IconX size={16} />} disabled={busy} onClick={() => void act(c.id, 'reject')}>
                     下线
                   </Btn>
                 )}
-              </div>
-            </li>
+              </ManagementRowActions>
+            </ListItem>
           ))}
-        </ul>
+        </List>
       )}
-    </div>
+    </ManagementPage>
   );
 }

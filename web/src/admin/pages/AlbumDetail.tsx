@@ -1,16 +1,20 @@
-/**
- * 照片墙：批量上传（前端生成 large/thumb 两档缩略图 + 原图，三份直传 S3）、
- * 说明与拍摄时间编辑、排序、设封面、删除。
- *
- * 排序说明：通过 PUT /api/admin/photos/:id 发送 { sort_order } 实现。
- * 若 Rust 侧暂不支持该字段，排序按钮会静默无效（见 client.ts PhotoPatch 注释）。
- */
+/** 相册媒体列表：缩略图预览、拍摄/创建时间与照片信息编辑；封面在相册信息里选择。 */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { IconArrowLeft, IconPencil, IconRefresh, IconUpload } from '@tabler/icons-react';
 import { adminApi } from '../api/client';
-import type { PhotoDto } from '../api/client';
-import { Btn, EmptyState, ErrorText } from '../components/ui';
-import { S3_NOT_CONFIGURED_MSG, uploadAlbumPhoto } from '../lib/upload';
+import type { AlbumDto, PhotoDto } from '../api/client';
+import { Btn, EmptyState, ErrorText, Field, Input } from '../components/ui';
+import { AlbumMetadataDialog } from '../components/AlbumMetadataDialog';
+import { AlbumPhotoDialog } from '../components/AlbumPhotoDialog';
+import { AlbumCoverPicker } from '../components/AlbumCoverPicker';
+import { AlbumPhotoList } from '../components/AlbumPhotoList';
+import { CreationDialog } from '../components/CreationDialog';
+import { photoTimestamp } from '../lib/photo-date';
+import { useAlbumMetadataEditor } from './useAlbumMetadataEditor';
+import { ManagementPage } from '../components/ManagementPage';
+import { S3_NOT_CONFIGURED_MSG } from '../lib/upload';
+import { planAlbumUploads, uploadAlbumMedia } from '../lib/album-media';
 
 function toLocalInput(iso: string | null): string {
   if (!iso) return '';
@@ -22,154 +26,192 @@ function toLocalInput(iso: string | null): string {
 
 export function AlbumDetailPage() {
   const { id } = useParams();
+  return <AlbumDetail key={id} id={id} />;
+}
+
+function AlbumDetail({ id }: { id: string | undefined }) {
   const albumId = Number(id);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [photos, setPhotos] = useState<PhotoDto[]>([]);
-  const [albumName, setAlbumName] = useState('');
+  const [album, setAlbum] = useState<AlbumDto | null>(null);
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState<string[]>([]);
   const [uploadError, setUploadError] = useState('');
   const [busy, setBusy] = useState(false);
-
+  const busyRef = useRef(false);
+  const [loading, setLoading] = useState(true);
+  const requests = useRef(0);
+  const uploadingRef = useRef(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editCaption, setEditCaption] = useState('');
   const [editTakenAt, setEditTakenAt] = useState('');
+  const [photoError, setPhotoError] = useState('');
+  const [viewingPhoto, setViewingPhoto] = useState<PhotoDto | null>(null);
 
   const load = useCallback(async () => {
-    if (!Number.isInteger(albumId)) return;
+    if (!Number.isSafeInteger(albumId) || albumId <= 0) return;
+    const request = ++requests.current;
     setError('');
     try {
       const [albumsRes, photosRes] = await Promise.all([
         adminApi.listAlbums(),
         adminApi.listPhotos(albumId),
       ]);
-      setAlbumName(albumsRes.albums.find((a) => a.id === albumId)?.name ?? '');
+      if (request !== requests.current) return;
+      setAlbum(albumsRes.albums.find((a) => a.id === albumId) ?? null);
       setPhotos(
-        [...photosRes.photos].sort((a, b) => a.sort_order - b.sort_order || a.id - b.id),
+        [...photosRes.photos].sort((a, b) => photoTimestamp(b) - photoTimestamp(a) || b.id - a.id),
       );
+      return true;
     } catch (err) {
+      if (request !== requests.current) return;
       setError(err instanceof Error ? err.message : '加载失败');
+      return false;
+    } finally {
+      if (request === requests.current) setLoading(false);
     }
   }, [albumId]);
 
+  const metadata = useAlbumMetadataEditor({ onSaved: async () => {
+    if (await load() === false) throw new Error('请重试加载相册');
+  } });
+
   useEffect(() => {
     void load();
+    return () => { ++requests.current; };
   }, [load]);
 
-  /** 批量上传：每张照片生成三档 → 直传 → 登记为一条照片记录。 */
+  /** 先校验整批文件并配对实况照片，逐项上传；部分成功也刷新。 */
   async function onFiles(files: FileList | null) {
-    if (!files || files.length === 0) return;
-    const images = Array.from(files).filter((f) => f.type.startsWith('image/'));
-    if (images.length === 0) {
-      setUploadError('请选择图片文件');
-      return;
-    }
+    if (metadata.saving || busyRef.current || uploadingRef.current || !album || !files || files.length === 0) return;
+    let items: ReturnType<typeof planAlbumUploads>;
+    try { items = planAlbumUploads(Array.from(files)); }
+    catch (err) { setUploadError(err instanceof Error ? err.message : '请选择支持的图片或视频文件'); return; }
     setUploadError('');
-    const names = images.map((f) => f.name);
+    uploadingRef.current = true;
+    const names = items.map((item) => item.name);
     setUploading(names);
+    let currentName = '';
     try {
-      for (const file of images) {
-        setUploading((cur) => cur.map((n) => (n === file.name ? `${file.name}（处理中…）` : n)));
-        const variants = await uploadAlbumPhoto(albumId, file, (step) =>
-          setUploading((cur) => cur.map((n) => (n.startsWith(file.name) ? `${file.name}（${step}）` : n))),
+      for (const [index, item] of items.entries()) {
+        currentName = item.name;
+        setUploading([`${item.name}（处理中…）`, ...names.slice(index + 1)]);
+        const variants = await uploadAlbumMedia(album.slug, item, (step) =>
+          setUploading([`${item.name}（${step}）`, ...names.slice(index + 1)]),
         );
         await adminApi.addPhoto(albumId, {
           s3_key: variants.original.key,
           url: variants.large.url,
           thumb_url: variants.thumb.url,
           caption: '',
-          taken_at: new Date(file.lastModified).toISOString(),
+          media_type: variants.mediaType,
+          original_url: variants.original.url,
+          video_url: variants.video?.url ?? '',
+          motion_original_url: variants.motionOriginal?.url ?? '',
+          duration_ms: variants.durationMs ?? null,
         });
-        setUploading((cur) => cur.filter((n) => !n.startsWith(file.name)));
+        setUploading(names.slice(index + 1));
       }
-      await load();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '上传失败';
-      setUploadError(msg === S3_NOT_CONFIGURED_MSG ? msg : `「${names[0]}」${msg}`);
-      setUploading([]);
+      const msg = err instanceof Error ? err.message : '文件上传失败';
+      setUploadError(msg === S3_NOT_CONFIGURED_MSG ? msg : `「${currentName}」${msg}`);
     } finally {
+      // 部分上传成功后也刷新，以便显示已经登记的照片。
+      await load();
+      setUploading([]);
+      uploadingRef.current = false;
       if (fileRef.current) fileRef.current.value = '';
     }
   }
 
   async function saveEdit(p: PhotoDto) {
+    if (busyRef.current || metadata.saving || uploadingRef.current) return;
+    busyRef.current = true;
     setBusy(true);
+    setPhotoError('');
     try {
-      await adminApi.updatePhoto(p.id, {
+      const updated = await adminApi.updatePhoto(p.id, {
         caption: editCaption.trim(),
-        taken_at: editTakenAt ? new Date(editTakenAt).toISOString() : null,
+        ...(editTakenAt !== toLocalInput(p.taken_at)
+          ? { taken_at: editTakenAt ? new Date(editTakenAt).toISOString() : null } : {}),
       });
+      setPhotos((current) => current.map((photo) => photo.id === updated.id ? updated : photo)
+        .sort((a, b) => photoTimestamp(b) - photoTimestamp(a) || b.id - a.id));
       setEditingId(null);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '保存失败');
+      setPhotoError(err instanceof Error ? err.message : '保存失败');
     } finally {
+      busyRef.current = false;
       setBusy(false);
-    }
-  }
-
-  async function move(index: number, dir: -1 | 1) {
-    const j = index + dir;
-    if (j < 0 || j >= photos.length || busy) return;
-    const a = photos[index];
-    const b = photos[j];
-    setBusy(true);
-    try {
-      await adminApi.updatePhoto(a.id, { sort_order: b.sort_order });
-      await adminApi.updatePhoto(b.id, { sort_order: a.sort_order });
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '排序失败（后端可能暂不支持 sort_order）');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function setCover(p: PhotoDto) {
-    try {
-      await adminApi.setAlbumCover(albumId, p.id);
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '设封面失败');
     }
   }
 
   async function remove(p: PhotoDto) {
-    if (!window.confirm('删除这张照片？S3 上的文件不受影响。')) return;
+    if (busyRef.current || metadata.saving || uploadingRef.current) return;
+    if (!window.confirm('删除这张照片？已上传的文件不受影响。')) return;
+    busyRef.current = true;
+    setBusy(true);
     try {
       await adminApi.deletePhoto(p.id);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : '删除失败');
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
     }
   }
 
-  if (!Number.isInteger(albumId)) return <ErrorText message="无效的相册 id" />;
+  if (!Number.isSafeInteger(albumId) || albumId <= 0) return <ErrorText message="无效的相册 id" />;
 
   return (
-    <div>
-      <Link to="/albums" className="text-sm text-neutral-500 hover:underline">
-        ← 相册
-      </Link>
-      <div className="mb-4 mt-1 flex items-center justify-between">
-        <h1 className="text-xl font-bold">{albumName || '照片墙'}（{photos.length}）</h1>
-        <div>
-          <input
+    <ManagementPage title={album?.name || '相册'} count={photos.length} description={album?.description || undefined}
+      filters={<Link to="/albums" className="inline-flex items-center gap-1 text-sm text-neutral-500 hover:underline">
+        <IconArrowLeft size={16} aria-hidden="true" /> 相册
+      </Link>}
+      actions={<>
+          <Btn icon={<IconPencil size={16} />} disabled={loading || !album || busy || metadata.saving || uploading.length > 0}
+            onClick={() => {
+              if (album) metadata.open(album, photos);
+            }}>编辑信息</Btn>
+          <Input
+            aria-label="选择相册图片或视频"
             ref={fileRef}
             type="file"
-            accept="image/*"
+            accept="image/*,video/*,.heic,.heif,.tif,.tiff,.avif,.bmp,.apng,.mov,.mp4,.webm"
             multiple
             className="hidden"
             onChange={(e) => void onFiles(e.target.files)}
           />
-          <Btn variant="primary" onClick={() => fileRef.current?.click()} disabled={uploading.length > 0}>
-            ＋ 上传照片
+          <Btn variant="primary" icon={<IconUpload size={16} />} onClick={() => fileRef.current?.click()} disabled={loading || !album || busy || metadata.saving || uploading.length > 0}>
+            上传照片或视频
           </Btn>
-        </div>
-      </div>
-
+      </>}>
+      <AlbumMetadataDialog open={metadata.isOpen} name={metadata.name} description={metadata.description}
+        busy={metadata.saving} error={metadata.error} onSubmit={() => void metadata.save()}
+        onClose={metadata.close} onNameChange={metadata.setName} onDescriptionChange={metadata.setDescription}>
+        <AlbumCoverPicker photos={metadata.photos} value={metadata.coverPhotoId} onChange={metadata.setCoverPhotoId}
+          loading={metadata.photosLoading} error={metadata.photosError} onRetry={metadata.reloadPhotos} disabled={metadata.saving} />
+      </AlbumMetadataDialog>
+      <CreationDialog title="编辑照片信息" open={editingId !== null} busy={busy} error={photoError}
+        onClose={() => { if (!busyRef.current) setEditingId(null); }} onSubmit={() => {
+          const photo = photos.find((p) => p.id === editingId);
+          if (photo) void saveEdit(photo);
+        }} submitLabel="保存">
+        <Field label="照片说明">
+          <Input value={editCaption} onChange={(event) => setEditCaption(event.target.value)} placeholder="一句话说明" />
+        </Field>
+        <Field label="拍摄时间" hint="没有拍摄时间时，列表显示照片的创建时间。">
+          <Input type="datetime-local" value={editTakenAt} onChange={(event) => setEditTakenAt(event.target.value)} />
+        </Field>
+      </CreationDialog>
+      {viewingPhoto && <AlbumPhotoDialog photo={viewingPhoto} onClose={() => setViewingPhoto(null)} />}
       <ErrorText message={error} />
+      {error && <Btn size="sm" icon={<IconRefresh size={16} />} disabled={busy || metadata.saving || uploading.length > 0}
+        onClick={() => void load()}>重试加载</Btn>}
+      <p className="mb-4 text-xs text-neutral-500">支持图片、HEIC/TIFF 与 120 秒内的短视频，单个文件不超过 50 MB。Live Photo 请同时选择同名照片与 MOV 原件。</p>
       {uploadError && (
         <div className="mb-3 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {uploadError}
@@ -179,85 +221,24 @@ export function AlbumDetailPage() {
         <div className="mb-3 rounded border border-neutral-200 bg-white p-3 text-sm text-neutral-600">
           <div className="mb-1 font-medium">正在上传（{uploading.length}）…</div>
           <ul className="list-disc pl-5 text-xs">
-            {uploading.map((n) => (
-              <li key={n}>{n}</li>
+            {uploading.map((n, i) => (
+              <li key={i}>{n}</li>
             ))}
           </ul>
         </div>
       )}
 
-      {photos.length === 0 && uploading.length === 0 ? (
-        <EmptyState text="还没有照片，点击右上角上传" />
+      {loading ? <p className="py-8 text-center text-sm text-neutral-500">加载中…</p> : photos.length === 0 && uploading.length === 0 ? (
+        <EmptyState text="还没有照片或视频，点击右上角上传" />
       ) : (
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {photos.map((p, i) => (
-            <div key={p.id} className="overflow-hidden rounded border border-neutral-200 bg-white">
-              <div className="relative aspect-square bg-neutral-100">
-                <img
-                  src={p.thumb_url || p.url}
-                  alt={p.caption || `照片 ${p.id}`}
-                  loading="lazy"
-                  className="h-full w-full object-cover"
-                />
-              </div>
-              <div className="p-2.5">
-                {editingId === p.id ? (
-                  <div className="space-y-2">
-                    <input
-                      value={editCaption}
-                      onChange={(e) => setEditCaption(e.target.value)}
-                      placeholder="一句话说明"
-                      className="w-full rounded border border-neutral-300 px-2 py-1 text-sm"
-                    />
-                    <input
-                      type="datetime-local"
-                      value={editTakenAt}
-                      onChange={(e) => setEditTakenAt(e.target.value)}
-                      className="w-full rounded border border-neutral-300 px-2 py-1 text-sm"
-                    />
-                    <div className="flex gap-1">
-                      <Btn variant="primary" disabled={busy} onClick={() => void saveEdit(p)}>
-                        保存
-                      </Btn>
-                      <Btn onClick={() => setEditingId(null)}>取消</Btn>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <p className="truncate text-sm" title={p.caption}>
-                      {p.caption || <span className="text-neutral-400">（无说明）</span>}
-                    </p>
-                    <p className="text-xs text-neutral-500">
-                      {p.taken_at ? new Date(p.taken_at).toLocaleString('zh-CN') : '未知拍摄时间'}
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      <Btn
-                        onClick={() => {
-                          setEditingId(p.id);
-                          setEditCaption(p.caption);
-                          setEditTakenAt(toLocalInput(p.taken_at));
-                        }}
-                      >
-                        编辑
-                      </Btn>
-                      <Btn disabled={i === 0 || busy} onClick={() => void move(i, -1)} title="上移">
-                        ↑
-                      </Btn>
-                      <Btn disabled={i === photos.length - 1 || busy} onClick={() => void move(i, 1)} title="下移">
-                        ↓
-                      </Btn>
-                      <Btn onClick={() => void setCover(p)}>设封面</Btn>
-                      <Btn variant="danger" onClick={() => void remove(p)}>
-                        删除
-                      </Btn>
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+        <AlbumPhotoList photos={photos} disabled={busy || metadata.saving || uploading.length > 0}
+          onView={setViewingPhoto} onDelete={(photo) => void remove(photo)} onEdit={(photo) => {
+            setEditingId(photo.id);
+            setEditCaption(photo.caption);
+            setEditTakenAt(toLocalInput(photo.taken_at));
+            setPhotoError('');
+          }} />
       )}
-    </div>
+    </ManagementPage>
   );
 }

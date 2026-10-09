@@ -69,6 +69,47 @@ describe('评论岛启动', () => {
     });
   });
 
+  it('重复初始化不会重复表单或发起重复加载', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => [] });
+    vi.stubGlobal('fetch', fetchMock);
+    initComments(document);
+    initComments(document);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(document.querySelectorAll('form.comments-form')).toHaveLength(1);
+  });
+
+  it('阻止重复提交，保留提交期间新输入的评论', async () => {
+    let finish!: (response: { ok: boolean; status: number }) => void;
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => [] })
+      .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    vi.stubGlobal('fetch', fetchMock);
+    initComments(document);
+    const name = document.querySelector<HTMLInputElement>('input[name="author_name"]')!;
+    const content = document.querySelector<HTMLTextAreaElement>('textarea[name="content"]')!;
+    name.value = '阿明';
+    content.value = '第一条';
+    const submit = () => document.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    submit();
+    submit();
+    expect(fetchMock).toHaveBeenCalledTimes(2); // 一次加载，一次提交
+    content.value = '第二条';
+    finish({ ok: true, status: 201 });
+    await vi.waitFor(() => expect(document.querySelector('[data-comments-status]')?.textContent).toBe('已提交，审核后展示'));
+    expect(content.value).toBe('第二条');
+  });
+
+  it('无效邮箱不会发送评论', () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => [] });
+    vi.stubGlobal('fetch', fetchMock);
+    initComments(document);
+    document.querySelector<HTMLInputElement>('input[name="author_name"]')!.value = '阿明';
+    document.querySelector<HTMLTextAreaElement>('textarea[name="content"]')!.value = '评论';
+    document.querySelector<HTMLInputElement>('input[name="author_email"]')!.value = 'not-an-email';
+    document.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('提交成功提示“已提交，审核后展示”并清空内容', async () => {
     const fetchMock = vi
       .fn()

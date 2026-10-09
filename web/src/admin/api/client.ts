@@ -8,60 +8,9 @@
  * - 任何请求返回 401 时，触发 setUnauthorizedHandler 注册的回调（App 里注册为跳登录页）。
  */
 
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'ApiError';
-  }
-}
-
-let unauthorizedHandler: (() => void) | null = null;
-
-/** 注册 401 全局处理（App 启动时注册为跳转 /login）。 */
-export function setUnauthorizedHandler(fn: (() => void) | null) {
-  unauthorizedHandler = fn;
-}
-
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(`/api${path}`, {
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      ...init,
-    });
-  } catch (err) {
-    throw new ApiError(0, `网络请求失败：${err instanceof Error ? err.message : String(err)}`);
-  }
-  if (res.status === 401 && unauthorizedHandler) {
-    try {
-      unauthorizedHandler();
-    } catch {
-      /* 忽略回调自身异常 */
-    }
-  }
-  if (res.status === 204) return undefined as T;
-  const text = await res.text();
-  let data: unknown = null;
-  if (text) {
-    try {
-      data = JSON.parse(text) as unknown;
-    } catch {
-      data = text;
-    }
-  }
-  if (!res.ok) {
-    const msg =
-      (data as { error?: string } | null)?.error ??
-      (typeof data === 'string' && data.length > 0 ? data : null) ??
-      `请求失败（HTTP ${res.status}）`;
-    throw new ApiError(res.status, msg);
-  }
-  return data as T;
-}
+import { request } from './request';
+import { prepareAlbumMedia } from './media';
+export { ApiError, setUnauthorizedHandler } from './request';
 
 function qs(params: Record<string, string | number | undefined>): string {
   const s = new URLSearchParams();
@@ -95,6 +44,7 @@ export interface PostDto {
   slug: string;
   title: string;
   content_md: string;
+  cover_url?: string | null;
   summary: string;
   category_id: number | null;
   status: PostStatus;
@@ -112,6 +62,7 @@ export interface PostInput {
   title: string;
   slug?: string;
   content_md?: string;
+  cover_url?: string | null;
   summary?: string;
   category_id?: number | null;
   tags?: number[];
@@ -138,9 +89,12 @@ export interface MediaSignResult {
 }
 
 export interface MediaCompleteResult {
-  ok: boolean;
-  id?: number;
-  url?: string;
+  id: number;
+  s3_key: string;
+  url: string;
+  kind: 'image' | 'file';
+  size: number;
+  created_at: string;
 }
 
 /* ---------------- 相册 ---------------- */
@@ -157,7 +111,17 @@ export interface AlbumDto {
   updated_at: string;
 }
 
-export interface PhotoDto {
+export type AlbumMediaType = 'image' | 'live_photo' | 'video';
+
+export interface AlbumMediaFields {
+  media_type?: AlbumMediaType;
+  original_url?: string;
+  video_url?: string;
+  motion_original_url?: string;
+  duration_ms?: number | null;
+}
+
+export interface PhotoDto extends AlbumMediaFields {
   id: number;
   album_id: number;
   s3_key: string;
@@ -175,7 +139,15 @@ export interface AlbumInput {
   description?: string;
 }
 
-export interface AddPhotoInput {
+/** 自动文章相册独立于手动上传相册；始终可在后台查看。 */
+export interface ArticleGalleryDto {
+  name: string;
+  description: string;
+  enabled: boolean;
+  posts: Pick<PostDto, 'id' | 'slug' | 'title' | 'content_md' | 'cover_url' | 'published_at'>[];
+}
+
+export interface AddPhotoInput extends AlbumMediaFields {
   s3_key: string;
   url: string;
   thumb_url?: string;
@@ -183,10 +155,7 @@ export interface AddPhotoInput {
   taken_at?: string;
 }
 
-/**
- * 照片更新体。契约未明确字段，这里按 caption / taken_at / sort_order 发送，
- * 若 Rust 侧不支持 sort_order，排序按钮会降级（见页面注释）。
- */
+/** 照片更新体；taken_at=null 清除拍摄时间，省略字段则保留。 */
 export interface PhotoPatch {
   caption?: string;
   taken_at?: string | null;
@@ -216,6 +185,9 @@ export interface BuildResult {
   duration_ms: number;
   pages: number;
   warnings: number;
+  rendered?: number | null;
+  reused?: number | null;
+  removed?: number | null;
   log: string;
 }
 
@@ -226,8 +198,38 @@ export interface BuildRecord {
   duration_ms: number;
   pages: number | null;
   warnings: number | null;
+  rendered?: number | null;
+  reused?: number | null;
+  removed?: number | null;
   ok: boolean;
   log?: string;
+}
+
+/* ---------------- 对象存储 ---------------- */
+
+export interface StorageConfigDto {
+  enabled: boolean;
+  bucket: string;
+  region: string;
+  endpoint: string;
+  public_base: string;
+  sync_site: boolean;
+  access_key_set: boolean;
+  secret_key_set: boolean;
+  source: 'database' | 'environment' | 'none';
+}
+
+export interface StorageConfigInput {
+  enabled: boolean;
+  bucket: string;
+  region: string;
+  endpoint: string;
+  public_base: string;
+  sync_site: boolean;
+  /** 省略或空白保留已有凭证；读取接口只返回是否已保存。 */
+  access_key?: string;
+  secret_key?: string;
+  clear_credentials: boolean;
 }
 
 /* ---------------- client ---------------- */
@@ -253,6 +255,9 @@ export const adminApi = {
   createPost: (input: PostInput) =>
     request<PostDto>('/admin/posts', { method: 'POST', body: JSON.stringify(input) }),
 
+  previewSlug: (text: string) =>
+    request<{ slug: string }>('/admin/slug', { method: 'POST', body: JSON.stringify({ text }) }),
+
   getPost: (id: number) => request<PostDto>(`/admin/posts/${id}`),
 
   updatePost: (id: number, patch: PostPatch) =>
@@ -271,7 +276,11 @@ export const adminApi = {
     request<PostDto>(`/admin/posts/${id}/unpublish`, { method: 'POST' }),
 
   /** 导航页（is_page 文章） */
-  listPages: () => request<{ posts: PostDto[] }>('/admin/pages'),
+  listPages: () => request<{ pages: PostDto[] }>('/admin/pages'),
+
+  reorderPages: (ids: number[]) => request<{ pages: PostDto[] }>('/admin/pages/reorder', {
+    method: 'POST', body: JSON.stringify({ ids }),
+  }),
 
   /* 分类 */
   listCategories: () => request<{ categories: CategoryDto[] }>('/admin/categories'),
@@ -312,13 +321,14 @@ export const adminApi = {
     }),
 
   /* 媒体（图床） */
-  signMedia: (input: { filename: string; content_type: string; kind: string }) =>
+  prepareAlbumMedia,
+  signMedia: (input: { filename: string; content_type: string; kind: 'image' | 'file'; album_slug?: string }) =>
     request<MediaSignResult>('/admin/media/sign', {
       method: 'POST',
       body: JSON.stringify(input),
     }),
 
-  completeMedia: (input: { key: string; url: string; kind: string; size: number }) =>
+  completeMedia: (input: { key: string; url: string; kind: 'image' | 'file'; size: number }) =>
     request<MediaCompleteResult>('/admin/media/complete', {
       method: 'POST',
       body: JSON.stringify(input),
@@ -326,6 +336,8 @@ export const adminApi = {
 
   /* 相册 */
   listAlbums: () => request<{ albums: AlbumDto[] }>('/admin/albums'),
+
+  getArticleGallery: () => request<ArticleGalleryDto>('/admin/article-gallery'),
 
   createAlbum: (input: AlbumInput) =>
     request<AlbumDto>('/admin/albums', { method: 'POST', body: JSON.stringify(input) }),
@@ -395,6 +407,15 @@ export const adminApi = {
     request<{ ok: boolean }>('/admin/settings', {
       method: 'PUT',
       body: JSON.stringify(settings),
+    }),
+
+  /* 对象存储 */
+  getStorage: () => request<StorageConfigDto>('/admin/storage'),
+
+  saveStorage: (input: StorageConfigInput) =>
+    request<StorageConfigDto>('/admin/storage', {
+      method: 'PUT',
+      body: JSON.stringify(input),
     }),
 
   /* 构建 */

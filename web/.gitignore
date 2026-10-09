@@ -2,11 +2,18 @@
 node_modules/
 
 # 构建产物
-dist/
+/dist
 dist-admin/
-.prerender/
+dist-ai/
+build/
+releases/
+.publish.lock
+.dist-*
+.render-cache*
 
-# 内容导出（构建时由 monoblog-export 生成，不要提交）
+# 旧构建产物及独立导出工具的本地快照
+.prerender/
+content.json
 src/content/content.json
 
 # 环境变量

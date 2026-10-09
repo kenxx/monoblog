@@ -1,0 +1,11 @@
+[alias]
+dev = [
+    "watch",
+    "-w", "crates",
+    "-w", "Cargo.toml",
+    "-w", "Cargo.lock",
+    "-w", "rust-toolchain.toml",
+    "-w", ".cargo",
+    "-x", "build --locked -p monoblog-publish",
+    "-x", "run --locked -p monoblog-api",
+]

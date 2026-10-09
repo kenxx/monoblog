@@ -11,6 +11,35 @@ pub fn valid_kind(kind: &str) -> bool {
     matches!(kind, "image" | "file")
 }
 
+/// 图片和附件可使用 HTTP(S) 绝对地址或站内相对地址。
+/// 拒绝浏览器可能解释为脚本、内联文档或跨站地址的输入。
+pub fn valid_url(value: &str) -> bool {
+    if value.is_empty()
+        || value.starts_with("//")
+        || value.contains('\\')
+        || value.chars().any(|c| c.is_control() || c.is_whitespace())
+    {
+        return false;
+    }
+    match url::Url::parse(value) {
+        Ok(url) => {
+            matches!(url.scheme(), "http" | "https")
+                && value
+                    .split_once("://")
+                    .is_some_and(|(scheme, _)| scheme.eq_ignore_ascii_case(url.scheme()))
+                && url.host_str().is_some()
+                && url.username().is_empty()
+                && url.password().is_none()
+        }
+        Err(url::ParseError::RelativeUrlWithoutBase) => {
+            let base = url::Url::parse("https://monoblog.invalid/").expect("fixed valid URL");
+            base.join(value)
+                .is_ok_and(|url| url.origin() == base.origin())
+        }
+        Err(_) => false,
+    }
+}
+
 /// 登记一条图床记录。
 pub async fn register_media(pool: &SqlitePool, input: &NewMedia) -> Result<Media, Error> {
     let s3_key = input.key.trim();
@@ -18,8 +47,10 @@ pub async fn register_media(pool: &SqlitePool, input: &NewMedia) -> Result<Media
         return Err(Error::InvalidInput("key must not be empty".into()));
     }
     let url = input.url.trim();
-    if url.is_empty() {
-        return Err(Error::InvalidInput("url must not be empty".into()));
+    if !valid_url(url) {
+        return Err(Error::InvalidInput(
+            "url must be HTTP(S) or a safe relative URL".into(),
+        ));
     }
     let kind = input.kind.clone().unwrap_or_else(|| "image".into());
     if !valid_kind(&kind) {
@@ -107,7 +138,12 @@ mod tests {
         assert!(matches!(
             register_media(
                 &pool,
-                &NewMedia { key: "k".into(), url: "u".into(), kind: Some("video".into()), size: None }
+                &NewMedia {
+                    key: "k".into(),
+                    url: "u".into(),
+                    kind: Some("video".into()),
+                    size: None
+                }
             )
             .await,
             Err(Error::InvalidInput(_))
@@ -115,7 +151,12 @@ mod tests {
         assert!(matches!(
             register_media(
                 &pool,
-                &NewMedia { key: " ".into(), url: "u".into(), kind: None, size: None }
+                &NewMedia {
+                    key: " ".into(),
+                    url: "u".into(),
+                    kind: None,
+                    size: None
+                }
             )
             .await,
             Err(Error::InvalidInput(_))
@@ -124,5 +165,52 @@ mod tests {
         let (items, total) = list_media(&pool, 20, 0).await.unwrap();
         assert_eq!(total, 1);
         assert_eq!(items[0].id, m.id);
+
+        for url in [
+            "javascript:alert(1)",
+            "data:text/html,hello",
+            "//evil.example/file",
+        ] {
+            assert!(matches!(
+                register_media(
+                    &pool,
+                    &NewMedia {
+                        key: "unsafe".into(),
+                        url: url.into(),
+                        kind: None,
+                        size: None
+                    }
+                )
+                .await,
+                Err(Error::InvalidInput(_))
+            ));
+        }
+    }
+
+    #[test]
+    fn media_urls_reject_active_content_and_ambiguous_external_addresses() {
+        for url in [
+            "https://cdn.example/image.png",
+            "http://cdn.example/file.pdf",
+            "/media/image.png",
+            "media/image.png",
+            "./image.png",
+        ] {
+            assert!(valid_url(url), "{url}");
+        }
+        for url in [
+            "",
+            "javascript:alert(1)",
+            "data:text/html,<script>alert(1)</script>",
+            "//evil.example/image.png",
+            "/\\evil.example/image.png",
+            "http:\\evil.example/image.png",
+            "https://user:pass@cdn.example/image.png",
+            "java\nscript:alert(1)",
+            "https://cdn.example/a b.png",
+            "ftp://cdn.example/image.png",
+        ] {
+            assert!(!valid_url(url), "{url}");
+        }
     }
 }

@@ -1,4 +1,4 @@
-//! 站点设置：key-value 读写。迁移 0002 已预置默认值。
+//! 站点设置：key-value 读写。默认值由新增迁移逐步预置。
 
 use crate::models::Setting;
 use crate::Error;
@@ -15,16 +15,14 @@ pub async fn get_setting(pool: &SqlitePool, key: &str) -> Result<Option<String>,
 }
 
 /// 批量读设置（缺失的 key 不出现在结果里）。
-pub async fn get_many(
-    pool: &SqlitePool,
-    keys: &[&str],
-) -> Result<HashMap<String, String>, Error> {
+pub async fn get_many(pool: &SqlitePool, keys: &[&str]) -> Result<HashMap<String, String>, Error> {
     if keys.is_empty() {
         return Ok(HashMap::new());
     }
     let placeholders = keys.iter().map(|_| "?").collect::<Vec<_>>().join(",");
     let sql = format!("SELECT key, value FROM settings WHERE key IN ({placeholders})");
-    let mut q = sqlx::query_as::<_, Setting>(&sql);
+    // 动态 SQL 仅含代码内的固定列名和 ? 占位符；外部值全部通过 bind 传入。
+    let mut q = sqlx::query_as::<_, Setting>(sqlx::AssertSqlSafe(sql.as_str()));
     for k in keys {
         q = q.bind(k);
     }
@@ -77,11 +75,17 @@ mod tests {
             Some("monoblog")
         );
         assert_eq!(
-            get_setting(&pool, "comments_default").await.unwrap().as_deref(),
+            get_setting(&pool, "comments_default")
+                .await
+                .unwrap()
+                .as_deref(),
             Some("0")
         );
         assert_eq!(
-            get_setting(&pool, "posts_per_page").await.unwrap().as_deref(),
+            get_setting(&pool, "posts_per_page")
+                .await
+                .unwrap()
+                .as_deref(),
             Some("10")
         );
         assert_eq!(get_setting(&pool, "nope").await.unwrap(), None);
@@ -92,8 +96,36 @@ mod tests {
             Some("我的博客")
         );
 
-        let many = get_many(&pool, &["site_title", "cdn_url", "nope"]).await.unwrap();
+        let many = get_many(&pool, &["site_title", "cdn_url", "nope"])
+            .await
+            .unwrap();
         assert_eq!(many.len(), 2);
         assert_eq!(many["cdn_url"], "");
+    }
+
+    #[tokio::test]
+    async fn article_gallery_default_is_inserted_without_overwriting_an_existing_value() {
+        let (pool, _directory) = test_pool().await;
+        assert_eq!(
+            get_setting(&pool, "article_gallery_enabled")
+                .await
+                .unwrap()
+                .as_deref(),
+            Some("0")
+        );
+        set_setting(&pool, "article_gallery_enabled", "1")
+            .await
+            .unwrap();
+        sqlx::raw_sql(include_str!("../migrations/0005_article_gallery.sql"))
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            get_setting(&pool, "article_gallery_enabled")
+                .await
+                .unwrap()
+                .as_deref(),
+            Some("1")
+        );
     }
 }

@@ -1,3 +1,4 @@
+import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
 import { renderMarkdown, renderMarkdownFull } from './markdown';
 
@@ -40,6 +41,13 @@ describe('Mermaid', { retry: 2 }, () => {
 });
 
 describe('代码高亮与工具条', () => {
+  it('未知语言保留代码与复制按钮，不中断整站构建', async () => {
+    const r = await renderMarkdownFull('```custom-language\n<example>\n```');
+    expect(new JSDOM(r.html).window.document.querySelector('code')?.textContent).toBe('<example>\n');
+    expect(r.warnings.some((w) => w.includes('custom-language'))).toBe(true);
+    expect(r.html).toContain('data-copy');
+    expect(r.hasCode).toBe(true);
+  });
   it('高亮 spans、语言标签、复制按钮', async () => {
     const r = await renderMarkdownFull('```rust\nfn main() {}\n```');
     expect(r.hasCode).toBe(true);

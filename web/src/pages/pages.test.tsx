@@ -13,6 +13,7 @@ import { CategoryIndexPage, CategoryPage } from './CategoryPages';
 import { HomePage } from './HomePage';
 import { PostPage } from './PostPage';
 import { TagIndexPage, TagPage } from './TagPages';
+import { CustomPage } from './CustomPage';
 
 const site: SiteInfo = {
   title: '测试博客',
@@ -83,6 +84,14 @@ describe('Layout（导航与站点信息）', () => {
 });
 
 describe('HomePage', () => {
+  it('slug 在链接中作为一个 URL 路径段编码', () => {
+    const slug = '中文?草稿#1';
+    const html = renderToStaticMarkup(
+      <HomePage site={site} navPages={[{ ...navPages[0], slug }]} posts={[{ ...post, slug }]} page={1} totalPages={1} />,
+    );
+    expect(html).toContain(`href="/posts/${encodeURIComponent(slug)}/"`);
+    expect(html).toContain(`href="/pages/${encodeURIComponent(slug)}/"`);
+  });
   it('文章列表与分页', () => {
     const html = renderToStaticMarkup(
       <HomePage site={site} navPages={[]} posts={[post]} page={2} totalPages={3} />,
@@ -149,6 +158,20 @@ describe('ArchivePage', () => {
 });
 
 describe('TagPages / CategoryPages', () => {
+  it('分类和标签详情保留相同的日期、编码链接和文章顺序', () => {
+    const posts = [{ ...post, slug: '中文?标题#1' }, { ...post, id: 2, title: '第二篇', publishedAt: null }];
+    const pages = [
+      <TagPage site={site} navPages={[]} tag={post.tags[0]} posts={posts} />,
+      <CategoryPage site={site} navPages={[]} category={post.category!} posts={posts} />,
+    ];
+    for (const page of pages) {
+      const html = renderToStaticMarkup(page);
+      expect(html).toContain(`href="/posts/${encodeURIComponent(posts[0].slug)}/"`);
+      expect(html).toContain('<time dateTime="2026-10-01T00:00:00Z" class="shrink-0 text-sm text-neutral-500">2026-10-01</time>');
+      expect(html).toContain('<time dateTime="" class="shrink-0 text-sm text-neutral-500"></time>');
+      expect(html.indexOf('Hello')).toBeLessThan(html.indexOf('第二篇'));
+    }
+  });
   it('标签索引带计数，详情列文章', () => {
     const index = renderToStaticMarkup(
       <TagIndexPage
@@ -190,6 +213,27 @@ describe('TagPages / CategoryPages', () => {
       />,
     );
     expect(detail).toContain('Hello');
+  });
+});
+
+describe('文章与导航页目录', () => {
+  it('保留各页可访问名称、标题层级、中文锚点编码和空目录行为', () => {
+    const toc = [{ level: 2, id: '中文 标题#1', text: '章节' }];
+    const pages = [
+      { label: '文章目录', page: <PostPage site={site} navPages={[]} post={post} rendered={{ ...rendered, toc }} apiBase="" /> },
+      { label: '页面目录', page: <CustomPage site={site} navPages={[]} page={navPages[0]} rendered={{ ...rendered, toc }} /> },
+    ];
+    for (const { label, page } of pages) {
+      const html = renderToStaticMarkup(page);
+      expect(html).toContain(`aria-label="${label}"`);
+      expect(html).toContain('class="toc-level-2"');
+      expect(html).toContain(`href="#${encodeURIComponent(toc[0].id)}"`);
+      expect(html).toContain('章节');
+    }
+    const empty = renderToStaticMarkup(<CustomPage site={site} navPages={[]} page={navPages[0]}
+      rendered={{ ...rendered, toc: [] }} />);
+    expect(empty).not.toContain('toc-title');
+    expect(empty).toContain('<h1 id="a">A</h1>');
   });
 });
 

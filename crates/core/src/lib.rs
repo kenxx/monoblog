@@ -6,7 +6,9 @@
 //! - 主键用自增整数（单库单人，无跨库合并需求）；
 //! - 硬删除；会话只存 SHA-256。
 
+pub mod ai;
 pub mod albums;
+pub mod article_gallery;
 pub mod auth;
 pub mod categories;
 pub mod comments;
@@ -18,7 +20,11 @@ pub mod posts;
 pub mod s3;
 pub mod settings;
 pub mod slug;
+pub mod storage;
 pub mod tags;
+
+#[cfg(test)]
+mod test_support;
 
 /// 当前 UTC 时间的 ISO8601 文本（`2026-10-04T05:30:00Z`），入库统一用它。
 pub fn utc_now_iso() -> String {

@@ -1,20 +1,25 @@
 import GithubSlugger from 'github-slugger';
 import type { Element, ElementContent, Root } from 'hast';
 import rehypeHighlight from 'rehype-highlight';
+import rehypeKatex from 'rehype-katex';
 import rehypeStringify from 'rehype-stringify';
 import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 import type { VFile } from 'vfile';
 import { visit } from 'unist-util-visit';
+import { remarkColor } from './markdown-color.js';
+import { remarkHighlight } from './markdown-highlight.js';
+import { readMetadata } from './markdown-metadata.js';
 
 /**
  * 构建时 Markdown 渲染（JS 生态），第 4 步（阅读增强）完整实现。
  *
  * 管线：remarkParse -> remarkGfm -> remarkRehype -> 增强插件 -> stringify。
  * 全部增强都在构建时完成，公开站默认不带客户端 JS；只有含表格 / 代码块 /
- * 评论区的页面才会注入对应的极小渐进增强脚本（由 prerender.tsx 决定）。
+ * 评论区的页面才会注入对应的极小渐进增强脚本（由 site.tsx 决定）。
  *
  * 增强一览：
  * - 表格：包 `<div class="table-scroll">`（横向滚动），th 加
@@ -296,19 +301,27 @@ export async function renderMarkdown(md: string): Promise<string> {
 
 /** 完整渲染：HTML + 目录 + 构建标记（表格 / 代码 / mermaid / 警告）。 */
 export async function renderMarkdownFull(md: string): Promise<RenderedMarkdown> {
+  const metadata = readMetadata(md);
+  if (metadata.error) throw new Error(metadata.error);
   const file = await unified()
     .use(remarkParse)
     .use(remarkGfm)
+    .use(remarkMath)
+    .use(remarkHighlight)
+    .use(remarkColor)
     .use(remarkRehype, { allowDangerousHtml: true })
+    // 公式变成 HTML + MathML 两份展示后不再适合提取标题文字。
+    .use(rehypeHeadings)
+    .use(rehypeKatex, { trust: false })
     .use(rehypeMermaid)
-    .use(rehypeHighlight)
+    .use(rehypeHighlight, { plainText: ['mermaid', 'text', 'txt'] })
     .use(rehypeTableEnhance)
     .use(rehypeCodeMeta)
-    .use(rehypeHeadings)
     .use(rehypeExternalLinks)
     .use(rehypeStringify, { allowDangerousHtml: true })
-    .process(md);
+    .process(metadata.body);
   const d = dataOf(file);
+  for (const message of file.messages) d.warnings.push(message.message);
   return {
     html: String(file),
     toc: d.toc,

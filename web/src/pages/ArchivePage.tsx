@@ -1,6 +1,6 @@
 import { Layout } from '../components/Layout';
 import type { ContentPage, ContentPost, SiteInfo } from '../lib/content';
-import { formatDate } from './HomePage';
+import { formatDate } from '../lib/date';
 
 /** 按年 / 月分组的时间轴归档。 */
 export function ArchivePage({
@@ -54,7 +54,7 @@ export function ArchivePage({
                               {formatDate(p.publishedAt)}
                             </time>
                             <a
-                              href={`/posts/${p.slug}/`}
+                              href={`/posts/${encodeURIComponent(p.slug)}/`}
                               className="text-sky-700 hover:underline dark:text-sky-400"
                             >
                               {p.title}

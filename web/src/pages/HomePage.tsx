@@ -1,15 +1,12 @@
 import { Layout } from '../components/Layout';
 import type { ContentPage, ContentPost, SiteInfo } from '../lib/content';
-
-export function formatDate(iso: string | null): string {
-  return iso ? iso.slice(0, 10) : '';
-}
+import { formatDate } from '../lib/date';
 
 function PostItem({ post }: { post: ContentPost }) {
   return (
     <li>
       <a
-        href={`/posts/${post.slug}/`}
+        href={`/posts/${encodeURIComponent(post.slug)}/`}
         className="text-lg font-semibold text-sky-700 hover:underline dark:text-sky-400"
       >
         {post.title}

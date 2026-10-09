@@ -1,4 +1,7 @@
 import { Layout } from '../components/Layout';
+import { AlbumMedia, AlbumMediaBadge } from '../components/AlbumMedia';
+import { albumMediaDownloads, albumMediaType } from '../lib/album-presentation';
+import { articleGalleryInfo } from '../lib/article-images';
 import type {
   ContentAlbum,
   ContentPage,
@@ -11,23 +14,50 @@ export function AlbumIndexPage({
   site,
   navPages,
   albums,
+  articleImages,
 }: {
   site: SiteInfo;
   navPages: ContentPage[];
   albums: ContentAlbum[];
+  articleImages?: { count: number; coverUrl: string | null };
 }) {
+  const articleAlbum = articleImages && articleImages.count > 0 ? articleImages : null;
+  const gallery = articleGalleryInfo(site);
   return (
     <Layout site={site} navPages={navPages}>
       <h1 className="mb-6 text-2xl font-bold tracking-tight">相册</h1>
-      {albums.length === 0 ? (
+      {albums.length === 0 && !articleAlbum ? (
         <p className="text-neutral-500">还没有相册。</p>
       ) : (
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+          {articleAlbum && (
+            <li>
+              <a href="/article-images/" className="group block">
+                <div className="aspect-square overflow-hidden rounded-lg bg-neutral-100 dark:bg-neutral-900">
+                  {articleAlbum.coverUrl ? (
+                    <img
+                      src={articleAlbum.coverUrl}
+                      alt={gallery.name}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-sm text-neutral-400">
+                      文章中的图片
+                    </div>
+                  )}
+                </div>
+                <p className="mt-2 font-medium group-hover:underline">{gallery.name}</p>
+                {gallery.description && <p className="mt-1 text-sm text-neutral-500">{gallery.description}</p>}
+                <p className="text-sm text-neutral-500">{articleAlbum.count} 张 · 来自文章</p>
+              </a>
+            </li>
+          )}
           {albums.map((a) => {
             const cover = a.coverUrl || a.photos[0]?.thumbUrl || a.photos[0]?.url;
             return (
               <li key={a.id}>
-                <a href={`/albums/${a.slug}/`} className="group block">
+                <a href={`/albums/${encodeURIComponent(a.slug)}/`} className="group block">
                   <div className="aspect-square overflow-hidden rounded-lg bg-neutral-100 dark:bg-neutral-900">
                     {cover ? (
                       <img
@@ -43,6 +73,7 @@ export function AlbumIndexPage({
                     )}
                   </div>
                   <p className="mt-2 font-medium group-hover:underline">{a.name}</p>
+                  {a.description && <p className="mt-1 text-sm text-neutral-500">{a.description}</p>}
                   <p className="text-sm text-neutral-500">{a.photoCount} 张</p>
                 </a>
               </li>
@@ -86,8 +117,8 @@ export function AlbumPage({
           {photos.map((p) => (
             <li key={p.id}>
               <a
-                href={`/albums/${album.slug}/${p.id}/`}
-                className="block overflow-hidden rounded-lg bg-neutral-100 dark:bg-neutral-900"
+                href={`/albums/${encodeURIComponent(album.slug)}/${p.id}/`}
+                className="relative block overflow-hidden rounded-lg bg-neutral-100 dark:bg-neutral-900"
               >
                 <img
                   src={p.thumbUrl || p.url}
@@ -95,6 +126,7 @@ export function AlbumPage({
                   loading="lazy"
                   className="aspect-square h-full w-full object-cover transition hover:scale-105"
                 />
+                <AlbumMediaBadge media={p} />
               </a>
             </li>
           ))}
@@ -128,18 +160,14 @@ export function PhotoPage({
           相册
         </a>{' '}
         /{' '}
-        <a href={`/albums/${album.slug}/`} className="hover:underline">
+        <a href={`/albums/${encodeURIComponent(album.slug)}/`} className="hover:underline">
           {album.name}
         </a>
       </p>
       <figure className="mt-4">
-        <a href={photo.url} title="查看原图">
-          <img
-            src={photo.url}
-            alt={photo.caption || `照片 ${photo.id}`}
-            className="max-h-[80vh] w-full rounded-lg object-contain bg-neutral-100 dark:bg-neutral-900"
-          />
-        </a>
+        {albumMediaType(photo) === 'image' ? (
+          <a href={photo.url} title="查看大图"><AlbumMedia media={photo} alt={photo.caption || `照片 ${photo.id}`} /></a>
+        ) : <AlbumMedia media={photo} alt={photo.caption || `照片 ${photo.id}`} />}
         {(photo.caption || date) && (
           <figcaption className="mt-3 text-center text-sm text-neutral-500">
             {photo.caption}
@@ -147,6 +175,10 @@ export function PhotoPage({
             {date && <time dateTime={photo.takenAt ?? ''}>{date}</time>}
           </figcaption>
         )}
+        <div className="mt-3 flex flex-wrap justify-center gap-4 text-sm">
+          {albumMediaDownloads(photo).map((download) => <a key={download.label} href={download.url} download
+            className="text-sky-700 hover:underline dark:text-sky-400">{download.label}</a>)}
+        </div>
       </figure>
       <nav
         className="mt-8 flex items-center justify-between text-sm"
@@ -154,7 +186,7 @@ export function PhotoPage({
       >
         {prev ? (
           <a
-            href={`/albums/${album.slug}/${prev.id}/`}
+            href={`/albums/${encodeURIComponent(album.slug)}/${prev.id}/`}
             className="text-sky-700 hover:underline dark:text-sky-400"
           >
             ← 上一张
@@ -164,7 +196,7 @@ export function PhotoPage({
         )}
         {next ? (
           <a
-            href={`/albums/${album.slug}/${next.id}/`}
+            href={`/albums/${encodeURIComponent(album.slug)}/${next.id}/`}
             className="text-sky-700 hover:underline dark:text-sky-400"
           >
             下一张 →

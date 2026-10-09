@@ -1,4 +1,5 @@
 import { Layout } from '../components/Layout';
+import { TableOfContents } from '../components/TableOfContents';
 import type { ContentPage, SiteInfo } from '../lib/content';
 import type { RenderedMarkdown } from '../lib/markdown';
 
@@ -18,18 +19,7 @@ export function CustomPage({
     <Layout site={site} navPages={navPages}>
       <article>
         <h1 className="text-3xl font-bold tracking-tight">{page.title}</h1>
-        {rendered.toc.length > 0 && (
-          <nav className="toc mt-6" aria-label="页面目录">
-            <p className="toc-title">目录</p>
-            <ul>
-              {rendered.toc.map((h) => (
-                <li key={h.id} className={`toc-level-${h.level}`}>
-                  <a href={`#${h.id}`}>{h.text}</a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
+        <TableOfContents headings={rendered.toc} label="页面目录" />
         <div
           className="prose prose-neutral mt-6 max-w-none dark:prose-invert"
           dangerouslySetInnerHTML={{ __html: rendered.html }}

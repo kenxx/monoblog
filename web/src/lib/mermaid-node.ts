@@ -282,7 +282,7 @@ async function init(): Promise<MermaidApi> {
   };
   mermaidModule.default.initialize({
     startOnLoad: false,
-    securityLevel: 'loose',
+    securityLevel: 'strict',
     // 构建期（jsdom）下 HTML label 的尺寸量不准（getBoundingClientRect 恒为 0），
     // 改用 SVG text，走我们打过启发式补丁的 getBBox/getComputedTextLength。
     htmlLabels: false,
@@ -295,6 +295,10 @@ export async function renderMermaidToSvg(code: string): Promise<string> {
   if (!ready) ready = init();
   const mermaid = await ready;
   counter += 1;
-  const { svg } = await mermaid.render(`monoblog-mermaid-${counter}`, code);
-  return svg;
+  const id = `monoblog-mermaid-${counter}`;
+  try {
+    return (await mermaid.render(id, code)).svg;
+  } finally {
+    document.getElementById(`d${id}`)?.remove();
+  }
 }

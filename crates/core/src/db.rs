@@ -11,8 +11,21 @@ static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 
 /// 连接数据库（文件不存在则创建），开启 WAL，跑完迁移。
 pub async fn connect(database_url: &str) -> Result<SqlitePool, Error> {
+    connect_with_creation(database_url, true).await
+}
+
+/// 连接已有数据库；构建导出时路径错误应失败，避免生成空站点。
+pub async fn connect_existing(database_url: &str) -> Result<SqlitePool, Error> {
+    connect_with_creation(database_url, false).await
+}
+
+async fn connect_with_creation(
+    database_url: &str,
+    create_if_missing: bool,
+) -> Result<SqlitePool, Error> {
     let options = SqliteConnectOptions::from_str(database_url)?
-        .create_if_missing(true)
+        .create_if_missing(create_if_missing)
+        .foreign_keys(true)
         .busy_timeout(Duration::from_secs(5));
 
     let pool = SqlitePoolOptions::new()

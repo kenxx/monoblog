@@ -5,10 +5,10 @@ import type { ContentPage, SiteInfo } from '../lib/content';
  * 公开站页面骨架（MPA 多页静态）。
  *
  * 导航：首页 / 归档 / 相册 + 自定义导航页（按 navOrder）+ RSS。
- * 标题用 site.title、副标题用 site.subtitle（content.json v2 site 节）。
+ * 标题用 site.title、副标题用 site.subtitle（内容快照 v2 site 节）。
  *
- * 默认无客户端 JS；含表格 / 代码块 / 评论区的页面由 prerender 在
- * <head> 外单独注入渐进增强脚本（见 scripts/prerender.tsx）。
+ * 默认无客户端 JS；含表格 / 代码块 / 评论区的页面由 site.tsx 在
+ * <head> 内单独注入渐进增强脚本（见 scripts/site.tsx）。
  */
 export function Layout({
   site,
@@ -53,7 +53,7 @@ export function Layout({
             {ordered.map((p) => (
               <a
                 key={p.id}
-                href={`/pages/${p.slug}/`}
+                href={`/pages/${encodeURIComponent(p.slug)}/`}
                 className="text-neutral-600 hover:underline dark:text-neutral-300"
               >
                 {p.title}

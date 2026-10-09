@@ -1,59 +1,48 @@
 //! 分类 CRUD：新建 / 查询 / 列表 / 改名 / 排序 / 删除。
 //!
-//! 删除分类时，把归属文章的 category_id 置空（外键语义在 Rust 侧显式执行）。
+//! 删除分类时，把归属文章的 category_id 置空（由外键在同一条语句中完成）。
 
 use crate::models::{Category, CategoryPatch, NewCategory};
-use crate::slug::{slugify, valid_slug};
-use crate::{utc_now_iso, Error};
-use sqlx::SqlitePool;
+use crate::slug::{normalize_explicit_slug, slugify, with_suffix};
+use crate::Error;
+use sqlx::{SqliteConnection, SqlitePool};
 
-async fn slug_exists(pool: &SqlitePool, slug: &str) -> Result<bool, Error> {
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM categories WHERE slug = ?")
-        .bind(slug)
-        .fetch_one(pool)
-        .await?;
-    Ok(n > 0)
-}
-
-async fn unique_slug(pool: &SqlitePool, base: &str) -> Result<String, Error> {
-    if !slug_exists(pool, base).await? {
-        return Ok(base.to_string());
-    }
-    for n in 2..1000 {
-        let cand = format!("{base}-{n}");
-        if !slug_exists(pool, &cand).await? {
-            return Ok(cand);
+async fn unique_slug(conn: &mut SqliteConnection, base: &str) -> Result<String, Error> {
+    for n in 1..1000 {
+        let candidate = if n == 1 {
+            base.to_string()
+        } else {
+            with_suffix(base, n)
+        };
+        let exists: bool =
+            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM categories WHERE slug = ?)")
+                .bind(&candidate)
+                .fetch_one(&mut *conn)
+                .await?;
+        if !exists {
+            return Ok(candidate);
         }
     }
     Err(Error::InvalidInput("cannot find a unique slug".into()))
 }
 
 /// 新建分类。
-pub async fn create_category(
-    pool: &SqlitePool,
-    input: &NewCategory,
-) -> Result<Category, Error> {
+pub async fn create_category(pool: &SqlitePool, input: &NewCategory) -> Result<Category, Error> {
     let name = input.name.trim();
     if name.is_empty() {
         return Err(Error::InvalidInput("name must not be empty".into()));
     }
     let base_slug = match &input.slug {
-        Some(s) => {
-            let s = s.trim().to_lowercase();
-            if !valid_slug(&s) {
-                return Err(Error::InvalidInput("invalid slug".into()));
-            }
-            s
-        }
+        Some(s) => normalize_explicit_slug(s, "category")?,
         None => slugify(name, "category"),
     };
-    let slug = unique_slug(pool, &base_slug).await?;
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let slug = unique_slug(&mut tx, &base_slug).await?;
     let sort_order = input.sort_order.unwrap_or(0);
     if sort_order < 0 {
         return Err(Error::InvalidInput("sort_order must be >= 0".into()));
     }
 
-    let now = utc_now_iso();
     let result = sqlx::query(
         "INSERT INTO categories (name, slug, description, sort_order) VALUES (?, ?, ?, ?)",
     )
@@ -61,10 +50,11 @@ pub async fn create_category(
     .bind(&slug)
     .bind(input.description.clone().unwrap_or_default())
     .bind(sort_order)
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
-    let _ = now;
-    get_category(pool, result.last_insert_rowid())
+    let id = result.last_insert_rowid();
+    tx.commit().await?;
+    get_category(pool, id)
         .await?
         .ok_or(Error::InvalidInput("category vanished after insert".into()))
 }
@@ -100,18 +90,18 @@ pub async fn update_category(
             return Err(Error::InvalidInput("name must not be empty".into()));
         }
     }
-    if let Some(s) = &patch.slug {
-        let s = s.trim().to_lowercase();
-        if !valid_slug(&s) {
-            return Err(Error::InvalidInput("invalid slug".into()));
-        }
-        let n: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM categories WHERE slug = ? AND id != ?",
-        )
-        .bind(&s)
-        .bind(id)
-        .fetch_one(pool)
-        .await?;
+    let slug = patch
+        .slug
+        .as_deref()
+        .map(|value| normalize_explicit_slug(value, "category"))
+        .transpose()?;
+    if let Some(s) = &slug {
+        let n: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM categories WHERE slug = ? AND id != ?")
+                .bind(s)
+                .bind(id)
+                .fetch_one(pool)
+                .await?;
         if n > 0 {
             return Err(Error::InvalidInput("slug already exists".into()));
         }
@@ -137,12 +127,13 @@ pub async fn update_category(
     }
     if !sets.is_empty() {
         let sql = format!("UPDATE categories SET {} WHERE id = ?", sets.join(", "));
-        let mut q = sqlx::query(&sql);
+        // 动态 SQL 仅含代码内的固定列名和 ? 占位符；外部值全部通过 bind 传入。
+        let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()));
         if let Some(n) = &patch.name {
             q = q.bind(n.trim());
         }
-        if let Some(s) = &patch.slug {
-            q = q.bind(s.trim().to_lowercase());
+        if let Some(s) = &slug {
+            q = q.bind(s);
         }
         if let Some(d) = &patch.description {
             q = q.bind(d);
@@ -157,10 +148,6 @@ pub async fn update_category(
 
 /// 删除分类：归属文章的 category_id 置空（硬删除）。
 pub async fn delete_category(pool: &SqlitePool, id: i64) -> Result<bool, Error> {
-    sqlx::query("UPDATE posts SET category_id = NULL WHERE category_id = ?")
-        .bind(id)
-        .execute(pool)
-        .await?;
     let result = sqlx::query("DELETE FROM categories WHERE id = ?")
         .bind(id)
         .execute(pool)
@@ -195,7 +182,7 @@ mod tests {
         let mut a = new_cat("技术");
         a.sort_order = Some(2);
         let ca = create_category(&pool, &a).await.unwrap();
-        assert_eq!(ca.slug, "category-".to_string() + &ca.slug["category-".len()..]); // 中文回退
+        assert_eq!(ca.slug, "ji-shu");
         let mut b = new_cat("生活");
         b.sort_order = Some(1);
         let cb = create_category(&pool, &b).await.unwrap();
@@ -205,13 +192,23 @@ mod tests {
         assert_eq!(list[1].id, ca.id);
 
         // 改名 + 改排序
-        let patch = CategoryPatch { name: Some("Tech".into()), sort_order: Some(0), ..Default::default() };
-        let updated = update_category(&pool, ca.id, &patch).await.unwrap().unwrap();
+        let patch = CategoryPatch {
+            name: Some("Tech".into()),
+            sort_order: Some(0),
+            ..Default::default()
+        };
+        let updated = update_category(&pool, ca.id, &patch)
+            .await
+            .unwrap()
+            .unwrap();
         assert_eq!(updated.name, "Tech");
         assert_eq!(updated.sort_order, 0);
 
         // slug 冲突
-        let patch = CategoryPatch { slug: Some(cb.slug.clone()), ..Default::default() };
+        let patch = CategoryPatch {
+            slug: Some(cb.slug.clone()),
+            ..Default::default()
+        };
         assert!(matches!(
             update_category(&pool, ca.id, &patch).await,
             Err(Error::InvalidInput(_))
@@ -225,6 +222,7 @@ mod tests {
                 slug: None,
                 content_md: None,
                 summary: None,
+                cover_url: None,
                 category_id: Some(ca.id),
                 status: None,
                 tags: None,
@@ -236,7 +234,10 @@ mod tests {
         .await
         .unwrap();
         assert!(delete_category(&pool, ca.id).await.unwrap());
-        let post = crate::posts::get_post(&pool, post.id).await.unwrap().unwrap();
+        let post = crate::posts::get_post(&pool, post.id)
+            .await
+            .unwrap()
+            .unwrap();
         assert_eq!(post.category_id, None);
         assert!(!delete_category(&pool, 99999).await.unwrap());
     }
