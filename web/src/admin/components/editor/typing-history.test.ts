@@ -14,20 +14,34 @@ beforeEach(() => {
   Object.defineProperty(Range.prototype, 'getBoundingClientRect', { configurable: true, value: () => new DOMRect() });
   vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
 });
-afterEach(() => { view?.destroy(); view = null; vi.restoreAllMocks(); });
+afterEach(() => {
+  view?.destroy();
+  view = null;
+  vi.restoreAllMocks();
+});
 function editor(text: string) {
   view = new EditorView(document.getElementById('editor')!, {
-    state: EditorState.create({ schema, doc: schema.nodes.doc.create(null, schema.nodes.paragraph.create(null, schema.text(text))),
-      plugins: [quickInputPlugin(), ...editorPlugins()] }),
+    state: EditorState.create({
+      schema,
+      doc: schema.nodes.doc.create(null, schema.nodes.paragraph.create(null, schema.text(text))),
+      plugins: [quickInputPlugin(), ...editorPlugins()],
+    }),
   });
   view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
   view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   return view;
 }
-function modes() { return view!.state.storedMarks?.map((mark) => mark.type.name); }
+function modes() {
+  return view!.state.storedMarks?.map((mark) => mark.type.name);
+}
 
 describe('typing mode in history selection bookmarks', () => {
-  it.each([['**', 'strong'], ['--', 'strike'], ['==', 'highlight'], ['`', 'code']])('redo restores bare %s and continued %s input without placeholder content', (literal, name) => {
+  it.each([
+    ['**', 'strong'],
+    ['--', 'strike'],
+    ['==', 'highlight'],
+    ['`', 'code'],
+  ])('redo restores bare %s and continued %s input without placeholder content', (literal, name) => {
     const view = editor(literal);
     expect(view.state.doc.textContent).toBe('');
     expect(modes()).toEqual([name]);
@@ -46,7 +60,9 @@ describe('typing mode in history selection bookmarks', () => {
     const view = editor('**');
     view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }));
     expect(view.state.doc.textContent).toBe('**');
-    view.dom.dispatchEvent(new InputEvent('beforeinput', { inputType: 'historyRedo', bubbles: true, cancelable: true }));
+    view.dom.dispatchEvent(
+      new InputEvent('beforeinput', { inputType: 'historyRedo', bubbles: true, cancelable: true }),
+    );
     expect(view.state.doc.textContent).toBe('');
     expect(modes()).toEqual(['strong']);
   });

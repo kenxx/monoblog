@@ -245,15 +245,12 @@ export const adminApi = {
   logout: () => request<{ ok: boolean }>('/admin/logout', { method: 'POST' }),
 
   /* 文章 */
-  listPosts: (
-    params: { status?: string; q?: string; limit?: number; offset?: number } = {},
-  ) =>
+  listPosts: (params: { status?: string; q?: string; limit?: number; offset?: number } = {}) =>
     request<PostPageResult>(
       `/admin/posts${qs({ status: params.status, q: params.q, limit: params.limit ?? 20, offset: params.offset ?? 0 })}`,
     ),
 
-  createPost: (input: PostInput) =>
-    request<PostDto>('/admin/posts', { method: 'POST', body: JSON.stringify(input) }),
+  createPost: (input: PostInput) => request<PostDto>('/admin/posts', { method: 'POST', body: JSON.stringify(input) }),
 
   previewSlug: (text: string) =>
     request<{ slug: string }>('/admin/slug', { method: 'POST', body: JSON.stringify({ text }) }),
@@ -266,21 +263,20 @@ export const adminApi = {
       body: JSON.stringify(patch),
     }),
 
-  deletePost: (id: number) =>
-    request<void>(`/admin/posts/${id}`, { method: 'DELETE' }),
+  deletePost: (id: number) => request<void>(`/admin/posts/${id}`, { method: 'DELETE' }),
 
-  publishPost: (id: number) =>
-    request<PostDto>(`/admin/posts/${id}/publish`, { method: 'POST' }),
+  publishPost: (id: number) => request<PostDto>(`/admin/posts/${id}/publish`, { method: 'POST' }),
 
-  unpublishPost: (id: number) =>
-    request<PostDto>(`/admin/posts/${id}/unpublish`, { method: 'POST' }),
+  unpublishPost: (id: number) => request<PostDto>(`/admin/posts/${id}/unpublish`, { method: 'POST' }),
 
   /** 导航页（is_page 文章） */
   listPages: () => request<{ pages: PostDto[] }>('/admin/pages'),
 
-  reorderPages: (ids: number[]) => request<{ pages: PostDto[] }>('/admin/pages/reorder', {
-    method: 'POST', body: JSON.stringify({ ids }),
-  }),
+  reorderPages: (ids: number[]) =>
+    request<{ pages: PostDto[] }>('/admin/pages/reorder', {
+      method: 'POST',
+      body: JSON.stringify({ ids }),
+    }),
 
   /* 分类 */
   listCategories: () => request<{ categories: CategoryDto[] }>('/admin/categories'),
@@ -291,17 +287,13 @@ export const adminApi = {
       body: JSON.stringify(input),
     }),
 
-  updateCategory: (
-    id: number,
-    patch: { name?: string; slug?: string; description?: string; sort_order?: number },
-  ) =>
+  updateCategory: (id: number, patch: { name?: string; slug?: string; description?: string; sort_order?: number }) =>
     request<CategoryDto>(`/admin/categories/${id}`, {
       method: 'PUT',
       body: JSON.stringify(patch),
     }),
 
-  deleteCategory: (id: number) =>
-    request<void>(`/admin/categories/${id}`, { method: 'DELETE' }),
+  deleteCategory: (id: number) => request<void>(`/admin/categories/${id}`, { method: 'DELETE' }),
 
   /* 标签 */
   listTags: () => request<{ tags: TagDto[] }>('/admin/tags'),
@@ -350,8 +342,7 @@ export const adminApi = {
 
   deleteAlbum: (id: number) => request<void>(`/admin/albums/${id}`, { method: 'DELETE' }),
 
-  listPhotos: (albumId: number) =>
-    request<{ photos: PhotoDto[] }>(`/admin/albums/${albumId}/photos`),
+  listPhotos: (albumId: number) => request<{ photos: PhotoDto[] }>(`/admin/albums/${albumId}/photos`),
 
   addPhoto: (albumId: number, input: AddPhotoInput) =>
     request<PhotoDto>(`/admin/albums/${albumId}/photos`, {
@@ -374,17 +365,13 @@ export const adminApi = {
     }),
 
   /* 评论 */
-  listComments: (status?: string) =>
-    request<{ comments: CommentDto[] }>(`/admin/comments${qs({ status })}`),
+  listComments: (status?: string) => request<{ comments: CommentDto[] }>(`/admin/comments${qs({ status })}`),
 
-  approveComment: (id: number) =>
-    request<{ ok: boolean }>(`/admin/comments/${id}/approve`, { method: 'POST' }),
+  approveComment: (id: number) => request<{ ok: boolean }>(`/admin/comments/${id}/approve`, { method: 'POST' }),
 
-  rejectComment: (id: number) =>
-    request<{ ok: boolean }>(`/admin/comments/${id}/reject`, { method: 'POST' }),
+  rejectComment: (id: number) => request<{ ok: boolean }>(`/admin/comments/${id}/reject`, { method: 'POST' }),
 
-  spamComment: (id: number) =>
-    request<{ ok: boolean }>(`/admin/comments/${id}/spam`, { method: 'POST' }),
+  spamComment: (id: number) => request<{ ok: boolean }>(`/admin/comments/${id}/spam`, { method: 'POST' }),
 
   batchComments: (ids: number[], action: CommentAction) =>
     request<{ ok: boolean }>('/admin/comments/batch', {
@@ -394,9 +381,7 @@ export const adminApi = {
 
   /* 设置 */
   getSettings: async (): Promise<Record<string, string>> => {
-    const data = await request<Record<string, string> | { settings: Record<string, string> }>(
-      '/admin/settings',
-    );
+    const data = await request<Record<string, string> | { settings: Record<string, string> }>('/admin/settings');
     if (data && typeof data === 'object' && 'settings' in data && typeof data.settings === 'object') {
       return data.settings as Record<string, string>;
     }

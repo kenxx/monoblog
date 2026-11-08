@@ -7,15 +7,23 @@ import type { InlineInputRange } from './inline-convert';
 const TEXT_INPUT = 'markdownTextInput';
 
 function inputTransaction(tr: Transaction): boolean {
-  return tr.docChanged && (tr.getMeta(TEXT_INPUT) || tr.getMeta('uiEvent') === 'paste' || tr.getMeta('composition') !== undefined);
+  return (
+    tr.docChanged &&
+    (tr.getMeta(TEXT_INPUT) || tr.getMeta('uiEvent') === 'paste' || tr.getMeta('composition') !== undefined)
+  );
 }
 
 function mappedRanges(ranges: readonly InlineInputRange[], transactions: readonly Transaction[]): InlineInputRange[] {
-  return ranges.map((range) => {
-    let { from, to } = range;
-    for (const tr of transactions) { from = tr.mapping.map(from, 1); to = tr.mapping.map(to, -1); }
-    return { from, to };
-  }).filter((range) => range.to > range.from);
+  return ranges
+    .map((range) => {
+      let { from, to } = range;
+      for (const tr of transactions) {
+        from = tr.mapping.map(from, 1);
+        to = tr.mapping.map(to, -1);
+      }
+      return { from, to };
+    })
+    .filter((range) => range.to > range.from);
 }
 
 /** Continuous typing stays one interval instead of keeping a range per character. */
@@ -31,9 +39,12 @@ function mergeRanges(ranges: InlineInputRange[]): InlineInputRange[] {
 
 function typedSpace(state: EditorState, ranges: readonly InlineInputRange[]): boolean {
   const { from, empty, $from } = state.selection;
-  return empty && $from.parentOffset > 0
-    && ranges.some((range) => range.from <= from - 1 && range.to >= from)
-    && /^[ \u00a0]$/.test(state.doc.textBetween(from - 1, from, '', '\ufffc'));
+  return (
+    empty &&
+    $from.parentOffset > 0 &&
+    ranges.some((range) => range.from <= from - 1 && range.to >= from) &&
+    /^[ \u00a0]$/.test(state.doc.textBetween(from - 1, from, '', '\ufffc'))
+  );
 }
 
 /** Map only the inserted ranges through all later steps/transactions. */
@@ -60,8 +71,13 @@ export class RealtimeInlineInput {
   private pending: InlineInputRange[] = [];
 
   constructor(private readonly enabled: () => boolean) {}
-  attach(view: EditorView) { this.view = view; }
-  destroy() { this.view = null; this.pending = []; }
+  attach(view: EditorView) {
+    this.view = view;
+  }
+  destroy() {
+    this.view = null;
+    this.pending = [];
+  }
 
   text(view: EditorView, from: number, to: number, text: string, defaultTransaction: () => Transaction): boolean {
     if (!this.enabled() || !view.editable || this.composing || view.composing) return false;
@@ -70,7 +86,9 @@ export class RealtimeInlineInput {
     return true;
   }
 
-  startComposition() { this.composing = true; }
+  startComposition() {
+    this.composing = true;
+  }
   endComposition(view: EditorView) {
     this.composing = false;
     queueMicrotask(() => {
@@ -103,8 +121,11 @@ export class RealtimeInlineInput {
     if (!ranges.length) return null;
     this.pending = combined;
     const paste = transactions.some((tr) => tr.getMeta('uiEvent') === 'paste');
-    const tr = paste ? convertTypedInline(state, ranges)
-      : typedSpace(state, ranges) ? convertConfirmedInline(state, combined) : null;
+    const tr = paste
+      ? convertTypedInline(state, ranges)
+      : typedSpace(state, ranges)
+        ? convertConfirmedInline(state, combined)
+        : null;
     if (tr) this.pending = [];
     return tr;
   }

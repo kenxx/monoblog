@@ -13,7 +13,10 @@ export interface ArticleAiOptions {
   slugLocked?: boolean;
 }
 
-export interface ArticleAiProposal { result: AiGenerateResult; snapshot: string }
+export interface ArticleAiProposal {
+  result: AiGenerateResult;
+  snapshot: string;
+}
 export interface ArticleAiController {
   action: AiAction | null;
   tagCount: string;
@@ -50,32 +53,50 @@ export function useArticleAi(options: ArticleAiOptions): ArticleAiController {
     request.current = null;
     setPending(false);
   }
-  function close() { cancel(); setAction(null); setProposal(null); setError(''); }
+  function close() {
+    cancel();
+    setAction(null);
+    setProposal(null);
+    setError('');
+  }
   function open(next: AiAction) {
     if (current.current.disabled || (next === 'slug' && current.current.slugLocked)) return;
-    cancel(); setAction(next); setProposal(null); setError(''); setUnconfigured(false);
+    cancel();
+    setAction(next);
+    setProposal(null);
+    setError('');
+    setUnconfigured(false);
   }
 
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; ++version.current; request.current?.controller.abort(); };
+    return () => {
+      mounted.current = false;
+      ++version.current;
+      request.current?.controller.abort();
+    };
   }, []);
 
   async function generate() {
     if (!action || request.current || current.current.disabled) return;
     if (action === 'slug' && current.current.slugLocked) {
-      setError('文章发布过，slug 保持固定，不能重新生成。'); return;
+      setError('文章发布过，slug 保持固定，不能重新生成。');
+      return;
     }
     const count = Number(tagCount);
     if (action === 'tags' && (!Number.isInteger(count) || count < 1 || count > 10)) {
-      setError('标签数量必须是 1–10 的整数。'); return;
+      setError('标签数量必须是 1–10 的整数。');
+      return;
     }
     const captured = current.current;
     const snapshot = articleAiSnapshot(captured.form);
     const id = ++version.current;
     const controller = new AbortController();
     request.current = { id, controller };
-    setPending(true); setError(''); setUnconfigured(false); setProposal(null);
+    setPending(true);
+    setError('');
+    setUnconfigured(false);
+    setProposal(null);
     try {
       const context = articleAiContext(captured.form, captured.categories, captured.allTags);
       const settings = await aiApi.getSettings();
@@ -88,7 +109,10 @@ export function useArticleAi(options: ArticleAiOptions): ArticleAiController {
         setUnconfigured(true);
         throw new Error('请先在系统设置中配置并启用 AI 模型。');
       }
-      const result = await aiApi.generate({ action, context, ...(action === 'tags' ? { tag_count: count } : {}) }, controller.signal);
+      const result = await aiApi.generate(
+        { action, context, ...(action === 'tags' ? { tag_count: count } : {}) },
+        controller.signal,
+      );
       if (!mounted.current || version.current !== id) return;
       if (result.action !== action) throw new Error('AI 返回了不匹配的建议，请重新生成。');
       articleAiPatch(captured.form, result);
@@ -98,26 +122,47 @@ export function useArticleAi(options: ArticleAiOptions): ArticleAiController {
         setError(failure instanceof Error ? failure.message : 'AI 生成失败，请重试。');
       }
     } finally {
-      if (mounted.current && version.current === id) { request.current = null; setPending(false); }
+      if (mounted.current && version.current === id) {
+        request.current = null;
+        setPending(false);
+      }
     }
   }
 
   function apply() {
     if (!proposal || current.current.disabled) return;
     if (proposal.result.action === 'slug' && current.current.slugLocked) {
-      setError('文章发布过，slug 保持固定，不能应用 AI 建议。'); return;
+      setError('文章发布过，slug 保持固定，不能应用 AI 建议。');
+      return;
     }
     if (articleAiSnapshot(current.current.form) !== proposal.snapshot) {
-      setError('文章在生成建议后已有修改，请重新生成后再应用。'); return;
+      setError('文章在生成建议后已有修改，请重新生成后再应用。');
+      return;
     }
     current.current.updateForm((form) => {
-      if (articleAiSnapshot(form) !== proposal.snapshot ||
-          (proposal.result.action === 'slug' && current.current.slugLocked)) return {};
+      if (
+        articleAiSnapshot(form) !== proposal.snapshot ||
+        (proposal.result.action === 'slug' && current.current.slugLocked)
+      )
+        return {};
       return articleAiPatch(form, proposal.result);
     });
     close();
   }
 
-  return { action, tagCount, setTagCount, pending, proposal, error, unconfigured, open, close, cancel, generate, apply,
-    stale: proposal !== null && articleAiSnapshot(options.form) !== proposal.snapshot };
+  return {
+    action,
+    tagCount,
+    setTagCount,
+    pending,
+    proposal,
+    error,
+    unconfigured,
+    open,
+    close,
+    cancel,
+    generate,
+    apply,
+    stale: proposal !== null && articleAiSnapshot(options.form) !== proposal.snapshot,
+  };
 }

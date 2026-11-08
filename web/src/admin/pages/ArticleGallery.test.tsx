@@ -11,9 +11,19 @@ const mocks = vi.hoisted(() => ({ getArticleGallery: vi.fn(), saveSettings: vi.f
 vi.mock('../api/client', () => ({ adminApi: mocks }));
 let root: ReturnType<typeof createRoot>;
 const base: ArticleGalleryDto = {
-  name: '文章相册', description: '自动收集封面与正文图片', enabled: false,
-  posts: [{ id: 2, title: '山中漫步', slug: 'mountains', published_at: '2026-10-04', cover_url: '/uploads/cover.png',
-    content_md: '![封面说明](/uploads/cover.png)\n\n![林间](forest.jpg)' }],
+  name: '文章相册',
+  description: '自动收集封面与正文图片',
+  enabled: false,
+  posts: [
+    {
+      id: 2,
+      title: '山中漫步',
+      slug: 'mountains',
+      published_at: '2026-10-04',
+      cover_url: '/uploads/cover.png',
+      content_md: '![封面说明](/uploads/cover.png)\n\n![林间](forest.jpg)',
+    },
+  ],
 };
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -24,7 +34,10 @@ beforeEach(() => {
   mocks.saveSettings.mockResolvedValue({ ok: true });
   mocks.triggerBuild.mockResolvedValue({ ok: true });
 });
-afterEach(async () => { await act(() => root.unmount()); vi.restoreAllMocks(); });
+afterEach(async () => {
+  await act(() => root.unmount());
+  vi.restoreAllMocks();
+});
 async function render(page = <ArticleGalleryPage />) {
   const router = createMemoryRouter([{ path: '/', element: page }]);
   await act(() => root.render(<RouterProvider router={router} />));
@@ -32,11 +45,16 @@ async function render(page = <ArticleGalleryPage />) {
 function button(text: string, scope: ParentNode = document) {
   return [...scope.querySelectorAll<HTMLButtonElement>('button')].find((item) => item.textContent?.trim() === text)!;
 }
-async function click(text: string, scope: ParentNode = document) { await act(() => button(text, scope).click()); }
-function dialog() { return [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find((panel) => !panel.closest('[hidden]'))!; }
+async function click(text: string, scope: ParentNode = document) {
+  await act(() => button(text, scope).click());
+}
+function dialog() {
+  return [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find((panel) => !panel.closest('[hidden]'))!;
+}
 async function fill(control: HTMLInputElement | HTMLTextAreaElement, value: string) {
   await act(() => {
-    const prototype = control instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const prototype =
+      control instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(control, value);
     control.dispatchEvent(new Event('input', { bubbles: true }));
   });
@@ -44,7 +62,10 @@ async function fill(control: HTMLInputElement | HTMLTextAreaElement, value: stri
 function pending<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;
-  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
   return { promise, resolve, reject };
 }
 
@@ -86,9 +107,15 @@ describe('default article album in admin', () => {
   });
 
   it('ignores code, metadata, unsafe URLs and inert author HTML without executing it', () => {
-    const images = galleryImages([{ ...base.posts[0]!, content_md: '<metadata>\ntitle: test\nsummary: "![private](/private.png)"\n</metadata>\n\n' +
-      '```md\n![code](/code.png)\n```\n\n<img src="/ok.png" onerror="window.bad=true"><script>window.bad=true</script>\n' +
-      '<template><img src="/private.png"></template>\n\n![unsafe](javascript:alert)\n\n![math](/body.png)' }]);
+    const images = galleryImages([
+      {
+        ...base.posts[0]!,
+        content_md:
+          '<metadata>\ntitle: test\nsummary: "![private](/private.png)"\n</metadata>\n\n' +
+          '```md\n![code](/code.png)\n```\n\n<img src="/ok.png" onerror="window.bad=true"><script>window.bad=true</script>\n' +
+          '<template><img src="/private.png"></template>\n\n![unsafe](javascript:alert)\n\n![math](/body.png)',
+      },
+    ]);
     expect(images.map((image) => image.url)).toEqual(['/uploads/cover.png', '/ok.png', '/body.png']);
     expect(document.querySelector('img[src="/ok.png"]')).toBeNull();
     expect('bad' in window).toBe(false);
@@ -116,8 +143,11 @@ describe('default article album in admin', () => {
     expect(panel.textContent).toContain('网络中断');
     expect(mocks.triggerBuild).not.toHaveBeenCalled();
     await click('保存并更新网站', panel);
-    expect(mocks.saveSettings).toHaveBeenLastCalledWith({ article_gallery_name: '摄影札记',
-      article_gallery_description: '第一行\n第二行', article_gallery_enabled: '1' });
+    expect(mocks.saveSettings).toHaveBeenLastCalledWith({
+      article_gallery_name: '摄影札记',
+      article_gallery_description: '第一行\n第二行',
+      article_gallery_enabled: '1',
+    });
     expect(document.querySelector('h1')!.textContent).toBe('摄影札记');
     expect(mocks.triggerBuild).toHaveBeenCalledTimes(1);
     expect(document.body.textContent).toContain('网站已更新');

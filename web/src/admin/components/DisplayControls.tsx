@@ -1,4 +1,12 @@
-import { IconLayoutColumns, IconLeaf, IconMoon, IconSun, IconSunMoon, IconViewportNarrow, IconViewportWide } from '@tabler/icons-react';
+import {
+  IconLayoutColumns,
+  IconLeaf,
+  IconMoon,
+  IconSun,
+  IconSunMoon,
+  IconViewportNarrow,
+  IconViewportWide,
+} from '@tabler/icons-react';
 import type { AdminTheme, AdminWidth, DisplayPreferences } from '../lib/display-preferences';
 import { Btn } from './ui';
 
@@ -15,7 +23,12 @@ const WIDTHS = [
   { value: 'full', label: '全宽', icon: IconViewportWide },
 ] as const;
 
-export function DisplayControls({ theme, width, setTheme, setWidth }: DisplayPreferences & {
+export function DisplayControls({
+  theme,
+  width,
+  setTheme,
+  setWidth,
+}: DisplayPreferences & {
   setTheme: (theme: AdminTheme) => void;
   setWidth: (width: AdminWidth) => void;
 }) {
@@ -29,10 +42,28 @@ export function DisplayControls({ theme, width, setTheme, setWidth }: DisplayPre
   const WidthIcon = selectedWidth.icon;
   const themeLabel = `主题：${selectedTheme.label}，点击切换为${nextTheme.label}`;
   const widthLabel = `页面宽度：${selectedWidth.label}，点击切换为${nextWidth.label}`;
-  return <div role="group" aria-label="显示设置" className="flex shrink-0 items-center gap-1">
-    <Btn variant="ghost" size="sm" aria-label={themeLabel} title={`${themeLabel} · ${selectedTheme.hint}`}
-      icon={<ThemeIcon size={16} />} onClick={() => setTheme(nextTheme.value)}>{selectedTheme.label}</Btn>
-    <Btn variant="ghost" size="sm" aria-label={widthLabel} title={widthLabel} icon={<WidthIcon size={16} />}
-      onClick={() => setWidth(nextWidth.value)}>{selectedWidth.label}</Btn>
-  </div>;
+  return (
+    <div role="group" aria-label="显示设置" className="flex shrink-0 items-center gap-1">
+      <Btn
+        variant="ghost"
+        size="sm"
+        aria-label={themeLabel}
+        title={`${themeLabel} · ${selectedTheme.hint}`}
+        icon={<ThemeIcon size={16} />}
+        onClick={() => setTheme(nextTheme.value)}
+      >
+        {selectedTheme.label}
+      </Btn>
+      <Btn
+        variant="ghost"
+        size="sm"
+        aria-label={widthLabel}
+        title={widthLabel}
+        icon={<WidthIcon size={16} />}
+        onClick={() => setWidth(nextWidth.value)}
+      >
+        {selectedWidth.label}
+      </Btn>
+    </div>
+  );
 }

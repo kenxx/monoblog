@@ -15,34 +15,52 @@ export function NavigationGuardProvider({ children }: { children: ReactNode }) {
   const guards = useRef(new Set<LeaveGuard>());
   const register = useCallback((guard: LeaveGuard) => {
     guards.current.add(guard);
-    return () => { guards.current.delete(guard); };
+    return () => {
+      guards.current.delete(guard);
+    };
   }, []);
   const requestLeave = useCallback(() => {
     const releases: Release[] = [];
     for (const guard of guards.current) {
       const release = guard();
-      if (!release) { releases.forEach((reset) => reset()); return null; }
+      if (!release) {
+        releases.forEach((reset) => reset());
+        return null;
+      }
       releases.push(release);
     }
-    return () => { releases.forEach((reset) => reset()); };
+    return () => {
+      releases.forEach((reset) => reset());
+    };
   }, []);
   return <GuardContext.Provider value={{ register, requestLeave }}>{children}</GuardContext.Provider>;
 }
 
-export function useNavigationGuard() { return useContext(GuardContext); }
+export function useNavigationGuard() {
+  return useContext(GuardContext);
+}
 
 /** 同一份 dirty 状态保护站内跳转、浏览器离开，以及登出前的网络请求。 */
 export function useUnsavedChanges(dirty: RefObject<boolean>) {
   const guards = useNavigationGuard();
   const allowed = useRef(false);
-  useEffect(() => guards?.register(() => {
-    if (dirty.current && !window.confirm(LEAVE_MESSAGE)) return null;
-    allowed.current = true;
-    return () => { allowed.current = false; };
-  }), [guards?.register, dirty]);
+  useEffect(
+    () =>
+      guards?.register(() => {
+        if (dirty.current && !window.confirm(LEAVE_MESSAGE)) return null;
+        allowed.current = true;
+        return () => {
+          allowed.current = false;
+        };
+      }),
+    [guards?.register, dirty],
+  );
   useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent) => {
-      if (dirty.current) { event.preventDefault(); event.returnValue = ''; }
+      if (dirty.current) {
+        event.preventDefault();
+        event.returnValue = '';
+      }
     };
     window.addEventListener('beforeunload', beforeUnload);
     return () => window.removeEventListener('beforeunload', beforeUnload);

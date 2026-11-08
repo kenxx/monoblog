@@ -7,15 +7,34 @@ import { Input } from '../ui';
 import { ArticleAiChat } from './ArticleAiChat';
 
 const mock = vi.hoisted(() => ({ mounted: vi.fn(), onOpenChange: vi.fn() }));
-vi.mock('./AiWritingChat', () => ({ default: function Chat() {
-  const [question, setQuestion] = useState('');
-  const [instance] = useState(() => { mock.mounted(); return '当前文章的聊天'; });
-  return <><p>{instance}</p><Input aria-label="聊天草稿" value={question}
-    onChange={(event) => setQuestion(event.target.value)} /></>;
-} }));
+vi.mock('./AiWritingChat', () => ({
+  default: function Chat() {
+    const [question, setQuestion] = useState('');
+    const [instance] = useState(() => {
+      mock.mounted();
+      return '当前文章的聊天';
+    });
+    return (
+      <>
+        <p>{instance}</p>
+        <Input aria-label="聊天草稿" value={question} onChange={(event) => setQuestion(event.target.value)} />
+      </>
+    );
+  },
+}));
 
-const form: ArticleForm = { title: '标题', slug: 'slug', categoryId: '', tagIds: [], summary: '',
-  content: '正文', coverUrl: '', commentsEnabled: false, isPage: false, navOrder: 0 };
+const form: ArticleForm = {
+  title: '标题',
+  slug: 'slug',
+  categoryId: '',
+  tagIds: [],
+  summary: '',
+  content: '正文',
+  coverUrl: '',
+  commentsEnabled: false,
+  isPage: false,
+  navOrder: 0,
+};
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -25,15 +44,39 @@ beforeEach(() => {
   mock.onOpenChange.mockClear();
   root = createRoot(document.getElementById('root')!);
 });
-afterEach(async () => { await act(() => root.unmount()); });
+afterEach(async () => {
+  await act(() => root.unmount());
+});
 async function render(disabled = false) {
-  await act(() => root.render(<><Input aria-label="文章正文" defaultValue="正文" />
-    <ArticleAiChat form={form} updateForm={() => {}} categories={[]} allTags={[]} disabled={disabled} onOpenChange={mock.onOpenChange} />
-    <Input aria-label="写作区末尾" /></>));
+  await act(() =>
+    root.render(
+      <>
+        <Input aria-label="文章正文" defaultValue="正文" />
+        <ArticleAiChat
+          form={form}
+          updateForm={() => {}}
+          categories={[]}
+          allTags={[]}
+          disabled={disabled}
+          onOpenChange={mock.onOpenChange}
+        />
+        <Input aria-label="写作区末尾" />
+      </>,
+    ),
+  );
 }
-function toggle() { return document.querySelector<HTMLButtonElement>('[aria-controls]')!; }
-function region() { return document.querySelector<HTMLElement>('[role="region"]')!; }
-async function click(button: HTMLButtonElement) { await act(() => { button.focus(); button.click(); }); }
+function toggle() {
+  return document.querySelector<HTMLButtonElement>('[aria-controls]')!;
+}
+function region() {
+  return document.querySelector<HTMLElement>('[role="region"]')!;
+}
+async function click(button: HTMLButtonElement) {
+  await act(() => {
+    button.focus();
+    button.click();
+  });
+}
 async function change(input: HTMLInputElement, value: string) {
   await act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
@@ -76,7 +119,8 @@ describe('左下角 AI 悬浮聊天窗', () => {
   });
 
   it('同一个按钮反复展开和收起，保留组件及未发送的聊天输入', async () => {
-    await render(); await click(toggle());
+    await render();
+    await click(toggle());
     const draft = document.querySelector<HTMLInputElement>('[aria-label="聊天草稿"]')!;
     await change(draft, '先记下这个问题');
     const mountedPanel = region();
@@ -94,7 +138,8 @@ describe('左下角 AI 悬浮聊天窗', () => {
   });
 
   it('卸载时移除悬浮窗及 launcher，不留下 body 中的聊天入口', async () => {
-    await render(); await click(toggle());
+    await render();
+    await click(toggle());
     const mountedPanel = region();
     const launcher = toggle();
     await act(() => root.render(<p>离开写作页面</p>));
@@ -105,7 +150,8 @@ describe('左下角 AI 悬浮聊天窗', () => {
   });
 
   it('面板头部可以收起，焦点从面板返回展开按钮', async () => {
-    await render(); await click(toggle());
+    await render();
+    await click(toggle());
     await click(region().querySelector<HTMLButtonElement>('[aria-label="收起 AI 写作聊天"]')!);
     expect(region().hidden).toBe(true);
     expect(document.activeElement).toBe(toggle());

@@ -1,5 +1,5 @@
-@import "tailwindcss";
-@import "katex/dist/katex.min.css";
+@import 'tailwindcss';
+@import 'katex/dist/katex.min.css';
 @plugin "@tailwindcss/typography";
 
 /*
@@ -181,57 +181,102 @@ th[aria-sort='descending']::after {
 /* ---- highlight.js token 主题（浅色 / 深色）---- */
 .hljs-keyword,
 .hljs-selector-tag,
-.hljs-built_in { color: #7c3aed; }
+.hljs-built_in {
+  color: #7c3aed;
+}
 .hljs-string,
-.hljs-regexp { color: #047857; }
+.hljs-regexp {
+  color: #047857;
+}
 .hljs-number,
-.hljs-literal { color: #b45309; }
+.hljs-literal {
+  color: #b45309;
+}
 .hljs-comment,
-.hljs-quote { color: #6b7280; font-style: italic; }
+.hljs-quote {
+  color: #6b7280;
+  font-style: italic;
+}
 .hljs-title,
 .hljs-title-function_,
-.hljs-section { color: #1d4ed8; }
+.hljs-section {
+  color: #1d4ed8;
+}
 .hljs-title-class_,
-.hljs-type { color: #0e7490; }
+.hljs-type {
+  color: #0e7490;
+}
 .hljs-attr,
 .hljs-attribute,
 .hljs-variable,
-.hljs-template-variable { color: #be123c; }
+.hljs-template-variable {
+  color: #be123c;
+}
 .hljs-name,
 .hljs-selector-id,
-.hljs-selector-class { color: #15803d; }
+.hljs-selector-class {
+  color: #15803d;
+}
 .hljs-symbol,
 .hljs-bullet,
-.hljs-link { color: #0369a1; }
-.hljs-emphasis { font-style: italic; }
-.hljs-strong { font-weight: 700; }
-.hljs-addition { color: #15803d; }
-.hljs-deletion { color: #be123c; }
+.hljs-link {
+  color: #0369a1;
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-strong {
+  font-weight: 700;
+}
+.hljs-addition {
+  color: #15803d;
+}
+.hljs-deletion {
+  color: #be123c;
+}
 @media (prefers-color-scheme: dark) {
   .hljs-keyword,
   .hljs-selector-tag,
-  .hljs-built_in { color: #c4b5fd; }
+  .hljs-built_in {
+    color: #c4b5fd;
+  }
   .hljs-string,
-  .hljs-regexp { color: #6ee7b7; }
+  .hljs-regexp {
+    color: #6ee7b7;
+  }
   .hljs-number,
-  .hljs-literal { color: #fcd34d; }
+  .hljs-literal {
+    color: #fcd34d;
+  }
   .hljs-comment,
-  .hljs-quote { color: #9ca3af; }
+  .hljs-quote {
+    color: #9ca3af;
+  }
   .hljs-title,
   .hljs-title-function_,
-  .hljs-section { color: #93c5fd; }
+  .hljs-section {
+    color: #93c5fd;
+  }
   .hljs-title-class_,
-  .hljs-type { color: #67e8f9; }
+  .hljs-type {
+    color: #67e8f9;
+  }
   .hljs-attr,
   .hljs-attribute,
   .hljs-variable,
-  .hljs-template-variable { color: #fda4af; }
+  .hljs-template-variable {
+    color: #fda4af;
+  }
   .hljs-name,
   .hljs-selector-id,
-  .hljs-selector-class { color: #86efac; }
+  .hljs-selector-class {
+    color: #86efac;
+  }
   .hljs-symbol,
   .hljs-bullet,
-  .hljs-link { color: #7dd3fc; }
+  .hljs-link {
+    color: #7dd3fc;
+  }
 }
 
 /* ---- Mermaid 内联 SVG ---- */
@@ -274,10 +319,18 @@ th[aria-sort='descending']::after {
   flex-direction: column;
   gap: 0.25rem;
 }
-.toc-level-3 { padding-left: 1rem; }
-.toc-level-4 { padding-left: 2rem; }
-.toc-level-5 { padding-left: 3rem; }
-.toc-level-6 { padding-left: 4rem; }
+.toc-level-3 {
+  padding-left: 1rem;
+}
+.toc-level-4 {
+  padding-left: 2rem;
+}
+.toc-level-5 {
+  padding-left: 3rem;
+}
+.toc-level-6 {
+  padding-left: 4rem;
+}
 .toc a {
   color: var(--color-neutral-600);
   text-decoration: none;
@@ -287,7 +340,9 @@ th[aria-sort='descending']::after {
   text-decoration: underline;
 }
 @media (prefers-color-scheme: dark) {
-  .toc a { color: var(--color-neutral-400); }
+  .toc a {
+    color: var(--color-neutral-400);
+  }
 }
 
 /* ---- 评论区 ---- */
@@ -310,7 +365,9 @@ th[aria-sort='descending']::after {
   padding: 0.75rem 1rem;
 }
 @media (prefers-color-scheme: dark) {
-  .comments-item { border-color: var(--color-neutral-800); }
+  .comments-item {
+    border-color: var(--color-neutral-800);
+  }
 }
 .comments-head {
   display: flex;

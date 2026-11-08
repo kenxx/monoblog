@@ -3,12 +3,19 @@ import { readMetadata, writeMetadata } from './markdown-metadata.js';
 
 describe('Markdown 元信息', () => {
   it('读取字段、多行摘要和 CSV 标签，并精确保留原始分隔及正文', () => {
-    const md = '\uFEFF\r\n<metadata>\r\ntitle: 中文标题\r\nslug: hello\r\nsummary: |\r\n  第一行\r\n  第二行\r\ncover: /uploads/cover.png\r\ncategory: "#writing"\r\ntags: Markdown, 写作, Markdown,\r\ncustom:\r\n  theme: minimal\r\n</metadata>\r\n\r\n# 正文\r\n';
+    const md =
+      '\uFEFF\r\n<metadata>\r\ntitle: 中文标题\r\nslug: hello\r\nsummary: |\r\n  第一行\r\n  第二行\r\ncover: /uploads/cover.png\r\ncategory: "#writing"\r\ntags: Markdown, 写作, Markdown,\r\ncustom:\r\n  theme: minimal\r\n</metadata>\r\n\r\n# 正文\r\n';
     const read = readMetadata(md);
     expect(read.error).toBeUndefined();
-    expect(read.metadata).toMatchObject({ title: '中文标题', slug: 'hello',
-      summary: '第一行\n第二行\n', cover: '/uploads/cover.png', category: '#writing',
-      tags: ['Markdown', '写作'], custom: { theme: 'minimal' } });
+    expect(read.metadata).toMatchObject({
+      title: '中文标题',
+      slug: 'hello',
+      summary: '第一行\n第二行\n',
+      cover: '/uploads/cover.png',
+      category: '#writing',
+      tags: ['Markdown', '写作'],
+      custom: { theme: 'minimal' },
+    });
     expect(read.body).toBe('\r\n# 正文\r\n');
     expect(read.prefix + read.body).toBe(md);
   });
@@ -16,12 +23,22 @@ describe('Markdown 元信息', () => {
   it('仅更新提供的字段，保留未知字段、注释及正文', () => {
     const body = '\n正文  \n\n```yaml\nexample: value\n```\n';
     const md = `<metadata>\n# 留下说明\ntitle: old\nslug: fixed\ncustom:\n  colors: [red, blue] # 私有约定\nsummary: delete\n</metadata>\n${body}`;
-    const updated = writeMetadata(md, { title: 'new', slug: undefined, summary: null,
-      tags: ['写作', 'Markdown'], category: '#notes' });
+    const updated = writeMetadata(md, {
+      title: 'new',
+      slug: undefined,
+      summary: null,
+      tags: ['写作', 'Markdown'],
+      category: '#notes',
+    });
     const read = readMetadata(updated);
     expect(read.body).toBe(body);
-    expect(read.metadata).toMatchObject({ title: 'new', slug: 'fixed', category: '#notes',
-      tags: ['写作', 'Markdown'], custom: { colors: ['red', 'blue'] } });
+    expect(read.metadata).toMatchObject({
+      title: 'new',
+      slug: 'fixed',
+      category: '#notes',
+      tags: ['写作', 'Markdown'],
+      custom: { colors: ['red', 'blue'] },
+    });
     expect(read.metadata).not.toHaveProperty('summary');
     expect(updated).toContain('# 留下说明');
     expect(updated).toContain('# 私有约定');
@@ -29,10 +46,17 @@ describe('Markdown 元信息', () => {
 
   it('从无头部源文写入，保留特殊字符和多行摘要', () => {
     const body = '# hello\n\n<metadata>这里只是正文示例</metadata>\n';
-    const updated = writeMetadata(body, { title: 'a: b', summary: 'line 1\nline 2\n',
-      tags: 'one, two, one', unknown: { enabled: true } });
-    expect(readMetadata(updated)).toMatchObject({ body, hasMetadata: true,
-      metadata: { title: 'a: b', summary: 'line 1\nline 2\n', tags: ['one', 'two'], unknown: { enabled: true } } });
+    const updated = writeMetadata(body, {
+      title: 'a: b',
+      summary: 'line 1\nline 2\n',
+      tags: 'one, two, one',
+      unknown: { enabled: true },
+    });
+    expect(readMetadata(updated)).toMatchObject({
+      body,
+      hasMetadata: true,
+      metadata: { title: 'a: b', summary: 'line 1\nline 2\n', tags: ['one', 'two'], unknown: { enabled: true } },
+    });
     expect(updated).toContain('summary: |');
   });
 
@@ -78,15 +102,22 @@ describe('Markdown 元信息', () => {
   });
 
   it('带逗号的标签名用 YAML 列表无损保存', () => {
-    expect(readMetadata(writeMetadata('body', { tags: ['one, two', 'three'] })).metadata?.tags)
-      .toEqual(['one, two', 'three']);
+    expect(readMetadata(writeMetadata('body', { tags: ['one, two', 'three'] })).metadata?.tags).toEqual([
+      'one, two',
+      'three',
+    ]);
   });
 
   it('支持用户未加引号的 category #slug，保持普通注释与摘要示例', () => {
-    const md = '<metadata>\ncategory: #notes # 分类说明\ntitle: hello # 标题说明\nsummary: |\n  category: #example\ncustom: # 普通注释\n</metadata>\nbody';
+    const md =
+      '<metadata>\ncategory: #notes # 分类说明\ntitle: hello # 标题说明\nsummary: |\n  category: #example\ncustom: # 普通注释\n</metadata>\nbody';
     const read = readMetadata(md);
-    expect(read.metadata).toMatchObject({ category: '#notes', title: 'hello',
-      summary: 'category: #example\n', custom: null });
+    expect(read.metadata).toMatchObject({
+      category: '#notes',
+      title: 'hello',
+      summary: 'category: #example\n',
+      custom: null,
+    });
     expect(read.prefix + read.body).toBe(md);
     const updated = writeMetadata(md, { title: 'changed' });
     expect(readMetadata(updated).metadata?.category).toBe('#notes');

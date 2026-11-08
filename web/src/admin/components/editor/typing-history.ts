@@ -8,7 +8,10 @@ import { isHistoryTransaction } from 'prosemirror-history';
 class TypingBookmark implements SelectionBookmark {
   readonly anchor: number;
   readonly head: number;
-  constructor(private readonly selection: ReturnType<TextSelection['getBookmark']>, private readonly marks: readonly Mark[]) {
+  constructor(
+    private readonly selection: ReturnType<TextSelection['getBookmark']>,
+    private readonly marks: readonly Mark[],
+  ) {
     this.anchor = selection.anchor;
     this.head = selection.head;
   }
@@ -18,13 +21,22 @@ class TypingBookmark implements SelectionBookmark {
   resolve(doc: EditorNode) {
     const selection = this.selection.resolve(doc);
     return selection instanceof TextSelection && selection.empty
-      ? new TypingSelection(selection.$anchor, selection.$head, this.marks) : selection;
+      ? new TypingSelection(selection.$anchor, selection.$head, this.marks)
+      : selection;
   }
 }
 
 class TypingSelection extends TextSelection {
-  constructor($anchor: ResolvedPos, $head: ResolvedPos, readonly typingMarks: readonly Mark[]) { super($anchor, $head); }
-  getBookmark(): TypingBookmark { return new TypingBookmark(super.getBookmark(), this.typingMarks); }
+  constructor(
+    $anchor: ResolvedPos,
+    $head: ResolvedPos,
+    readonly typingMarks: readonly Mark[],
+  ) {
+    super($anchor, $head);
+  }
+  getBookmark(): TypingBookmark {
+    return new TypingBookmark(super.getBookmark(), this.typingMarks);
+  }
 }
 
 /** Mark state stays ephemeral; no placeholder text or schema attributes enter Markdown. */
@@ -39,12 +51,20 @@ export function typingHistoryPlugin(): Plugin {
         // An ordinary cursor move or format removal intentionally leaves the
         // previous typing mode. Do not keep a stale mode in its bookmark.
         return selection instanceof TypingSelection
-          ? state.tr.setSelection(new TextSelection(selection.$anchor, selection.$head)).setMeta('addToHistory', false) : null;
+          ? state.tr.setSelection(new TextSelection(selection.$anchor, selection.$head)).setMeta('addToHistory', false)
+          : null;
       }
-      if (selection instanceof TypingSelection && Mark.sameSet(selection.typingMarks, marks)
-        && state.storedMarks !== null && Mark.sameSet(state.storedMarks, marks)) return null;
-      return state.tr.setSelection(new TypingSelection(selection.$anchor, selection.$head, marks))
-        .setStoredMarks(marks).setMeta('addToHistory', false);
+      if (
+        selection instanceof TypingSelection &&
+        Mark.sameSet(selection.typingMarks, marks) &&
+        state.storedMarks !== null &&
+        Mark.sameSet(state.storedMarks, marks)
+      )
+        return null;
+      return state.tr
+        .setSelection(new TypingSelection(selection.$anchor, selection.$head, marks))
+        .setStoredMarks(marks)
+        .setMeta('addToHistory', false);
     },
   });
 }

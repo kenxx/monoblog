@@ -16,16 +16,33 @@ export interface AlbumMediaResult extends AlbumVariants {
   durationMs?: number;
 }
 const IMAGE_TYPES: Record<string, string> = {
-  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', apng: 'image/png', webp: 'image/webp',
-  gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', ico: 'image/vnd.microsoft.icon',
-  heic: 'image/heic', heif: 'image/heif', tif: 'image/tiff', tiff: 'image/tiff',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  apng: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  avif: 'image/avif',
+  bmp: 'image/bmp',
+  ico: 'image/vnd.microsoft.icon',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  tif: 'image/tiff',
+  tiff: 'image/tiff',
 };
 const VIDEO_TYPES: Record<string, string> = {
-  mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', m4v: 'video/mp4',
+  mp4: 'video/mp4',
+  mov: 'video/quicktime',
+  webm: 'video/webm',
+  m4v: 'video/mp4',
 };
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
-function extension(file: File): string { return file.name.split('.').at(-1)?.toLowerCase() ?? ''; }
-function basename(file: File): string { return file.name.replace(/\.[^.]+$/, '').toLocaleLowerCase(); }
+function extension(file: File): string {
+  return file.name.split('.').at(-1)?.toLowerCase() ?? '';
+}
+function basename(file: File): string {
+  return file.name.replace(/\.[^.]+$/, '').toLocaleLowerCase();
+}
 
 /** Apple原件导出的同名静态图+MOV组成一条实况；孤立MOV仍按视频导入。 */
 export function planAlbumUploads(files: File[]): AlbumUploadItem[] {
@@ -46,15 +63,20 @@ export function planAlbumUploads(files: File[]): AlbumUploadItem[] {
     const motion = files.find((file) => extension(file) === 'mov' && basename(file) === basename(photo));
     if (motion) {
       if (used.has(motion)) throw new Error(`「${photo.name}」存在多个同名照片，无法确定 Live Photo 配对。`);
-      pairs.set(photo, motion); used.add(motion);
+      pairs.set(photo, motion);
+      used.add(motion);
     }
   }
   const result: AlbumUploadItem[] = [];
   for (const file of files) {
     if (used.has(file)) continue;
     const motion = pairs.get(file);
-    result.push({ kind: motion ? 'live_photo' : IMAGE_TYPES[extension(file)] ? 'image' : 'video',
-      name: motion ? `${file.name} + ${motion.name}` : file.name, file, ...(motion ? { motion } : {}) });
+    result.push({
+      kind: motion ? 'live_photo' : IMAGE_TYPES[extension(file)] ? 'image' : 'video',
+      name: motion ? `${file.name} + ${motion.name}` : file.name,
+      file,
+      ...(motion ? { motion } : {}),
+    });
   }
   return result;
 }
@@ -73,8 +95,12 @@ async function animatedImage(file: File): Promise<boolean> {
   if (!png && extension(file) !== 'webp') return false;
   const signature = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const ascii = (bytes: Uint8Array) => String.fromCharCode(...bytes);
-  if (png ? ascii(signature.slice(0, 8)) !== '\u0089PNG\r\n\u001a\n'
-    : ascii(signature.slice(0, 4)) !== 'RIFF' || ascii(signature.slice(8, 12)) !== 'WEBP') return false;
+  if (
+    png
+      ? ascii(signature.slice(0, 8)) !== '\u0089PNG\r\n\u001a\n'
+      : ascii(signature.slice(0, 4)) !== 'RIFF' || ascii(signature.slice(8, 12)) !== 'WEBP'
+  )
+    return false;
   let offset = png ? 8 : 12;
   // 只读chunk头并跳过payload，大ICC/文本块不会掩盖动画标记，文本内容也不会误命中。
   while (offset + 8 <= file.size) {
@@ -101,9 +127,12 @@ async function imageVariants(slug: string, file: File, step?: (step: string) => 
   const native = !['heic', 'heif', 'tif', 'tiff'].includes(extension(file));
   if (native) {
     try {
-      const nativeFile = file.type ? file : new File([file], file.name, {
-        type: IMAGE_TYPES[extension(file)], lastModified: file.lastModified,
-      });
+      const nativeFile = file.type
+        ? file
+        : new File([file], file.name, {
+            type: IMAGE_TYPES[extension(file)],
+            lastModified: file.lastModified,
+          });
       const variants = await uploadAlbumPhoto(slug, nativeFile, step);
       if (animated) variants.large = variants.original;
       return variants;
@@ -123,8 +152,12 @@ async function imageVariants(slug: string, file: File, step?: (step: string) => 
   return { original, large: animated ? original : large, thumb };
 }
 
-export async function uploadAlbumMedia(slug: string, item: AlbumUploadItem, step?: (step: string) => void): Promise<AlbumMediaResult> {
-  if (item.kind === 'image') return { ...await imageVariants(slug, item.file, step), mediaType: 'image' };
+export async function uploadAlbumMedia(
+  slug: string,
+  item: AlbumUploadItem,
+  step?: (step: string) => void,
+): Promise<AlbumMediaResult> {
+  if (item.kind === 'image') return { ...(await imageVariants(slug, item.file, step)), mediaType: 'image' };
   const motion = item.kind === 'live_photo' ? item.motion : item.file;
   if (!motion) throw new Error('Live Photo 缺少配套 MOV 视频');
   step?.('正在转换视频并生成封面…');
@@ -138,8 +171,15 @@ export async function uploadAlbumMedia(slug: string, item: AlbumUploadItem, step
   step?.('正在上传可播放视频…');
   const video = await signPutComplete(prepared.video, `${base}-play.mp4`, slug, 'file');
   const original = variants?.original ?? motionOriginal;
-  const large = variants?.large ?? await signPutComplete(prepared.large, `${base}-large.webp`, slug);
-  const thumb = variants?.thumb ?? await signPutComplete(prepared.thumb, `${base}-thumb.webp`, slug);
-  return { original, large, thumb, mediaType: item.kind, video,
-    ...(variants ? { motionOriginal } : {}), ...(prepared.durationMs !== undefined ? { durationMs: prepared.durationMs } : {}) };
+  const large = variants?.large ?? (await signPutComplete(prepared.large, `${base}-large.webp`, slug));
+  const thumb = variants?.thumb ?? (await signPutComplete(prepared.thumb, `${base}-thumb.webp`, slug));
+  return {
+    original,
+    large,
+    thumb,
+    mediaType: item.kind,
+    video,
+    ...(variants ? { motionOriginal } : {}),
+    ...(prepared.durationMs !== undefined ? { durationMs: prepared.durationMs } : {}),
+  };
 }

@@ -25,8 +25,7 @@ export interface CommentItem {
 export function normalizeComments(raw: unknown): CommentItem[] {
   const list = Array.isArray(raw)
     ? raw
-    : (raw as { comments?: unknown; data?: unknown } | null)?.comments ??
-      (raw as { data?: unknown } | null)?.data;
+    : ((raw as { comments?: unknown; data?: unknown } | null)?.comments ?? (raw as { data?: unknown } | null)?.data);
   if (!Array.isArray(list)) return [];
   const out: CommentItem[] = [];
   for (const item of list) {
@@ -183,9 +182,7 @@ async function boot(mount: HTMLElement): Promise<void> {
   buildForm(mount, slug, apiBase);
 
   try {
-    const res = await fetch(
-      `${apiBase}/api/public/posts/${encodeURIComponent(slug)}/comments`,
-    );
+    const res = await fetch(`${apiBase}/api/public/posts/${encodeURIComponent(slug)}/comments`);
     if (res.status === 404) {
       // 服务端已关闭本篇评论：整个评论区不上屏
       mount.remove();

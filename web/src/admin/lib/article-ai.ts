@@ -38,7 +38,8 @@ export function articleAiPatch(form: ArticleForm, result: AiGenerateResult): Par
     return { slug: text };
   }
   if (result.action === 'summary') return { summary: text };
-  if (result.action === 'category') return { content: writeMetadata(form.content, { category: result.category!.trim() }) };
+  if (result.action === 'category')
+    return { content: writeMetadata(form.content, { category: result.category!.trim() }) };
   if (result.action === 'tags') {
     const tags = [...new Set(result.tags?.map((tag) => tag.trim()).filter(Boolean))];
     if (tags.length < 1 || tags.length > 10) throw new Error('AI 标签数量必须为 1–10 个，请重新生成。');

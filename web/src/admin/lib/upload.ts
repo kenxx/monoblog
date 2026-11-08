@@ -4,8 +4,7 @@
  */
 import { ApiError, adminApi } from '../api/client';
 
-export const S3_NOT_CONFIGURED_MSG =
-  '文件上传失败：S3 配置不可用，请到后台设置检查配置，或停用 S3 使用本地存储。';
+export const S3_NOT_CONFIGURED_MSG = '文件上传失败：S3 配置不可用，请到后台设置检查配置，或停用 S3 使用本地存储。';
 
 export interface UploadedImage {
   url: string;
@@ -71,7 +70,9 @@ async function loadBitmap(file: File): Promise<ImageBitmap | HTMLImageElement> {
   if (typeof createImageBitmap === 'function') {
     try {
       return await createImageBitmap(file, { imageOrientation: 'from-image' });
-    } catch { /* 使用 Image 兼容不支持此图片格式的 ImageBitmap 实现 */ }
+    } catch {
+      /* 使用 Image 兼容不支持此图片格式的 ImageBitmap 实现 */
+    }
   }
   return new Promise<HTMLImageElement>((resolve, reject) => {
     const url = URL.createObjectURL(file);
@@ -104,11 +105,7 @@ function drawScaled(bmp: ImageBitmap | HTMLImageElement, maxEdge: number): HTMLC
 function canvasToBlob(canvas: HTMLCanvasElement, type: string): Promise<Blob> {
   const outType = type === 'image/png' || type === 'image/webp' ? type : 'image/jpeg';
   return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error('缩略图生成失败'))),
-      outType,
-      0.85,
-    );
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('缩略图生成失败'))), outType, 0.85);
   });
 }
 
@@ -139,10 +136,14 @@ export async function uploadAlbumPhoto(
   onStep?.('正在生成缩略图…');
   const bmp = await loadBitmap(file);
   // 非JPEG可能含透明像素，派生预览不能统一压成不透明JPEG。
-  const previewType = file.type === 'image/jpeg' ? 'image/jpeg'
-    : ['image/png', 'image/apng'].includes(file.type) ? 'image/png' : 'image/webp';
+  const previewType =
+    file.type === 'image/jpeg'
+      ? 'image/jpeg'
+      : ['image/png', 'image/apng'].includes(file.type)
+        ? 'image/png'
+        : 'image/webp';
   const ext = extFor(previewType);
-  const originalExtension = file.name.includes('.') ? file.name.split('.').pop() ?? '' : '';
+  const originalExtension = file.name.includes('.') ? (file.name.split('.').pop() ?? '') : '';
   const originalExt = /^[a-zA-Z0-9]{1,10}$/.test(originalExtension) ? originalExtension.toLowerCase() : ext;
   const base = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   let largeBlob: Blob;

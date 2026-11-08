@@ -20,11 +20,28 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-function Cover({ initial = '', disabled = false, withPicker = false }: { initial?: string; disabled?: boolean; withPicker?: boolean }) {
+function Cover({
+  initial = '',
+  disabled = false,
+  withPicker = false,
+}: {
+  initial?: string;
+  disabled?: boolean;
+  withPicker?: boolean;
+}) {
   const [value, setValue] = useState(initial);
-  return <ArticleCover value={value} disabled={disabled} onUploadingChange={mocks.uploading}
-    onPickFromAlbum={withPicker ? mocks.pick : undefined}
-    onChange={(next) => { mocks.change(next); setValue(next); }} />;
+  return (
+    <ArticleCover
+      value={value}
+      disabled={disabled}
+      onUploadingChange={mocks.uploading}
+      onPickFromAlbum={withPicker ? mocks.pick : undefined}
+      onChange={(next) => {
+        mocks.change(next);
+        setValue(next);
+      }}
+    />
+  );
 }
 async function render(initial = '', disabled = false, withPicker = false) {
   await act(() => root.render(<Cover initial={initial} disabled={disabled} withPicker={withPicker} />));
@@ -59,7 +76,9 @@ function paste(files: File[]) {
 }
 function pendingUpload() {
   let resolve!: (value: { url: string; key: string }) => void;
-  const promise = new Promise<{ url: string; key: string }>((done) => { resolve = done; });
+  const promise = new Promise<{ url: string; key: string }>((done) => {
+    resolve = done;
+  });
   mocks.upload.mockReturnValueOnce(promise);
   return () => resolve({ url: '/uploads/media/new.png', key: 'media/new.png' });
 }
@@ -115,7 +134,11 @@ describe('文章封面管理卡片', () => {
   it('上传期间同步通知父层、禁用管理动作并拦截同轮选择和拖放', async () => {
     const finish = pendingUpload();
     await render('/uploads/media/old.png');
-    await act(() => { select(image()); select(image('duplicate.png')); drop(image('drop.png')); });
+    await act(() => {
+      select(image());
+      select(image('duplicate.png'));
+      drop(image('drop.png'));
+    });
     expect(mocks.upload).toHaveBeenCalledTimes(1);
     expect(mocks.uploading.mock.calls).toEqual([[true]]);
     expect(button('更换封面').disabled).toBe(true);
@@ -154,7 +177,9 @@ describe('文章封面管理卡片', () => {
   it('拖放图片通过同一上传流程设置封面', async () => {
     await render();
     const file = image();
-    await act(() => { expect(drop(file).defaultPrevented).toBe(true); });
+    await act(() => {
+      expect(drop(file).defaultPrevented).toBe(true);
+    });
     expect(mocks.upload).toHaveBeenCalledWith(file);
     expect(coverInput().value).toBe('/uploads/media/new.png');
     expect(mocks.uploading.mock.calls).toEqual([[true], [false]]);
@@ -162,10 +187,14 @@ describe('文章封面管理卡片', () => {
 
   it('粘贴图片复用上传流程，纯文本粘贴不被拦截', async () => {
     await render();
-    await act(() => { expect(paste([]).defaultPrevented).toBe(false); });
+    await act(() => {
+      expect(paste([]).defaultPrevented).toBe(false);
+    });
     expect(mocks.upload).not.toHaveBeenCalled();
     const file = image('pasted.png');
-    await act(() => { expect(paste([new File(['text'], 'text.txt'), file]).defaultPrevented).toBe(true); });
+    await act(() => {
+      expect(paste([new File(['text'], 'text.txt'), file]).defaultPrevented).toBe(true);
+    });
     expect(mocks.upload).toHaveBeenCalledWith(file);
     expect(coverInput().value).toBe('/uploads/media/new.png');
     expect(mocks.uploading.mock.calls).toEqual([[true], [false]]);
@@ -176,7 +205,10 @@ describe('文章封面管理卡片', () => {
     await render('', false, true);
     await act(() => button('从相册选择').click());
     expect(mocks.pick).toHaveBeenCalledTimes(1);
-    await act(() => { paste([image()]); paste([image('duplicate.png')]); });
+    await act(() => {
+      paste([image()]);
+      paste([image('duplicate.png')]);
+    });
     expect(mocks.upload).toHaveBeenCalledTimes(1);
     expect(button('从相册选择').disabled).toBe(true);
     await act(() => button('从相册选择').click());
@@ -187,7 +219,10 @@ describe('文章封面管理卡片', () => {
 
   it('父层禁用时禁止粘贴上传和相册选择', async () => {
     await render('/uploads/media/old.png', true, true);
-    await act(() => { expect(paste([image()]).defaultPrevented).toBe(true); button('从相册选择').click(); });
+    await act(() => {
+      expect(paste([image()]).defaultPrevented).toBe(true);
+      button('从相册选择').click();
+    });
     expect(mocks.upload).not.toHaveBeenCalled();
     expect(mocks.pick).not.toHaveBeenCalled();
     expect(coverInput().value).toBe('/uploads/media/old.png');
@@ -196,7 +231,10 @@ describe('文章封面管理卡片', () => {
   it('保留直接填入已有图片地址的入口，不重新上传', async () => {
     await render();
     await act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(coverInput(), '/uploads/media/existing.png');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+        coverInput(),
+        '/uploads/media/existing.png',
+      );
       coverInput().dispatchEvent(new Event('input', { bubbles: true }));
     });
     expect(mocks.change).toHaveBeenCalledWith('/uploads/media/existing.png');

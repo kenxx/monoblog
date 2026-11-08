@@ -9,7 +9,9 @@ export interface MathRequest {
   onSubmit: (latex: string, display?: boolean) => void;
 }
 
-export function editorNodeViews(requestMath: (node: EditorNode, getPos: () => number | undefined) => void): Record<string, NodeViewConstructor> {
+export function editorNodeViews(
+  requestMath: (node: EditorNode, getPos: () => number | undefined) => void,
+): Record<string, NodeViewConstructor> {
   const math: NodeViewConstructor = (node, _view, getPos) => {
     const dom = document.createElement(node.type.name === 'math_block' ? 'div' : 'span');
     dom.className = 'editor-math';
@@ -26,11 +28,19 @@ export function editorNodeViews(requestMath: (node: EditorNode, getPos: () => nu
     draw(node);
     dom.addEventListener('click', () => requestMath(node, getPos));
     dom.addEventListener('keydown', (event) => {
-      if ((event as KeyboardEvent).key === 'Enter') { event.preventDefault(); requestMath(node, getPos); }
+      if ((event as KeyboardEvent).key === 'Enter') {
+        event.preventDefault();
+        requestMath(node, getPos);
+      }
     });
     return {
       dom,
-      update(next) { if (next.type !== node.type) return false; node = next; draw(next); return true; },
+      update(next) {
+        if (next.type !== node.type) return false;
+        node = next;
+        draw(next);
+        return true;
+      },
       stopEvent: () => true,
       ignoreMutation: () => true,
     };
@@ -58,7 +68,8 @@ function rawBlock(node: EditorNode, view: EditorView, getPos: () => number | und
   dom.append(label, input);
   input.addEventListener('input', () => {
     const pos = getPos();
-    if (pos !== undefined && view.editable) view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, source: input.value }));
+    if (pos !== undefined && view.editable)
+      view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, source: input.value }));
   });
   return {
     dom,
@@ -86,14 +97,24 @@ function rawInline(node: EditorNode, view: EditorView, getPos: () => number | un
     const pos = getPos();
     if (source !== null && pos !== undefined) view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { source }));
   });
-  return { dom, update(next) { if (next.type !== node.type) return false; node = next; dom.textContent = next.attrs.source; return true; }, ignoreMutation: () => true };
+  return {
+    dom,
+    update(next) {
+      if (next.type !== node.type) return false;
+      node = next;
+      dom.textContent = next.attrs.source;
+      return true;
+    },
+    ignoreMutation: () => true,
+  };
 }
 
 function taskItem(node: EditorNode, view: EditorView, getPos: () => number | undefined): NodeView {
   const dom = document.createElement('li');
   const checkbox = document.createElement('input');
   checkbox.type = 'checkbox';
-  checkbox.className = 'h-4 w-4 shrink-0 rounded border-neutral-300 accent-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400';
+  checkbox.className =
+    'h-4 w-4 shrink-0 rounded border-neutral-300 accent-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400';
   checkbox.contentEditable = 'false';
   checkbox.setAttribute('aria-label', '任务完成');
   const contentDOM = document.createElement('div');
@@ -107,11 +128,18 @@ function taskItem(node: EditorNode, view: EditorView, getPos: () => number | und
   draw();
   checkbox.addEventListener('change', () => {
     const pos = getPos();
-    if (view.editable && pos !== undefined) view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { checked: checkbox.checked }));
+    if (view.editable && pos !== undefined)
+      view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { checked: checkbox.checked }));
   });
   return {
-    dom, contentDOM,
-    update(next) { if (next.type !== node.type) return false; node = next; draw(); return true; },
+    dom,
+    contentDOM,
+    update(next) {
+      if (next.type !== node.type) return false;
+      node = next;
+      draw();
+      return true;
+    },
     stopEvent: (event) => event.target === checkbox,
   };
 }

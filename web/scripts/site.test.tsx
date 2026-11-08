@@ -207,7 +207,8 @@ describe('planSite 页面依赖', () => {
     const inputs = new Map(planSite(before, opts).map((p) => [p.relPath, JSON.stringify(p.input)]));
     return planSite(after, opts)
       .filter((p) => inputs.get(p.relPath) !== JSON.stringify(p.input))
-      .map((p) => p.relPath).sort();
+      .map((p) => p.relPath)
+      .sort();
   };
   const withUnrelatedTaxonomies = (): SiteContent => {
     const content = structuredClone(fixture);
@@ -217,8 +218,15 @@ describe('planSite 页面依赖', () => {
   };
 
   it('计划和无正文页面保持懒渲染，警告在实际页面渲染时附路径', async () => {
-    const rendered: RenderedMarkdown = { html: '<p>cached</p>', toc: [], hasTable: false,
-      hasCode: false, hasMermaid: false, mermaidFailed: false, warnings: ['warning'] };
+    const rendered: RenderedMarkdown = {
+      html: '<p>cached</p>',
+      toc: [],
+      hasTable: false,
+      hasCode: false,
+      hasMermaid: false,
+      mermaidFailed: false,
+      warnings: ['warning'],
+    };
     const markdown = vi.fn(async () => rendered);
     const plans = planSite(fixture, opts, markdown);
     expect(markdown).not.toHaveBeenCalled();
@@ -247,8 +255,12 @@ describe('planSite 页面依赖', () => {
     const title = structuredClone(before);
     title.posts[0].title = 'Changed title';
     expect(changed(before, title)).toEqual([
-      'archive/index.html', 'categories/tech/index.html', 'feed.xml', 'index.html',
-      'posts/hello/index.html', 'tags/rust/index.html',
+      'archive/index.html',
+      'categories/tech/index.html',
+      'feed.xml',
+      'index.html',
+      'posts/hello/index.html',
+      'tags/rust/index.html',
     ]);
     const summary = structuredClone(before);
     summary.posts[0].summary = 'Changed summary';
@@ -263,7 +275,9 @@ describe('planSite 页面依赖', () => {
     expect(changed(before, after)).toEqual(['feed.xml', 'index.html', 'posts/hello/index.html']);
     const many = structuredClone(fixture);
     many.posts = Array.from({ length: 21 }, (_, i) => ({
-      ...structuredClone(fixture.posts[0]), id: i + 1, slug: `post-${i + 1}`,
+      ...structuredClone(fixture.posts[0]),
+      id: i + 1,
+      slug: `post-${i + 1}`,
       publishedAt: new Date(Date.UTC(2026, 9, 31 - i)).toISOString(),
     }));
     const oldest = structuredClone(many);
@@ -280,13 +294,19 @@ describe('planSite 页面依赖', () => {
     const category = structuredClone(before);
     category.posts[0].category = category.categories[1];
     expect(changed(before, category)).toEqual([
-      'categories/index.html', 'categories/other/index.html', 'categories/tech/index.html',
-      'index.html', 'posts/hello/index.html',
+      'categories/index.html',
+      'categories/other/index.html',
+      'categories/tech/index.html',
+      'index.html',
+      'posts/hello/index.html',
     ]);
     const tag = structuredClone(before);
     tag.posts[0].tags = [tag.tags[1]];
     expect(changed(before, tag)).toEqual([
-      'posts/hello/index.html', 'tags/index.html', 'tags/other/index.html', 'tags/rust/index.html',
+      'posts/hello/index.html',
+      'tags/index.html',
+      'tags/other/index.html',
+      'tags/rust/index.html',
     ]);
     const description = structuredClone(before);
     description.categories[0].description = 'Changed description';
@@ -313,7 +333,9 @@ describe('planSite 页面依赖', () => {
     const after = structuredClone(fixture);
     after.albums[0].photos[0].sortOrder = 3;
     expect(changed(fixture, after)).toEqual([
-      'albums/trip/11/index.html', 'albums/trip/12/index.html', 'albums/trip/index.html',
+      'albums/trip/11/index.html',
+      'albums/trip/12/index.html',
+      'albums/trip/index.html',
     ]);
   });
 
@@ -335,12 +357,19 @@ describe('planSite 页面依赖', () => {
     expect(changed(fixture, body)).toEqual(['pages/about/index.html']);
     const title = structuredClone(fixture);
     title.pages[0].title = 'Changed navigation';
-    expect(changed(fixture, title)).toEqual(planSite(fixture, opts)
-      .filter((p) => p.relPath.endsWith('.html')).map((p) => p.relPath).sort());
+    expect(changed(fixture, title)).toEqual(
+      planSite(fixture, opts)
+        .filter((p) => p.relPath.endsWith('.html'))
+        .map((p) => p.relPath)
+        .sort(),
+    );
     const oldPlans = new Map(planSite(fixture, opts).map((p) => [p.relPath, JSON.stringify(p.input)]));
-    expect(planSite(fixture, { ...opts, baseUrl: 'https://new.example.com' })
-      .filter((p) => oldPlans.get(p.relPath) !== JSON.stringify(p.input)).map((p) => p.relPath).sort())
-      .toEqual(['feed.xml', 'sitemap.xml']);
+    expect(
+      planSite(fixture, { ...opts, baseUrl: 'https://new.example.com' })
+        .filter((p) => oldPlans.get(p.relPath) !== JSON.stringify(p.input))
+        .map((p) => p.relPath)
+        .sort(),
+    ).toEqual(['feed.xml', 'sitemap.xml']);
   });
 
   it('归档只在无发布时间时依赖更新年月', () => {

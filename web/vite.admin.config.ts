@@ -15,27 +15,35 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  */
 export default defineConfig({
   base: '/admin/',
-  plugins: [tailwindcss(), react(), {
-    name: 'admin-spa-fallback',
-    configureServer(server) {
-      // Vite 默认回退到 index.html；后台入口是 admin.html，深链刷新需单独处理。
-      server.middlewares.use((req, _res, next) => {
-        const url = new URL(req.url || '/', 'http://localhost');
-        if ((req.method === 'GET' || req.method === 'HEAD') &&
+  plugins: [
+    tailwindcss(),
+    react(),
+    {
+      name: 'admin-spa-fallback',
+      configureServer(server) {
+        // Vite 默认回退到 index.html；后台入口是 admin.html，深链刷新需单独处理。
+        server.middlewares.use((req, _res, next) => {
+          const url = new URL(req.url || '/', 'http://localhost');
+          if (
+            (req.method === 'GET' || req.method === 'HEAD') &&
             req.headers.accept?.includes('text/html') &&
             (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) &&
-            !url.pathname.split('/').pop()?.includes('.')) {
-          req.url = `/admin/admin.html${url.search}`;
-        }
-        next();
-      });
+            !url.pathname.split('/').pop()?.includes('.')
+          ) {
+            req.url = `/admin/admin.html${url.search}`;
+          }
+          next();
+        });
+      },
     },
-  }],
+  ],
   resolve: {
-    alias: [{
-      find: './mermaid-node.js',
-      replacement: resolve(__dirname, 'src/lib/mermaid-browser.ts'),
-    }],
+    alias: [
+      {
+        find: './mermaid-node.js',
+        replacement: resolve(__dirname, 'src/lib/mermaid-browser.ts'),
+      },
+    ],
   },
   server: {
     proxy: {
@@ -52,10 +60,13 @@ export default defineConfig({
         codeSplitting: {
           // 按入口保留共享依赖的边界，登录首包不会因分块加载 AI 运行时。
           groups: [
-            { name: 'ai-sdk', test: /node_modules[\\/](?:ai|zod|@ai-sdk[\\/][^\\/]+)[\\/]/,
-              priority: 2, entriesAware: true },
-            { name: 'assistant-ui', test: /node_modules[\\/]@assistant-ui[\\/]/,
-              priority: 1, entriesAware: true },
+            {
+              name: 'ai-sdk',
+              test: /node_modules[\\/](?:ai|zod|@ai-sdk[\\/][^\\/]+)[\\/]/,
+              priority: 2,
+              entriesAware: true,
+            },
+            { name: 'assistant-ui', test: /node_modules[\\/]@assistant-ui[\\/]/, priority: 1, entriesAware: true },
           ],
         },
       },

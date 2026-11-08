@@ -109,8 +109,7 @@ export function validateContent(value: unknown): asserts value is SiteContent {
   const fail = (path: string): never => {
     throw new Error(`invalid content.json at ${path}`);
   };
-  const record = (v: unknown, path: string): Record<string, unknown> =>
-    isRecord(v) ? v : fail(path);
+  const record = (v: unknown, path: string): Record<string, unknown> => (isRecord(v) ? v : fail(path));
   const strings = (v: Record<string, unknown>, keys: string[], path: string): void => {
     for (const key of keys) if (typeof v[key] !== 'string') fail(`${path}.${key}`);
   };
@@ -127,11 +126,19 @@ export function validateContent(value: unknown): asserts value is SiteContent {
     try {
       const source = v as string;
       const decoded = decodeURIComponent(source);
-      if (/[\\\u0000-\u001f\u007f-\u009f]/.test(decoded) || source !== source.trim() ||
-          decoded.startsWith('//') || (!source.startsWith('/') && !/^https?:\/\//i.test(source))) fail(path);
+      if (
+        // oxlint-disable-next-line no-control-regex -- 发布前拒绝媒体 URL 中已解码的控制字符。
+        /[\\\u0000-\u001f\u007f-\u009f]/.test(decoded) ||
+        source !== source.trim() ||
+        decoded.startsWith('//') ||
+        (!source.startsWith('/') && !/^https?:\/\//i.test(source))
+      )
+        fail(path);
       const url = new URL(source, 'https://album-media.invalid');
       if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) fail(path);
-    } catch { fail(path); }
+    } catch {
+      fail(path);
+    }
   };
   const rows = (v: unknown, path: string, slugged = false): Record<string, unknown>[] => {
     if (!Array.isArray(v)) return fail(path);
@@ -146,8 +153,8 @@ export function validateContent(value: unknown): asserts value is SiteContent {
       if (slugged) {
         const slug = row.slug;
         // 与 Rust valid_slug 对齐，阻止 ../、路径分隔符和重复输出覆盖。
-        if (typeof slug !== 'string' || slug.length > 200 ||
-            !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) fail(`${p}.slug`);
+        if (typeof slug !== 'string' || slug.length > 200 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))
+          fail(`${p}.slug`);
         if (slugs.has(slug as string)) fail(`${p}.slug (duplicate)`);
         slugs.add(slug as string);
       }
@@ -156,9 +163,7 @@ export function validateContent(value: unknown): asserts value is SiteContent {
   };
   const data = record(value, 'root');
   if (data.version !== CONTENT_VERSION || !Array.isArray(data.posts)) {
-    throw new Error(
-      `unsupported content.json version (got ${data.version}, want ${CONTENT_VERSION})`,
-    );
+    throw new Error(`unsupported content.json version (got ${data.version}, want ${CONTENT_VERSION})`);
   }
   if (!isRecord(data.site) || typeof data.site.title !== 'string') {
     throw new Error('content.json v2 requires a `site` object');
@@ -200,7 +205,8 @@ export function validateContent(value: unknown): asserts value is SiteContent {
   }
   for (const key of ['categories', 'tags'] as const) {
     rows(data[key], key, true).forEach((row, i) =>
-      strings(row, key === 'categories' ? ['name', 'description'] : ['name'], `${key}[${i}]`));
+      strings(row, key === 'categories' ? ['name', 'description'] : ['name'], `${key}[${i}]`),
+    );
   }
   rows(data.albums, 'albums', true).forEach((album, i) => {
     const path = `albums[${i}]`;

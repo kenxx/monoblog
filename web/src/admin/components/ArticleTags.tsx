@@ -28,7 +28,9 @@ export function ArticleTags(props: ArticleTagsProps) {
 
   useEffect(() => {
     mountedRef.current = true;
-    return () => { mountedRef.current = false; };
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
 
   function select(tag: TagDto) {
@@ -49,7 +51,9 @@ export function ArticleTags(props: ArticleTagsProps) {
       busyRef.current = true;
       select(existing);
       setName('');
-      queueMicrotask(() => { busyRef.current = false; });
+      queueMicrotask(() => {
+        busyRef.current = false;
+      });
       return;
     }
     busyRef.current = true;
@@ -85,36 +89,66 @@ export function ArticleTags(props: ArticleTagsProps) {
   return (
     <div className="space-y-2">
       <div className="flex min-h-7 items-center gap-1.5">
-        <span id={titleId} className="text-sm font-medium text-neutral-700">标签</span>{props.labelAction}
+        <span id={titleId} className="text-sm font-medium text-neutral-700">
+          标签
+        </span>
+        {props.labelAction}
       </div>
       <fieldset disabled={locked} aria-busy={creating} aria-labelledby={titleId} className="space-y-2">
-      <div className="flex max-h-32 flex-wrap gap-2 overflow-y-auto">
-        {tags.map((tag) => (
-          <Btn key={tag.id} size="sm" variant={selectedIds.includes(tag.id) ? 'selected' : 'chip'}
-            disabled={locked} aria-pressed={selectedIds.includes(tag.id)}
-            onClick={() => props.onToggle(tag.id)}
-            className="max-w-full break-all">
-            {tag.name}
+        <div className="flex max-h-32 flex-wrap gap-2 overflow-y-auto">
+          {tags.map((tag) => (
+            <Btn
+              key={tag.id}
+              size="sm"
+              variant={selectedIds.includes(tag.id) ? 'selected' : 'chip'}
+              disabled={locked}
+              aria-pressed={selectedIds.includes(tag.id)}
+              onClick={() => props.onToggle(tag.id)}
+              className="max-w-full break-all"
+            >
+              {tag.name}
+            </Btn>
+          ))}
+          {tags.length === 0 && <p className="text-xs text-neutral-500">暂无标签，可以在下方创建。</p>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            aria-label="新标签名称"
+            placeholder="新标签名称"
+            value={name}
+            disabled={locked}
+            className="min-w-0 flex-1"
+            onChange={(event) => {
+              setName(event.target.value);
+              setError('');
+            }}
+            onCompositionStart={() => {
+              composingRef.current = true;
+            }}
+            onCompositionEnd={() => {
+              composingRef.current = false;
+            }}
+            onKeyDown={(event) => {
+              if (
+                event.key !== 'Enter' ||
+                composingRef.current ||
+                event.nativeEvent.isComposing ||
+                event.nativeEvent.keyCode === 229
+              )
+                return;
+              event.preventDefault();
+              void create();
+            }}
+          />
+          <Btn icon={<IconPlus size={16} />} disabled={locked || !name.trim()} onClick={() => void create()}>
+            {creating ? '创建中…' : '创建并选中'}
           </Btn>
-        ))}
-        {tags.length === 0 && <p className="text-xs text-neutral-500">暂无标签，可以在下方创建。</p>}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Input aria-label="新标签名称" placeholder="新标签名称" value={name} disabled={locked}
-          className="min-w-0 flex-1"
-          onChange={(event) => { setName(event.target.value); setError(''); }}
-          onCompositionStart={() => { composingRef.current = true; }}
-          onCompositionEnd={() => { composingRef.current = false; }}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter' || composingRef.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-            event.preventDefault();
-            void create();
-          }} />
-        <Btn icon={<IconPlus size={16} />} disabled={locked || !name.trim()} onClick={() => void create()}>
-          {creating ? '创建中…' : '创建并选中'}
-        </Btn>
-      </div>
-      {error && <div role="alert"><ErrorText message={error} /></div>}
+        </div>
+        {error && (
+          <div role="alert">
+            <ErrorText message={error} />
+          </div>
+        )}
       </fieldset>
     </div>
   );

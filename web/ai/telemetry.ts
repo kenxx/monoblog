@@ -1,11 +1,28 @@
-import { APICallError, InvalidResponseDataError, LoadAPIKeyError, LoadSettingError,
-  NoSuchModelError, NoSuchProviderReferenceError, type LanguageModelUsage } from 'ai';
+import {
+  APICallError,
+  InvalidResponseDataError,
+  LoadAPIKeyError,
+  LoadSettingError,
+  NoSuchModelError,
+  NoSuchProviderReferenceError,
+  type LanguageModelUsage,
+} from 'ai';
 
-export const errorKinds = ['configuration', 'request_validation', 'authentication', 'authorization',
-  'rate_limit', 'upstream', 'network', 'output_validation', 'aborted', 'internal'] as const;
-export type AiErrorKind = typeof errorKinds[number];
+export const errorKinds = [
+  'configuration',
+  'request_validation',
+  'authentication',
+  'authorization',
+  'rate_limit',
+  'upstream',
+  'network',
+  'output_validation',
+  'aborted',
+  'internal',
+] as const;
+export type AiErrorKind = (typeof errorKinds)[number];
 const finishReasons = ['stop', 'length', 'content-filter', 'tool-calls', 'error', 'other'] as const;
-type FinishReason = typeof finishReasons[number];
+type FinishReason = (typeof finishReasons)[number];
 
 type UsageEvent = {
   event: 'usage';
@@ -20,7 +37,14 @@ type UsageEvent = {
 type ErrorEvent = { event: 'error'; kind: AiErrorKind; upstream_status?: number };
 export type AiTelemetryEvent = UsageEvent | ErrorEvent;
 export type AiTelemetryObserver = (event: AiTelemetryEvent) => void;
-const countFields = ['input_tokens', 'output_tokens', 'total_tokens', 'cached_input_tokens', 'reasoning_tokens', 'tool_calls'] as const;
+const countFields = [
+  'input_tokens',
+  'output_tokens',
+  'total_tokens',
+  'cached_input_tokens',
+  'reasoning_tokens',
+  'tool_calls',
+] as const;
 
 function count(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
@@ -30,9 +54,12 @@ function count(value: unknown): number | undefined {
 export function usageTelemetry(usage: LanguageModelUsage, finishReason: unknown, toolCalls: number): UsageEvent {
   const event: UsageEvent = { event: 'usage' };
   const values = {
-    input_tokens: usage.inputTokens, output_tokens: usage.outputTokens, total_tokens: usage.totalTokens,
+    input_tokens: usage.inputTokens,
+    output_tokens: usage.outputTokens,
+    total_tokens: usage.totalTokens,
     cached_input_tokens: usage.inputTokenDetails?.cacheReadTokens,
-    reasoning_tokens: usage.outputTokenDetails?.reasoningTokens, tool_calls: toolCalls,
+    reasoning_tokens: usage.outputTokenDetails?.reasoningTokens,
+    tool_calls: toolCalls,
   };
   for (const field of countFields) {
     const value = count(values[field]);
@@ -42,8 +69,17 @@ export function usageTelemetry(usage: LanguageModelUsage, finishReason: unknown,
   return event;
 }
 
-const networkCodes = new Set(['ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT',
-  'EHOSTUNREACH', 'ENETUNREACH', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET']);
+const networkCodes = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'ETIMEDOUT',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_SOCKET',
+]);
 
 export function errorTelemetry(error: unknown, aborted: boolean, fallback: AiErrorKind = 'internal'): ErrorEvent {
   // An error called AbortError is insufficient: cancellation must come from the actual request signal.
@@ -55,14 +91,24 @@ export function errorTelemetry(error: unknown, aborted: boolean, fallback: AiErr
       if (APICallError.isInstance(candidate)) {
         const status = count(candidate.statusCode);
         if (status !== undefined && status >= 100 && status <= 599) {
-          const kind = status === 401 ? 'authentication' : status === 403 ? 'authorization'
-            : status === 429 ? 'rate_limit' : 'upstream';
+          const kind =
+            status === 401
+              ? 'authentication'
+              : status === 403
+                ? 'authorization'
+                : status === 429
+                  ? 'rate_limit'
+                  : 'upstream';
           return { event: 'error', kind, upstream_status: status };
         }
         return { event: 'error', kind: 'network' };
       }
-      if (LoadAPIKeyError.isInstance(candidate) || LoadSettingError.isInstance(candidate)
-        || NoSuchModelError.isInstance(candidate) || NoSuchProviderReferenceError.isInstance(candidate)) {
+      if (
+        LoadAPIKeyError.isInstance(candidate) ||
+        LoadSettingError.isInstance(candidate) ||
+        NoSuchModelError.isInstance(candidate) ||
+        NoSuchProviderReferenceError.isInstance(candidate)
+      ) {
         return { event: 'error', kind: 'configuration' };
       }
       if (InvalidResponseDataError.isInstance(candidate)) return { event: 'error', kind: 'output_validation' };
@@ -71,7 +117,9 @@ export function errorTelemetry(error: unknown, aborted: boolean, fallback: AiErr
       if (typeof record.code === 'string' && networkCodes.has(record.code)) return { event: 'error', kind: 'network' };
       candidate = record.cause;
     }
-  } catch { /* Even unusual provider error objects must not break the response or expose diagnostics. */ }
+  } catch {
+    /* Even unusual provider error objects must not break the response or expose diagnostics. */
+  }
   return { event: 'error', kind: fallback === 'aborted' ? 'internal' : fallback };
 }
 
@@ -81,7 +129,11 @@ export function telemetryObserver(observer?: AiTelemetryObserver): AiTelemetryOb
   return (event) => {
     if (emitted.has(event.event)) return;
     emitted.add(event.event);
-    try { observer?.(event); } catch { /* Private telemetry must never change the public response. */ }
+    try {
+      observer?.(event);
+    } catch {
+      /* Private telemetry must never change the public response. */
+    }
   };
 }
 

@@ -16,10 +16,37 @@ export interface MarkdownColorNode extends InlineNode {
 }
 
 const NAMED_COLORS = new Set([
-  'red', 'blue', 'green', 'black', 'white', 'yellow', 'orange', 'purple', 'pink',
-  'gray', 'grey', 'brown', 'cyan', 'magenta', 'teal', 'navy', 'lime', 'olive',
-  'maroon', 'silver', 'aqua', 'fuchsia', 'transparent', 'currentcolor',
-  'darkred', 'darkblue', 'darkgreen', 'gold', 'indigo', 'violet', 'coral',
+  'red',
+  'blue',
+  'green',
+  'black',
+  'white',
+  'yellow',
+  'orange',
+  'purple',
+  'pink',
+  'gray',
+  'grey',
+  'brown',
+  'cyan',
+  'magenta',
+  'teal',
+  'navy',
+  'lime',
+  'olive',
+  'maroon',
+  'silver',
+  'aqua',
+  'fuchsia',
+  'transparent',
+  'currentcolor',
+  'darkred',
+  'darkblue',
+  'darkgreen',
+  'gold',
+  'indigo',
+  'violet',
+  'coral',
 ]);
 
 /** 完整匹配单个颜色值；拒绝 url、var、分号、控制字符及其它 CSS 表达式。 */
@@ -31,8 +58,8 @@ export function normalizeColor(input: string): string | null {
   const rgb = /^(rgb|rgba)\(\s*([\d.]+%?)\s*,\s*([\d.]+%?)\s*,\s*([\d.]+%?)(?:\s*,\s*([\d.]+%?))?\s*\)$/.exec(color);
   if (!rgb || (rgb[1] === 'rgba') !== (rgb[5] !== undefined)) return null;
   const parts = rgb.slice(2).filter((part) => part !== undefined);
-  if (parts.slice(0, 3).some((part) => part.endsWith('%')) &&
-    !parts.slice(0, 3).every((part) => part.endsWith('%'))) return null;
+  if (parts.slice(0, 3).some((part) => part.endsWith('%')) && !parts.slice(0, 3).every((part) => part.endsWith('%')))
+    return null;
   for (let i = 0; i < parts.length; i++) {
     const part = parts[i];
     if (!/^\d+(?:\.\d+)?%?$/.test(part)) return null;
@@ -46,8 +73,17 @@ export function normalizeColor(input: string): string | null {
 type Token = { node: InlineNode; kind?: 'open' | 'close'; color?: string; original?: string };
 const COLOR_TAG = /<color=([^<>\r\n]*)>|<\/color>/g;
 const SOURCE_TAG = /(<|&(?:lt|LT|#0*60|#[xX]0*3[cC]);)(color=[^<>\r\n]*?|\/color)(>|&(?:gt|GT|#0*62|#[xX]0*3[eE]);)/g;
-const PHRASING_PARENTS = new Set(['paragraph', 'heading', 'tableCell', 'link', 'linkReference',
-  'strong', 'emphasis', 'delete', 'highlight']);
+const PHRASING_PARENTS = new Set([
+  'paragraph',
+  'heading',
+  'tableCell',
+  'link',
+  'linkReference',
+  'strong',
+  'emphasis',
+  'delete',
+  'highlight',
+]);
 
 function tokens(node: InlineNode, source: string, file: VFile): Token[] {
   if ((node.type !== 'text' && node.type !== 'html') || !node.value) return [{ node }];
@@ -64,7 +100,7 @@ function tokens(node: InlineNode, source: string, file: VFile): Token[] {
     const original = match[0];
     const rawTag = rawTags.shift();
     const rawIndex = rawTag?.index ?? -1;
-    const preceding = rawIndex < 0 ? '' : /\\*$/.exec(raw.slice(0, rawIndex))?.[0] ?? '';
+    const preceding = rawIndex < 0 ? '' : (/\\*$/.exec(raw.slice(0, rawIndex))?.[0] ?? '');
     const literal = rawTag?.[0] === original && preceding.length % 2 === 0;
     const color = match[1] === undefined ? undefined : normalizeColor(match[1]);
     const nodeToken: Token = { node: { type: 'text', value: original }, original };
@@ -93,7 +129,9 @@ function transform(node: InlineNode, source: string, file: VFile): void {
     } else if (token.kind === 'close' && stack.length) {
       const frame = stack.pop()!;
       const colorNode: MarkdownColorNode = {
-        type: 'color', color: frame.color, children: frame.children,
+        type: 'color',
+        color: frame.color,
+        children: frame.children,
         data: { hName: 'span', hProperties: { style: `color:${frame.color}` } },
       };
       append(colorNode);
@@ -115,13 +153,15 @@ interface MarkdownState {
 /** 与发布器、编辑器共用的 mdast 节点和 remark-stringify 序列化协议。 */
 export function remarkColor(this: Processor) {
   const extensions = this.data('toMarkdownExtensions') ?? [];
-  const extension = { handlers: {
-    color(node: MarkdownColorNode, _parent: unknown, state: MarkdownState, info: unknown) {
-      const color = normalizeColor(node.color);
-      if (!color) throw new Error('不支持的文字颜色');
-      return `<color=${color}>${state.containerPhrasing(node, info)}</color>`;
+  const extension = {
+    handlers: {
+      color(node: MarkdownColorNode, _parent: unknown, state: MarkdownState, info: unknown) {
+        const color = normalizeColor(node.color);
+        if (!color) throw new Error('不支持的文字颜色');
+        return `<color=${color}>${state.containerPhrasing(node, info)}</color>`;
+      },
     },
-  } };
+  };
   // 运行时扩展允许自定义节点；结构化接口避免编辑器额外依赖 mdast 工具包。
   this.data('toMarkdownExtensions', [...extensions, extension as (typeof extensions)[number]]);
   return (tree: InlineNode, file: VFile) => transform(tree, String(file), file);

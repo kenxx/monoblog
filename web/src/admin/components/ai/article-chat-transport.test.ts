@@ -6,10 +6,14 @@ import { createArticleChatTransport } from './article-chat-transport';
 const user: UIMessage = { id: 'u1', role: 'user', parts: [{ type: 'text', text: '帮我梳理结构' }] };
 const assistant: UIMessage = { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: '旧回复' }] };
 function streamResponse() {
-  return new Response('data: {"type":"start","messageId":"a1"}\n\ndata: {"type":"finish"}\n\ndata: [DONE]\n\n',
-    { headers: { 'Content-Type': 'text/event-stream', 'x-vercel-ai-ui-message-stream': 'v1' } });
+  return new Response('data: {"type":"start","messageId":"a1"}\n\ndata: {"type":"finish"}\n\ndata: [DONE]\n\n', {
+    headers: { 'Content-Type': 'text/event-stream', 'x-vercel-ai-ui-message-stream': 'v1' },
+  });
 }
-afterEach(() => { vi.unstubAllGlobals(); setUnauthorizedHandler(null); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  setUnauthorizedHandler(null);
+});
 
 describe('写作聊天真实 AI SDK transport', () => {
   it('每次发送获取最新草稿，只提交协议接受的context/messages并沿用登录会话', async () => {
@@ -18,8 +22,15 @@ describe('写作聊天真实 AI SDK transport', () => {
     let context = { title: '第一次', content_md: '第一版', summary: '摘要', category: '技术', tags: ['Rust'] };
     const transport = createArticleChatTransport(() => context);
     const controller = new AbortController();
-    const send = () => transport.sendMessages({ chatId: 'local-chat', trigger: 'submit-message', messages: [user],
-      abortSignal: controller.signal, messageId: undefined, body: { irrelevant: true } });
+    const send = () =>
+      transport.sendMessages({
+        chatId: 'local-chat',
+        trigger: 'submit-message',
+        messages: [user],
+        abortSignal: controller.signal,
+        messageId: undefined,
+        body: { irrelevant: true },
+      });
     await send();
     context = { ...context, title: '发送前修改', content_md: '最新正文', tags: ['新标签'] };
     await send();
@@ -35,8 +46,13 @@ describe('写作聊天真实 AI SDK transport', () => {
     const fetch = vi.fn().mockImplementation(async () => streamResponse());
     vi.stubGlobal('fetch', fetch);
     const transport = createArticleChatTransport(() => ({ title: '', content_md: '正文', summary: '' }));
-    await transport.sendMessages({ chatId: 'local-chat', trigger: 'regenerate-message', messages: [user, assistant],
-      messageId: assistant.id, abortSignal: undefined });
+    await transport.sendMessages({
+      chatId: 'local-chat',
+      trigger: 'regenerate-message',
+      messages: [user, assistant],
+      messageId: assistant.id,
+      abortSignal: undefined,
+    });
     const body = JSON.parse(fetch.mock.calls[0][1].body as string);
     expect(body.messages).toEqual([user]);
     expect(Object.keys(body).sort()).toEqual(['context', 'messages']);
@@ -47,8 +63,15 @@ describe('写作聊天真实 AI SDK transport', () => {
     setUnauthorizedHandler(unauthorized);
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"error":"请重新登录"}', { status: 401 })));
     const transport = createArticleChatTransport(() => ({ title: '', content_md: '', summary: '' }));
-    await expect(transport.sendMessages({ chatId: 'test', trigger: 'submit-message', messages: [user],
-      messageId: undefined, abortSignal: undefined })).rejects.toThrow('请重新登录');
+    await expect(
+      transport.sendMessages({
+        chatId: 'test',
+        trigger: 'submit-message',
+        messages: [user],
+        messageId: undefined,
+        abortSignal: undefined,
+      }),
+    ).rejects.toThrow('请重新登录');
     expect(unauthorized).toHaveBeenCalledTimes(1);
   });
 });

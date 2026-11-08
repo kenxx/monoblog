@@ -1,5 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import type { SiteContent } from '../src/lib/content.js';
@@ -10,27 +23,60 @@ import { articleImageHref } from '../src/lib/article-images.js';
 import { collectArticleImages } from './article-images.js';
 
 const fixture: SiteContent = {
-  version: 2, generatedAt: '2026-10-04T00:00:00Z',
+  version: 2,
+  generatedAt: '2026-10-04T00:00:00Z',
   site: { title: 'Blog', subtitle: 'Subtitle', cdnUrl: '', postsPerPage: 1, commentsDefault: false },
   posts: [
-    { id: 1, slug: 'first', title: 'First', summary: 'First summary', contentMd: '# First body',
-      publishedAt: '2026-10-02T00:00:00Z', updatedAt: '2026-10-03T00:00:00Z', commentsEnabled: false,
+    {
+      id: 1,
+      slug: 'first',
+      title: 'First',
+      summary: 'First summary',
+      contentMd: '# First body',
+      publishedAt: '2026-10-02T00:00:00Z',
+      updatedAt: '2026-10-03T00:00:00Z',
+      commentsEnabled: false,
       category: { id: 1, slug: 'tech', name: 'Tech', description: 'Technical posts' },
-      tags: [{ id: 1, slug: 'rust', name: 'Rust' }] },
-    { id: 2, slug: 'second', title: 'Second', summary: 'Second summary', contentMd: '# Second body',
-      publishedAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z', commentsEnabled: false,
-      category: null, tags: [] },
+      tags: [{ id: 1, slug: 'rust', name: 'Rust' }],
+    },
+    {
+      id: 2,
+      slug: 'second',
+      title: 'Second',
+      summary: 'Second summary',
+      contentMd: '# Second body',
+      publishedAt: '2026-10-01T00:00:00Z',
+      updatedAt: '2026-10-01T00:00:00Z',
+      commentsEnabled: false,
+      category: null,
+      tags: [],
+    },
   ],
-  pages: [{ id: 1, slug: 'about', title: 'About', summary: '', contentMd: '# About body',
-    navOrder: 1, updatedAt: '2026-10-01T00:00:00Z' }],
+  pages: [
+    {
+      id: 1,
+      slug: 'about',
+      title: 'About',
+      summary: '',
+      contentMd: '# About body',
+      navOrder: 1,
+      updatedAt: '2026-10-01T00:00:00Z',
+    },
+  ],
   categories: [{ id: 1, slug: 'tech', name: 'Tech', description: 'Technical posts' }],
-  tags: [{ id: 1, slug: 'rust', name: 'Rust' }], albums: [],
+  tags: [{ id: 1, slug: 'rust', name: 'Rust' }],
+  albums: [],
 };
 
 const options: BuildOptions = {
-  baseUrl: 'https://blog.example.com', apiBase: '',
-  assets: { styles: ['/assets/site.css'], comments: '/assets/comments.js',
-    tableSort: '/assets/table.js', codeTools: '/assets/code.js' },
+  baseUrl: 'https://blog.example.com',
+  apiBase: '',
+  assets: {
+    styles: ['/assets/site.css'],
+    comments: '/assets/comments.js',
+    tableSort: '/assets/table.js',
+    codeTools: '/assets/code.js',
+  },
 };
 
 function files(root: string): string[] {
@@ -70,11 +116,18 @@ describe('真实磁盘增量发布缓存', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  const publish = async (content = fixture, overrides: { rendererId?: string; previous?: string } = {}): Promise<{ outDir: string; stats: RenderStats }> => {
+  const publish = async (
+    content = fixture,
+    overrides: { rendererId?: string; previous?: string } = {},
+  ): Promise<{ outDir: string; stats: RenderStats }> => {
     const outDir = join(root, `release-${++generation}`);
     const cacheOut = join(root, `.cache-next-${generation}.json`);
     const stats = await renderIncremental(content, options, {
-      outDir, clientDir, cachePath, cacheOut, rendererId: overrides.rendererId ?? 'compiled-renderer-v1',
+      outDir,
+      clientDir,
+      cachePath,
+      cacheOut,
+      rendererId: overrides.rendererId ?? 'compiled-renderer-v1',
       previousDir: overrides.previous ?? previousDir,
     });
     renameSync(cacheOut, cachePath);
@@ -101,7 +154,13 @@ describe('真实磁盘增量发布缓存', () => {
     const later = structuredClone(fixture);
     later.generatedAt = '2026-10-05T00:00:00Z';
     const next = await publish(later);
-    expect(next.stats).toEqual({ pages: first.stats.pages, warnings: 0, rendered: 0, reused: outputCount(), removed: 0 });
+    expect(next.stats).toEqual({
+      pages: first.stats.pages,
+      warnings: 0,
+      rendered: 0,
+      reused: outputCount(),
+      removed: 0,
+    });
     for (const [path, time] of times) expect(statSync(join(next.outDir, path)).mtimeMs, path).toBe(time);
     expect(readFileSync(join(next.outDir, 'feed.xml'), 'utf8')).toBe(originalFeed);
   });
@@ -134,8 +193,11 @@ describe('真实磁盘增量发布缓存', () => {
     changed.posts[0].contentMd += '\n\n改动的文字';
     const next = await publish(changed);
     expect(next.stats.rendered).toBe(1);
-    for (const path of ['article-images/index.html', 'albums/index.html',
-      ...images.map((image) => `${articleImageHref(image).slice(1)}index.html`)]) {
+    for (const path of [
+      'article-images/index.html',
+      'albums/index.html',
+      ...images.map((image) => `${articleImageHref(image).slice(1)}index.html`),
+    ]) {
       expect(statSync(join(next.outDir, path)).mtimeMs).toBe(times.get(path));
     }
     changed.posts[0].contentMd = '# 现在没有正文图片';
@@ -181,7 +243,11 @@ describe('真实磁盘增量发布缓存', () => {
     expect(enabled.stats.removed).toBe(0);
     expect(files(enabled.outDir).filter((path) => path.startsWith('article-images/'))).toEqual(galleryPaths);
     const enabledCache = JSON.parse(readFileSync(cachePath, 'utf8'));
-    expect(Object.keys(enabledCache.pages).filter((path) => path.startsWith('article-images/')).sort()).toEqual(galleryPaths);
+    expect(
+      Object.keys(enabledCache.pages)
+        .filter((path) => path.startsWith('article-images/'))
+        .sort(),
+    ).toEqual(galleryPaths);
     expect(readFileSync(join(enabled.outDir, 'albums/index.html'), 'utf8')).toContain('/article-images/');
     expect(readFileSync(join(enabled.outDir, 'sitemap.xml'), 'utf8')).toContain('/article-images/');
     const noop = await publish(illustrated);
@@ -192,8 +258,14 @@ describe('真实磁盘增量发布缓存', () => {
   it('新增后撤回只保留当前页面；过期文章与分页从新 release 消失', async () => {
     await publish();
     const expanded = structuredClone(fixture);
-    expanded.posts.push({ ...structuredClone(fixture.posts[1]), id: 3, slug: 'third', title: 'Third',
-      contentMd: '# Third body', publishedAt: '2026-10-04T00:00:00Z' });
+    expanded.posts.push({
+      ...structuredClone(fixture.posts[1]),
+      id: 3,
+      slug: 'third',
+      title: 'Third',
+      contentMd: '# Third body',
+      publishedAt: '2026-10-04T00:00:00Z',
+    });
     const added = await publish(expanded);
     expect(existsSync(join(added.outDir, 'posts/third/index.html'))).toBe(true);
     expect(existsSync(join(added.outDir, 'page/3/index.html'))).toBe(true);
@@ -201,8 +273,11 @@ describe('真实磁盘增量发布缓存', () => {
     withdrawn.posts.pop();
     const next = await publish(withdrawn);
     expect(next.stats.removed).toBe(4);
-    expect(files(next.outDir).filter((path) => !path.startsWith('assets/')))
-      .toEqual(planSite(withdrawn, options).map((p) => p.relPath).sort());
+    expect(files(next.outDir).filter((path) => !path.startsWith('assets/'))).toEqual(
+      planSite(withdrawn, options)
+        .map((p) => p.relPath)
+        .sort(),
+    );
     expect(existsSync(join(next.outDir, 'posts/second/index.html'))).toBe(false);
     expect(existsSync(join(next.outDir, 'posts/third/index.html'))).toBe(false);
     expect(existsSync(join(next.outDir, 'page/2/index.html'))).toBe(false);

@@ -14,9 +14,14 @@ export function LoginPage() {
   const location = useLocation();
   const { status, refresh } = useAuth();
   const requested = (location.state as { from?: unknown } | null)?.from;
-  const from = typeof requested === 'string' && requested.startsWith('/') &&
-    !requested.startsWith('//') && !requested.includes('\\') && !requested.startsWith('/login')
-    ? requested : '/articles';
+  const from =
+    typeof requested === 'string' &&
+    requested.startsWith('/') &&
+    !requested.startsWith('//') &&
+    !requested.includes('\\') &&
+    !requested.startsWith('/login')
+      ? requested
+      : '/articles';
 
   if (status === 'authed') {
     return <Navigate to={from} replace />;

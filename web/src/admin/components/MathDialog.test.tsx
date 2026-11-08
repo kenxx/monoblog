@@ -17,7 +17,10 @@ vi.mock('mathlive', () => {
   return { MathfieldElement };
 });
 let root: ReturnType<typeof createRoot>;
-const submit = vi.fn(), close = vi.fn(), hide = vi.fn(), show = vi.fn();
+const submit = vi.fn(),
+  close = vi.fn(),
+  hide = vi.fn(),
+  show = vi.fn();
 let keyboard: EventTarget & { visible: boolean; boundingRect: { height: number } };
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -27,7 +30,9 @@ beforeEach(() => {
   keyboard = Object.assign(new EventTarget(), { visible: false, boundingRect: { height: 0 }, hide, show });
   Object.assign(window, { mathVirtualKeyboard: keyboard });
 });
-afterEach(async () => { await act(() => root.unmount()); });
+afterEach(async () => {
+  await act(() => root.unmount());
+});
 async function render(latex = 'x^2') {
   await act(() => root.render(<MathDialog request={{ latex, display: false, onSubmit: submit }} onClose={close} />));
 }
@@ -40,7 +45,10 @@ describe('数学公式输入', () => {
     await render('\\frac{1}{2}');
     const math = document.querySelector('math-field')! as HTMLElement & { value: string };
     expect(math.value).toBe('\\frac{1}{2}');
-    await act(() => { math.value = 'x+1'; math.dispatchEvent(new Event('input', { bubbles: true })); });
+    await act(() => {
+      math.value = 'x+1';
+      math.dispatchEvent(new Event('input', { bubbles: true }));
+    });
     const source = document.querySelector('textarea')!;
     expect(source.value).toBe('x+1');
     await act(() => {
@@ -48,7 +56,9 @@ describe('数学公式输入', () => {
       source.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await act(() => document.querySelector<HTMLButtonElement>('[role="combobox"]')!.click());
-    const display = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((option) => option.textContent === '独立公式')!;
+    const display = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (option) => option.textContent === '独立公式',
+    )!;
     await act(() => display.click());
     expect(math.value).toBe('\\sqrt{x}');
     await act(() => button('插入公式').click());
@@ -68,7 +78,11 @@ describe('数学公式输入', () => {
     await render();
     await act(() => button('符号键盘').click());
     expect(show).toHaveBeenCalledOnce();
-    await act(() => { keyboard.visible = true; keyboard.boundingRect.height = 250; keyboard.dispatchEvent(new Event('geometrychange')); });
+    await act(() => {
+      keyboard.visible = true;
+      keyboard.boundingRect.height = 250;
+      keyboard.dispatchEvent(new Event('geometrychange'));
+    });
     expect(document.querySelector<HTMLElement>('[role="dialog"]')!.style.maxHeight).toContain('250px');
     await act(() => root.render(null));
     expect(hide).toHaveBeenCalledOnce();
@@ -80,15 +94,27 @@ describe('统一弹窗焦点', () => {
     const trigger = document.getElementById('trigger')!;
     trigger.focus();
     document.body.style.overflow = 'auto';
-    await act(() => root.render(<Dialog title="测试弹窗" onClose={close}><button id="last">末尾</button></Dialog>));
+    await act(() =>
+      root.render(
+        <Dialog title="测试弹窗" onClose={close}>
+          <button id="last">末尾</button>
+        </Dialog>,
+      ),
+    );
     const panel = document.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(document.activeElement).toBe(panel);
-    await act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })));
+    await act(() =>
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })),
+    );
     expect(document.activeElement?.getAttribute('aria-label')).toBe('关闭弹窗');
     document.getElementById('last')!.focus();
-    await act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })));
+    await act(() =>
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })),
+    );
     expect(document.activeElement?.getAttribute('aria-label')).toBe('关闭弹窗');
-    await act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+    await act(() =>
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })),
+    );
     expect(close).toHaveBeenCalledOnce();
     await act(() => root.render(null));
     expect(document.activeElement).toBe(trigger);
@@ -97,9 +123,17 @@ describe('统一弹窗焦点', () => {
 
   it('提交已经恢复编辑器光标时不抢回触发器', async () => {
     document.getElementById('trigger')!.focus();
-    await act(() => root.render(<Dialog title="测试" onClose={close}>内容</Dialog>));
+    await act(() =>
+      root.render(
+        <Dialog title="测试" onClose={close}>
+          内容
+        </Dialog>,
+      ),
+    );
     const editor = document.createElement('div');
-    editor.tabIndex = 0; document.body.append(editor); editor.focus();
+    editor.tabIndex = 0;
+    document.body.append(editor);
+    editor.focus();
     await act(() => root.render(null));
     expect(document.activeElement).toBe(editor);
   });

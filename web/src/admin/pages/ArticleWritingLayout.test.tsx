@@ -12,28 +12,66 @@ import { ArticleEditPage } from './ArticleEdit';
 const mocks = vi.hoisted(() => ({ getPost: vi.fn(), mounted: vi.fn() }));
 vi.mock('../api/client', async (original) => {
   const module = await original<typeof import('../api/client')>();
-  return { ...module, adminApi: { ...module.adminApi, getPost: mocks.getPost,
-    listCategories: async () => ({ categories: [] }), listTags: async () => ({ tags: [] }) } };
+  return {
+    ...module,
+    adminApi: {
+      ...module.adminApi,
+      getPost: mocks.getPost,
+      listCategories: async () => ({ categories: [] }),
+      listTags: async () => ({ tags: [] }),
+    },
+  };
 });
-vi.mock('../components/MarkdownEditor', () => ({ MarkdownEditor: ({ value, onChange, metadataEditor }: {
-  value: string; onChange: (value: string) => void; metadataEditor: ReactNode;
-}) => {
-  const parsed = readMetadata(value);
-  return <div role="group" aria-label="文章编辑器">{metadataEditor}
-    <Textarea aria-label="文章正文" value={parsed.body}
-      onChange={(event) => onChange(parsed.prefix + event.target.value)} />
-  </div>;
-} }));
-vi.mock('../components/ai/AiWritingChat', () => ({ default: function Chat() {
-  const [question, setQuestion] = useState('');
-  useState(() => { mocks.mounted(); return true; });
-  return <Input aria-label="聊天草稿" value={question}
-    onChange={(event) => setQuestion(event.target.value)} />;
-} }));
+vi.mock('../components/MarkdownEditor', () => ({
+  MarkdownEditor: ({
+    value,
+    onChange,
+    metadataEditor,
+  }: {
+    value: string;
+    onChange: (value: string) => void;
+    metadataEditor: ReactNode;
+  }) => {
+    const parsed = readMetadata(value);
+    return (
+      <div role="group" aria-label="文章编辑器">
+        {metadataEditor}
+        <Textarea
+          aria-label="文章正文"
+          value={parsed.body}
+          onChange={(event) => onChange(parsed.prefix + event.target.value)}
+        />
+      </div>
+    );
+  },
+}));
+vi.mock('../components/ai/AiWritingChat', () => ({
+  default: function Chat() {
+    const [question, setQuestion] = useState('');
+    useState(() => {
+      mocks.mounted();
+      return true;
+    });
+    return <Input aria-label="聊天草稿" value={question} onChange={(event) => setQuestion(event.target.value)} />;
+  },
+}));
 
-const post: PostDto = { id: 9, title: '布局文章', slug: 'writing-layout', content_md: '正文', summary: '',
-  category_id: null, status: 'draft', is_page: false, nav_order: 0, comments_enabled: false,
-  published_at: null, created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z', tags: [] };
+const post: PostDto = {
+  id: 9,
+  title: '布局文章',
+  slug: 'writing-layout',
+  content_md: '正文',
+  summary: '',
+  category_id: null,
+  status: 'draft',
+  is_page: false,
+  nav_order: 0,
+  comments_enabled: false,
+  published_at: null,
+  created_at: '2026-10-01T00:00:00Z',
+  updated_at: '2026-10-01T00:00:00Z',
+  tags: [],
+};
 let root: ReturnType<typeof createRoot>;
 let storedDisplay: string | null;
 let previousScrollIntoView: PropertyDescriptor | undefined;
@@ -48,7 +86,11 @@ beforeEach(() => {
   mocks.getPost.mockResolvedValue(post);
   scrollIntoView.mockClear();
   previousScrollIntoView = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
-  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { value: scrollIntoView, configurable: true, writable: true });
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+    value: scrollIntoView,
+    configurable: true,
+    writable: true,
+  });
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   root = createRoot(document.getElementById('root')!);
 });
@@ -63,27 +105,51 @@ afterEach(async () => {
 
 function DisplayHarness() {
   const { setWidth } = useDisplayPreferences();
-  return <><nav aria-label="页宽选择">
-    <Btn onClick={() => setWidth('narrow')}>窄页</Btn>
-    <Btn onClick={() => setWidth('half')}>中页</Btn>
-    <Btn onClick={() => setWidth('full')}>全页</Btn>
-  </nav><main aria-label="文章管理页面"><Outlet /></main></>;
+  return (
+    <>
+      <nav aria-label="页宽选择">
+        <Btn onClick={() => setWidth('narrow')}>窄页</Btn>
+        <Btn onClick={() => setWidth('half')}>中页</Btn>
+        <Btn onClick={() => setWidth('full')}>全页</Btn>
+      </nav>
+      <main aria-label="文章管理页面">
+        <Outlet />
+      </main>
+    </>
+  );
 }
 async function render() {
-  const router = createMemoryRouter([{ element: <DisplayHarness />, children: [
-    { path: '/articles/:id', element: <ArticleEditPage /> },
-  ] }], { initialEntries: ['/articles/9'] });
+  const router = createMemoryRouter(
+    [{ element: <DisplayHarness />, children: [{ path: '/articles/:id', element: <ArticleEditPage /> }] }],
+    { initialEntries: ['/articles/9'] },
+  );
   await act(() => root.render(<RouterProvider router={router} />));
 }
-function page() { return document.querySelector<HTMLElement>('[aria-label="文章管理页面"]')!; }
-function toggle() { return document.querySelector<HTMLButtonElement>('button[aria-expanded][aria-label$="AI 写作聊天"]')!; }
-function panel() { return document.getElementById(toggle().getAttribute('aria-controls')!)!; }
-function writing() { return document.querySelector<HTMLTextAreaElement>('[aria-label="文章正文"]')!; }
-function draft() { return document.querySelector<HTMLInputElement>('[aria-label="聊天草稿"]')!; }
-async function click(button: HTMLButtonElement) { await act(() => { button.focus(); button.click(); }); }
+function page() {
+  return document.querySelector<HTMLElement>('[aria-label="文章管理页面"]')!;
+}
+function toggle() {
+  return document.querySelector<HTMLButtonElement>('button[aria-expanded][aria-label$="AI 写作聊天"]')!;
+}
+function panel() {
+  return document.getElementById(toggle().getAttribute('aria-controls')!)!;
+}
+function writing() {
+  return document.querySelector<HTMLTextAreaElement>('[aria-label="文章正文"]')!;
+}
+function draft() {
+  return document.querySelector<HTMLInputElement>('[aria-label="聊天草稿"]')!;
+}
+async function click(button: HTMLButtonElement) {
+  await act(() => {
+    button.focus();
+    button.click();
+  });
+}
 async function change(control: HTMLInputElement | HTMLTextAreaElement, value: string) {
   await act(() => {
-    const prototype = control instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const prototype =
+      control instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(control, value);
     control.dispatchEvent(new Event('input', { bubbles: true }));
   });
@@ -144,7 +210,8 @@ describe('文章编辑页与客服式 AI 悬浮窗', () => {
   });
 
   it('切换三种后台页宽不会把聊天移入文章或丢失正文和未发送输入', async () => {
-    await render(); await click(toggle());
+    await render();
+    await click(toggle());
     const writingPage = page();
     const chat = panel();
     const body = writing();
@@ -152,9 +219,14 @@ describe('文章编辑页与客服式 AI 悬浮窗', () => {
     await change(question, '页宽切换前的问题');
     await change(body, '正在编辑的正文');
     const markup = writingPage.innerHTML;
-    for (const [label, width] of [['中页', 'half'], ['全页', 'full'], ['窄页', 'narrow']]) {
-      await click([...document.querySelectorAll<HTMLButtonElement>('nav button')]
-        .find((button) => button.textContent === label)!);
+    for (const [label, width] of [
+      ['中页', 'half'],
+      ['全页', 'full'],
+      ['窄页', 'narrow'],
+    ]) {
+      await click(
+        [...document.querySelectorAll<HTMLButtonElement>('nav button')].find((button) => button.textContent === label)!,
+      );
       expect(document.documentElement.dataset.adminWidth).toBe(width);
       expect(page()).toBe(writingPage);
       expect(toggle().getAttribute('aria-expanded')).toBe('true');

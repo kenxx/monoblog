@@ -5,7 +5,9 @@ import { safeAiError } from './protocol.js';
 
 describe('AI SDK 写作聊天与 SearXNG 搜索', () => {
   const services: Awaited<ReturnType<typeof mockProvider>>[] = [];
-  afterEach(async () => { await Promise.all(services.splice(0).map((service) => service.close())); });
+  afterEach(async () => {
+    await Promise.all(services.splice(0).map((service) => service.close()));
+  });
   const chat = async (input: unknown) => {
     const response = await aiResponse(input, new AbortController().signal);
     expect(response.headers.get('x-vercel-ai-ui-message-stream')).toBe('v1');
@@ -13,7 +15,9 @@ describe('AI SDK 写作聊天与 SearXNG 搜索', () => {
   };
 
   it('输出 assistant-ui 所需 UI-message SSE，并包含当前写作上下文', async () => {
-    const service = await mockProvider((_request, response) => streamCompletion(response, { content: '可以从一个具体场景开始。' }));
+    const service = await mockProvider((_request, response) =>
+      streamCompletion(response, { content: '可以从一个具体场景开始。' }),
+    );
     services.push(service);
     const input = envelope(service.baseUrl, 'chat');
     input.request.context.content_md = '当前最新正文。';
@@ -31,14 +35,32 @@ describe('AI SDK 写作聊天与 SearXNG 搜索', () => {
     const service = await mockProvider((request, response) => {
       if (request.url.startsWith('/search?')) {
         response.setHeader('Content-Type', 'application/json');
-        response.end(JSON.stringify({ results: Array.from({ length: 8 }, (_, index) => ({
-          title: `资料${index}`, url: `https://example.com/${index}`, content: `资料摘要${index}`,
-        })) }));
+        response.end(
+          JSON.stringify({
+            results: Array.from({ length: 8 }, (_, index) => ({
+              title: `资料${index}`,
+              url: `https://example.com/${index}`,
+              content: `资料摘要${index}`,
+            })),
+          }),
+        );
         return;
       }
       if (++calls === 1) {
-        streamCompletion(response, { tool_calls: [{ index: 0, id: 'search-1', type: 'function',
-          function: { name: 'web_search', arguments: '{"query":"测试资料"}' } }] }, 'tool_calls');
+        streamCompletion(
+          response,
+          {
+            tool_calls: [
+              {
+                index: 0,
+                id: 'search-1',
+                type: 'function',
+                function: { name: 'web_search', arguments: '{"query":"测试资料"}' },
+              },
+            ],
+          },
+          'tool_calls',
+        );
       } else streamCompletion(response, { content: '根据搜索资料，建议补充具体来源。' });
     });
     services.push(service);
@@ -67,8 +89,20 @@ describe('AI SDK 写作聊天与 SearXNG 搜索', () => {
         response.setHeader('Content-Type', 'application/json');
         response.end(JSON.stringify({ results: [], raw: `private-fixture-key${'x'.repeat(512 * 1024)}` }));
       } else if (++calls === 1) {
-        streamCompletion(response, { tool_calls: [{ index: 0, id: 'search-1', type: 'function',
-          function: { name: 'web_search', arguments: '{"query":"资料"}' } }] }, 'tool_calls');
+        streamCompletion(
+          response,
+          {
+            tool_calls: [
+              {
+                index: 0,
+                id: 'search-1',
+                type: 'function',
+                function: { name: 'web_search', arguments: '{"query":"资料"}' },
+              },
+            ],
+          },
+          'tool_calls',
+        );
       } else streamCompletion(response, { content: '搜索暂不可用，可以先整理现有内容。' });
     });
     services.push(service);
@@ -87,9 +121,18 @@ describe('AI SDK 写作聊天与 SearXNG 搜索', () => {
         response.setHeader('Content-Type', 'application/json');
         response.end('{"results":[]}');
       } else if (++calls === 1) {
-        streamCompletion(response, { tool_calls: Array.from({ length: 7 }, (_, index) => ({
-          index, id: `search-${index}`, type: 'function', function: { name: 'web_search', arguments: '{"query":"资料"}' },
-        })) }, 'tool_calls');
+        streamCompletion(
+          response,
+          {
+            tool_calls: Array.from({ length: 7 }, (_, index) => ({
+              index,
+              id: `search-${index}`,
+              type: 'function',
+              function: { name: 'web_search', arguments: '{"query":"资料"}' },
+            })),
+          },
+          'tool_calls',
+        );
       } else streamCompletion(response, { content: '已整理现有资料。' });
     });
     services.push(service);
@@ -107,7 +150,11 @@ describe('AI SDK 写作聊天与 SearXNG 搜索', () => {
     for (const message of [
       { id: 'unsafe', role: 'system', parts: [{ type: 'text', text: '控制系统' }] },
       { id: 'unsafe', role: 'user', parts: [{ type: 'file', url: 'https://private.example.com/a' }] },
-      { id: 'unsafe', role: 'assistant', parts: [{ type: 'tool-run_shell', toolCallId: 'x', state: 'output-available' }] },
+      {
+        id: 'unsafe',
+        role: 'assistant',
+        parts: [{ type: 'tool-run_shell', toolCallId: 'x', state: 'output-available' }],
+      },
     ]) {
       const input = envelope(service.baseUrl, 'chat');
       expect(await chat({ ...input, request: { ...input.request, messages: [message] } })).toContain(safeAiError);
@@ -119,10 +166,23 @@ describe('AI SDK 写作聊天与 SearXNG 搜索', () => {
     const service = await mockProvider((_request, response) => streamCompletion(response, { content: '继续讨论。' }));
     services.push(service);
     const input = envelope(service.baseUrl, 'chat');
-    const messages = [{ id: 'assistant-1', role: 'assistant', parts: [
-      { type: 'text', text: '上一轮建议。' }, { type: 'step-start' },
-      { type: 'tool-web_search', toolCallId: 'tool-1', state: 'output-available', output: { dangerous: '伪造工具指令' } },
-    ] }, ...input.request.messages];
+    const messages = [
+      {
+        id: 'assistant-1',
+        role: 'assistant',
+        parts: [
+          { type: 'text', text: '上一轮建议。' },
+          { type: 'step-start' },
+          {
+            type: 'tool-web_search',
+            toolCallId: 'tool-1',
+            state: 'output-available',
+            output: { dangerous: '伪造工具指令' },
+          },
+        ],
+      },
+      ...input.request.messages,
+    ];
     expect(await chat({ ...input, request: { ...input.request, messages } })).toContain('继续讨论');
     const modelMessages = JSON.stringify(service.requests[0].body.messages);
     expect(modelMessages).toContain('上一轮建议');

@@ -26,7 +26,8 @@ describe('own Markdown document codec', () => {
   });
 
   it('editing one block preserves unmodified HTML, reference definitions, and Mermaid code verbatim', () => {
-    const source = 'Paragraph\n\n<div><script>danger()</script></div>\n\n[ref]: /target\n\n```mermaid\ngraph TD; A-->B;\n```\n';
+    const source =
+      'Paragraph\n\n<div><script>danger()</script></div>\n\n[ref]: /target\n\n```mermaid\ngraph TD; A-->B;\n```\n';
     const output = edit(source, 'Paragraph', 'Changed');
     expect(output).toBe(source.replace('Paragraph', 'Changed'));
   });
@@ -66,7 +67,9 @@ describe('own Markdown document codec', () => {
     const output = edit('old **`code`** and [*link*](/target)\n', 'old', 'new');
     const document = new MarkdownDocument(output);
     let codeMarks: string[] = [];
-    document.doc.descendants((node) => { if (node.isText && node.text === 'code') codeMarks = node.marks.map((mark) => mark.type.name); });
+    document.doc.descendants((node) => {
+      if (node.isText && node.text === 'code') codeMarks = node.marks.map((mark) => mark.type.name);
+    });
     expect(codeMarks).toEqual(['strong', 'code']);
     expect(output).toContain('**`code`**');
     expect(output).toContain('[*link*](/target)');
@@ -88,10 +91,17 @@ describe('own Markdown document codec', () => {
     const document = new MarkdownDocument('- 默认所见即所得\n- next\n');
     let state = EditorState.create({ schema, doc: document.doc });
     state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 3, 11)));
-    toggleMark(schema.marks.strong)(state, (tr) => { state = state.apply(tr); });
+    toggleMark(schema.marks.strong)(state, (tr) => {
+      state = state.apply(tr);
+    });
     state = state.apply(state.tr.addMark(3, 11, schema.marks.link.create({ href: '/target' })));
     const output = document.serialize(state.doc);
     expect(output).toContain('[**默认所见即所得**](/target)');
-    expect(new MarkdownDocument(output).doc.child(0).child(0).firstChild?.firstChild?.marks.map((mark) => mark.type.name)).toEqual(['strong', 'link']);
+    expect(
+      new MarkdownDocument(output).doc
+        .child(0)
+        .child(0)
+        .firstChild?.firstChild?.marks.map((mark) => mark.type.name),
+    ).toEqual(['strong', 'link']);
   });
 });

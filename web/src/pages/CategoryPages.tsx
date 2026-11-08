@@ -1,10 +1,5 @@
 import { Layout } from '../components/Layout';
-import type {
-  ContentCategory,
-  ContentPage,
-  ContentPost,
-  SiteInfo,
-} from '../lib/content';
+import type { ContentCategory, ContentPage, ContentPost, SiteInfo } from '../lib/content';
 import { PostListRow } from '../components/PostListRow';
 
 export function CategoryIndexPage({
@@ -33,12 +28,8 @@ export function CategoryIndexPage({
               >
                 {c.name}
               </a>
-              <span className="ml-2 text-sm text-neutral-400">
-                ×{counts.get(c.slug) ?? 0}
-              </span>
-              {c.description && (
-                <p className="mt-1 text-sm text-neutral-500">{c.description}</p>
-              )}
+              <span className="ml-2 text-sm text-neutral-400">×{counts.get(c.slug) ?? 0}</span>
+              {c.description && <p className="mt-1 text-sm text-neutral-500">{c.description}</p>}
             </li>
           ))}
         </ul>
@@ -67,9 +58,7 @@ export function CategoryPage({
         /
       </p>
       <h1 className="mb-6 mt-1 text-2xl font-bold tracking-tight">{category.name}</h1>
-      {category.description && (
-        <p className="mb-6 text-neutral-500">{category.description}</p>
-      )}
+      {category.description && <p className="mb-6 text-neutral-500">{category.description}</p>}
       {posts.length === 0 ? (
         <p className="text-neutral-500">这个分类下还没有文章。</p>
       ) : (

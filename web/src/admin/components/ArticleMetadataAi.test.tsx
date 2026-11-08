@@ -7,24 +7,62 @@ import { ArticleMetadataPanel, ArticleMetadataSidebar } from './ArticleMetadata'
 
 const onAiAction = vi.fn();
 let root: ReturnType<typeof createRoot>;
-const form = { title: '文章标题', slug: 'article', categoryId: '2', tagIds: [3], summary: '摘要',
-  commentsEnabled: false, isPage: true, navOrder: 0, coverUrl: '',
-  content: '<metadata>\ntitle: 文章标题\ncategory: 技术\ntags: Rust\n</metadata>\n正文' };
+const form = {
+  title: '文章标题',
+  slug: 'article',
+  categoryId: '2',
+  tagIds: [3],
+  summary: '摘要',
+  commentsEnabled: false,
+  isPage: true,
+  navOrder: 0,
+  coverUrl: '',
+  content: '<metadata>\ntitle: 文章标题\ncategory: 技术\ntags: Rust\n</metadata>\n正文',
+};
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   document.body.innerHTML = '<div id="root"></div>';
   root = createRoot(document.getElementById('root')!);
   onAiAction.mockReset();
 });
-afterEach(async () => { await act(() => root.unmount()); });
+afterEach(async () => {
+  await act(() => root.unmount());
+});
 async function render({ slugLocked = false, disabled = false } = {}) {
-  const props = { form, updateForm: () => {}, categories: [{ id: 2, name: '技术', slug: 'tech', description: '', sort_order: 0 }],
-    allTags: [{ id: 3, name: 'Rust', slug: 'rust' }], addTag: () => {}, savedId: null, slugLocked, slugLoading: false,
-    slugError: '', regenerateSlug: () => {}, normalizeSlug: async () => {}, metadata: readMetadata(form.content).metadata,
-    metadataError: '', disabled, onCoverUploading: () => {}, onTagCreating: () => {}, onPickCover: () => {}, onAiAction };
-  await act(() => root.render(<><ArticleMetadataPanel {...props} /><aside><ArticleMetadataSidebar {...props} /></aside></>));
+  const props = {
+    form,
+    updateForm: () => {},
+    categories: [{ id: 2, name: '技术', slug: 'tech', description: '', sort_order: 0 }],
+    allTags: [{ id: 3, name: 'Rust', slug: 'rust' }],
+    addTag: () => {},
+    savedId: null,
+    slugLocked,
+    slugLoading: false,
+    slugError: '',
+    regenerateSlug: () => {},
+    normalizeSlug: async () => {},
+    metadata: readMetadata(form.content).metadata,
+    metadataError: '',
+    disabled,
+    onCoverUploading: () => {},
+    onTagCreating: () => {},
+    onPickCover: () => {},
+    onAiAction,
+  };
+  await act(() =>
+    root.render(
+      <>
+        <ArticleMetadataPanel {...props} />
+        <aside>
+          <ArticleMetadataSidebar {...props} />
+        </aside>
+      </>,
+    ),
+  );
 }
-function buttons(label: string) { return [...document.querySelectorAll<HTMLButtonElement>(`[aria-label="${label}"]`)]; }
+function buttons(label: string) {
+  return [...document.querySelectorAll<HTMLButtonElement>(`[aria-label="${label}"]`)];
+}
 
 describe('文章字段旁的 AI 操作', () => {
   it('标题和标签操作紧挨标签文字，输入标签保持唯一关联且不含按钮', async () => {
@@ -86,7 +124,13 @@ describe('文章字段旁的 AI 操作', () => {
     expect(onAiAction.mock.calls).toEqual([['summary'], ['summary']]);
     await render({ slugLocked: true, disabled: true });
     expect(buttons('AI 生成 slug')).toHaveLength(0);
-    expect([...document.querySelectorAll<HTMLButtonElement>('[aria-haspopup="dialog"]')].every((button) => button.disabled)).toBe(true);
-    expect([...document.querySelectorAll<HTMLInputElement>('[placeholder="my-first-post"]')].every((input) => input.readOnly)).toBe(true);
+    expect(
+      [...document.querySelectorAll<HTMLButtonElement>('[aria-haspopup="dialog"]')].every((button) => button.disabled),
+    ).toBe(true);
+    expect(
+      [...document.querySelectorAll<HTMLInputElement>('[placeholder="my-first-post"]')].every(
+        (input) => input.readOnly,
+      ),
+    ).toBe(true);
   });
 });

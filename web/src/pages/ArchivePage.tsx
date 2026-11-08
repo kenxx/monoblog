@@ -38,19 +38,14 @@ export function ArchivePage({
                 .sort((a, b) => b.localeCompare(a))
                 .map((month) => (
                   <div key={month} className="mb-4">
-                    <h3 className="mb-2 text-sm font-semibold text-neutral-500">
-                      {month} 月
-                    </h3>
+                    <h3 className="mb-2 text-sm font-semibold text-neutral-500">{month} 月</h3>
                     <ul className="space-y-2 border-l-2 border-neutral-200 pl-4 dark:border-neutral-800">
                       {years
                         .get(year)!
                         .get(month)!
                         .map((p) => (
                           <li key={p.id} className="flex items-baseline gap-3">
-                            <time
-                              dateTime={p.publishedAt ?? ''}
-                              className="shrink-0 text-sm text-neutral-500"
-                            >
+                            <time dateTime={p.publishedAt ?? ''} className="shrink-0 text-sm text-neutral-500">
                               {formatDate(p.publishedAt)}
                             </time>
                             <a

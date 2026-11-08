@@ -10,7 +10,8 @@ import { renderMarkdownFull } from './markdown.js';
 
 describe('自有 Markdown 发布语法', () => {
   it('元信息不会进入正文、TOC 或标题，正文仍按 Markdown 渲染', async () => {
-    const md = '<metadata>\ntitle: hidden title\nsummary: |\n  SECRET SUMMARY\ncover: /secret.png\nunknown: "<img src=/metadata-only.png>"\n</metadata>\n# Visible\n\n正文';
+    const md =
+      '<metadata>\ntitle: hidden title\nsummary: |\n  SECRET SUMMARY\ncover: /secret.png\nunknown: "<img src=/metadata-only.png>"\n</metadata>\n# Visible\n\n正文';
     const rendered = await renderMarkdownFull(md);
     expect(rendered.html).toContain('正文');
     expect(rendered.html).not.toMatch(/metadata|SECRET|hidden title|secret\.png/);
@@ -22,7 +23,9 @@ describe('自有 Markdown 发布语法', () => {
   });
 
   it('颜色支持粗体、链接、嵌套与安全 CSS 值', async () => {
-    const rendered = await renderMarkdownFull('<color=red>**红色** [链接](/safe/) <color=#09a>内层</color></color>\n\n<color=rgba(1, 2, 3, 0.5)>半透明</color>');
+    const rendered = await renderMarkdownFull(
+      '<color=red>**红色** [链接](/safe/) <color=#09a>内层</color></color>\n\n<color=rgba(1, 2, 3, 0.5)>半透明</color>',
+    );
     const fragment = JSDOM.fragment(rendered.html);
     expect(fragment.querySelector('span[style="color:red"] strong')?.textContent).toBe('红色');
     expect(fragment.querySelector('span[style="color:red"] a')?.getAttribute('href')).toBe('/safe/');
@@ -32,19 +35,29 @@ describe('自有 Markdown 发布语法', () => {
 
   it('颜色与标准 inline Markdown 可共享往返序列化', async () => {
     const source = '<color=red>**bold** and *italic* [link](/safe)</color>';
-    const result = String(await unified().use(remarkParse).use(remarkGfm).use(remarkColor)
-      .use(remarkStringify).process(source));
+    const result = String(
+      await unified().use(remarkParse).use(remarkGfm).use(remarkColor).use(remarkStringify).process(source),
+    );
     expect(result.trim()).toBe(source);
     expect((await renderMarkdownFull(result)).html).toContain('style="color:red"');
   });
 
-  it.each(['red;position:fixed', 'url(javascript:alert(1))', 'var(--evil)', 'rgb(256, 0, 0)',
-    'rgba(0, 0, 0, 2)', '#12345', 'red\nbackground:blue'])('拒绝不安全或非法颜色 %s', (color) => {
+  it.each([
+    'red;position:fixed',
+    'url(javascript:alert(1))',
+    'var(--evil)',
+    'rgb(256, 0, 0)',
+    'rgba(0, 0, 0, 2)',
+    '#12345',
+    'red\nbackground:blue',
+  ])('拒绝不安全或非法颜色 %s', (color) => {
     expect(normalizeColor(color)).toBeNull();
   });
 
   it('非法颜色和未闭合标记保留文字，不能引入 CSS', async () => {
-    const rendered = await renderMarkdownFull('<color=red;background:url(javascript:alert(1))>safe</color>\n\n<color=red>unclosed');
+    const rendered = await renderMarkdownFull(
+      '<color=red;background:url(javascript:alert(1))>safe</color>\n\n<color=red>unclosed',
+    );
     const fragment = JSDOM.fragment(rendered.html);
     expect(fragment.querySelector('[style]')).toBeNull();
     expect(fragment.textContent).toContain('<color=red;background:url(javascript:alert(1))>safe</color>');
@@ -53,7 +66,9 @@ describe('自有 Markdown 发布语法', () => {
   });
 
   it('颜色、metadata 和数学示例在代码中保持原文字', async () => {
-    const rendered = await renderMarkdownFull('`<color=red>x</color>` `$x^2$`\n\n```text\n<metadata>\ntitle: example\n</metadata>\n<color=red>x</color>\n$$x^2$$\n```');
+    const rendered = await renderMarkdownFull(
+      '`<color=red>x</color>` `$x^2$`\n\n```text\n<metadata>\ntitle: example\n</metadata>\n<color=red>x</color>\n$$x^2$$\n```',
+    );
     const fragment = JSDOM.fragment(rendered.html);
     expect(fragment.querySelector('span[style]')).toBeNull();
     expect(fragment.querySelector('.katex')).toBeNull();
@@ -90,7 +105,9 @@ describe('自有 Markdown 发布语法', () => {
   });
 
   it('用户元信息、颜色、公式和代码示例可在同一文章中发布', async () => {
-    const rendered = await renderMarkdownFull('<metadata>\ntitle: 笔记\nslug: bi-ji\nsummary: |\n  简短摘要\ncategory: #notes\ntags: math, code\ncustom: preserved\n</metadata>\n\n# 正文\n\n<color=rgb(30, 40, 50)>**重要** $x^2$</color>\n\n```text\n<color=red>示例</color>\n```');
+    const rendered = await renderMarkdownFull(
+      '<metadata>\ntitle: 笔记\nslug: bi-ji\nsummary: |\n  简短摘要\ncategory: #notes\ntags: math, code\ncustom: preserved\n</metadata>\n\n# 正文\n\n<color=rgb(30, 40, 50)>**重要** $x^2$</color>\n\n```text\n<color=red>示例</color>\n```',
+    );
     const fragment = JSDOM.fragment(rendered.html);
     const colored = fragment.querySelector('span[style="color:rgb(30, 40, 50)"]');
     expect(colored?.querySelector('strong')?.textContent).toBe('重要');
@@ -112,7 +129,9 @@ describe('自有 Markdown 发布语法', () => {
   });
 
   it('公式不允许不安全链接和作者提供的 HTML 样式', async () => {
-    const rendered = await renderMarkdownFull('$\\href{javascript:alert(1)}{x}$\n\n$\\htmlStyle{background:url(javascript:alert(1))}{x}$');
+    const rendered = await renderMarkdownFull(
+      '$\\href{javascript:alert(1)}{x}$\n\n$\\htmlStyle{background:url(javascript:alert(1))}{x}$',
+    );
     const fragment = JSDOM.fragment(rendered.html);
     expect(fragment.querySelector('a')).toBeNull();
     expect(rendered.html).not.toContain('style="background:');

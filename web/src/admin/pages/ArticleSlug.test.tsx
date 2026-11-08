@@ -9,23 +9,46 @@ import { readMetadata } from '../../lib/markdown-metadata';
 import { ArticleEditPage } from './ArticleEdit';
 
 const mocks = vi.hoisted(() => ({
-  getPost: vi.fn(), createPost: vi.fn(), updatePost: vi.fn(), publishPost: vi.fn(),
-  unpublishPost: vi.fn(), triggerBuild: vi.fn(), previewSlug: vi.fn(),
-  listCategories: vi.fn(), listTags: vi.fn(), getSettings: vi.fn(), createTag: vi.fn(),
+  getPost: vi.fn(),
+  createPost: vi.fn(),
+  updatePost: vi.fn(),
+  publishPost: vi.fn(),
+  unpublishPost: vi.fn(),
+  triggerBuild: vi.fn(),
+  previewSlug: vi.fn(),
+  listCategories: vi.fn(),
+  listTags: vi.fn(),
+  getSettings: vi.fn(),
+  createTag: vi.fn(),
 }));
 vi.mock('../api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/client')>();
   return { ...actual, adminApi: { ...actual.adminApi, ...mocks } };
 });
 vi.mock('../components/MarkdownEditor', () => ({
-  MarkdownEditor: ({ value, metadataEditor }: { value: string; metadataEditor: ReactNode }) =>
-    <div data-editor>{metadataEditor}<div data-content>{readMetadata(value).body}</div></div>,
+  MarkdownEditor: ({ value, metadataEditor }: { value: string; metadataEditor: ReactNode }) => (
+    <div data-editor>
+      {metadataEditor}
+      <div data-content>{readMetadata(value).body}</div>
+    </div>
+  ),
 }));
 
 const post: PostDto = {
-  id: 9, title: 'Existing draft', slug: 'original', content_md: '正文', summary: '', category_id: null,
-  status: 'draft', is_page: false, nav_order: 0, comments_enabled: false, published_at: null,
-  created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z', tags: [],
+  id: 9,
+  title: 'Existing draft',
+  slug: 'original',
+  content_md: '正文',
+  summary: '',
+  category_id: null,
+  status: 'draft',
+  is_page: false,
+  nav_order: 0,
+  comments_enabled: false,
+  published_at: null,
+  created_at: '2026-10-01T00:00:00Z',
+  updated_at: '2026-10-01T00:00:00Z',
+  tags: [],
 };
 let storedPost: PostDto;
 function loadPost(value: PostDto) {
@@ -33,8 +56,13 @@ function loadPost(value: PostDto) {
   mocks.getPost.mockImplementation(async () => ({ ...storedPost }));
 }
 function createPost(input: PostInput, canonical = 'original') {
-  storedPost = { ...post, ...input, slug: canonical, tags: [],
-    published_at: input.status === 'published' ? '2026-10-01T00:00:00Z' : null };
+  storedPost = {
+    ...post,
+    ...input,
+    slug: canonical,
+    tags: [],
+    published_at: input.status === 'published' ? '2026-10-01T00:00:00Z' : null,
+  };
   return { ...storedPost };
 }
 function updatePost(_id: number, input: PostPatch) {
@@ -52,10 +80,17 @@ beforeEach(() => {
   mocks.createPost.mockImplementation(async (input: PostInput) => createPost(input));
   mocks.updatePost.mockImplementation(async (id: number, input: PostPatch) => updatePost(id, input));
   mocks.publishPost.mockImplementation(async () => {
-    storedPost = { ...storedPost, status: 'published', published_at: storedPost.published_at ?? '2026-10-01T00:00:00Z' };
+    storedPost = {
+      ...storedPost,
+      status: 'published',
+      published_at: storedPost.published_at ?? '2026-10-01T00:00:00Z',
+    };
     return { ...storedPost };
   });
-  mocks.unpublishPost.mockImplementation(async () => { storedPost = { ...storedPost, status: 'draft' }; return { ...storedPost }; });
+  mocks.unpublishPost.mockImplementation(async () => {
+    storedPost = { ...storedPost, status: 'draft' };
+    return { ...storedPost };
+  });
   mocks.triggerBuild.mockResolvedValue({ ok: true });
   mocks.previewSlug.mockResolvedValue({ slug: 'zhong-wen-biao-ti' });
   mocks.listCategories.mockResolvedValue({ categories: [] });
@@ -69,11 +104,14 @@ afterEach(async () => {
 });
 
 async function render(path = '/articles/new') {
-  const router = createMemoryRouter([
-    { path: '/articles/new', element: <ArticleEditPage /> },
-    { path: '/articles/:id', element: <ArticleEditPage /> },
-    { path: '/articles', element: <p>文章列表</p> },
-  ], { initialEntries: [path] });
+  const router = createMemoryRouter(
+    [
+      { path: '/articles/new', element: <ArticleEditPage /> },
+      { path: '/articles/:id', element: <ArticleEditPage /> },
+      { path: '/articles', element: <p>文章列表</p> },
+    ],
+    { initialEntries: [path] },
+  );
   await act(() => root.render(<RouterProvider router={router} />));
   await act(() => document.querySelector<HTMLButtonElement>('[aria-label="打开文章设置"]')!.click());
   return router;
@@ -95,8 +133,9 @@ async function slug(value: string) {
   await change('[placeholder="my-first-post"]', value);
 }
 function button(label: string) {
-  return [...document.querySelectorAll('button')].find((item) =>
-    (item.getAttribute('aria-label') ?? item.textContent) === label);
+  return [...document.querySelectorAll('button')].find(
+    (item) => (item.getAttribute('aria-label') ?? item.textContent) === label,
+  );
 }
 async function click(label: string) {
   await act(() => button(label)!.click());
@@ -108,7 +147,9 @@ async function previewCalls(count: number) {
 }
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => { resolve = done; });
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
   return { promise, resolve };
 }
 
@@ -123,8 +164,10 @@ describe('文章 slug 生成与异步竞态', () => {
     expect(generate.title).toBe('自动生成');
     expect(generate.textContent).toBe('');
     expect(generate.querySelector('svg')).not.toBeNull();
-    expect([...document.querySelectorAll<HTMLLabelElement>('aside label')]
-      .find((label) => label.control === slugInput())?.textContent).toContain('slug');
+    expect(
+      [...document.querySelectorAll<HTMLLabelElement>('aside label')].find((label) => label.control === slugInput())
+        ?.textContent,
+    ).toContain('slug');
   });
 
   it('中文标题经后端预览转成拼音，预览完成不清除未保存状态', async () => {
@@ -196,8 +239,13 @@ describe('文章 slug 生成与异步竞态', () => {
   it('保存后的实际冲突后缀不会被迟到预览覆盖，发布期间链接已锁定', async () => {
     const preview = deferred<{ slug: string }>();
     const publication = deferred<{ ok: boolean }>();
-    const published: PostDto = { ...post, title: '中文标题', slug: 'zhong-wen-biao-ti-2',
-      status: 'published', published_at: '2026-10-01T00:00:00Z' };
+    const published: PostDto = {
+      ...post,
+      title: '中文标题',
+      slug: 'zhong-wen-biao-ti-2',
+      status: 'published',
+      published_at: '2026-10-01T00:00:00Z',
+    };
     mocks.previewSlug.mockReturnValueOnce(preview.promise);
     mocks.createPost.mockImplementation(async (input: PostInput) => createPost(input, published.slug));
     loadPost(published);
@@ -209,7 +257,10 @@ describe('文章 slug 生成与异步竞态', () => {
     expect(mocks.createPost.mock.calls[0][0].slug).toBeUndefined();
     expect(slugInput().value).toBe('zhong-wen-biao-ti-2');
     expect(slugInput().readOnly).toBe(true);
-    expect(mocks.updatePost).toHaveBeenCalledExactlyOnceWith(9, expect.objectContaining({ content_md: expect.any(String) }));
+    expect(mocks.updatePost).toHaveBeenCalledExactlyOnceWith(
+      9,
+      expect.objectContaining({ content_md: expect.any(String) }),
+    );
     expect(readMetadata(mocks.updatePost.mock.calls[0][1].content_md).metadata?.slug).toBe('zhong-wen-biao-ti-2');
     await act(() => preview.resolve({ slug: 'zhong-wen-biao-ti' }));
     expect(slugInput().value).toBe('zhong-wen-biao-ti-2');
@@ -231,7 +282,9 @@ describe('文章 slug 生成与异步竞态', () => {
   it('已有草稿点击自动生成后立即保存，传标题给后端而非旧 slug', async () => {
     const draft = { ...post, title: '中文标题' };
     loadPost(draft);
-    mocks.updatePost.mockImplementation(async (id: number, input: PostPatch) => updatePost(id, { ...input, slug: 'zhong-wen-biao-ti' }));
+    mocks.updatePost.mockImplementation(async (id: number, input: PostPatch) =>
+      updatePost(id, { ...input, slug: 'zhong-wen-biao-ti' }),
+    );
     await render('/articles/9');
     expect(slugInput().value).toBe('original');
     await click('自动生成');
@@ -249,7 +302,10 @@ describe('文章 slug 生成与异步竞态', () => {
     await title('新的中文标题');
     expect(slugInput().value).toBe('original');
     await click('保存草稿');
-    expect(mocks.updatePost).toHaveBeenCalledWith(9, expect.objectContaining({ slug: 'original', title: '新的中文标题' }));
+    expect(mocks.updatePost).toHaveBeenCalledWith(
+      9,
+      expect.objectContaining({ slug: 'original', title: '新的中文标题' }),
+    );
     expect(mocks.previewSlug).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,13 @@
-export interface InlineSyntaxRange { from: number; to: number }
+export interface InlineSyntaxRange {
+  from: number;
+  to: number;
+}
 
 /** The entire unfinished code run is opaque, including shorter ticks within it. */
-export function unfinishedCodeRanges(source: string, protectedRanges: readonly InlineSyntaxRange[] = []): InlineSyntaxRange[] {
+export function unfinishedCodeRanges(
+  source: string,
+  protectedRanges: readonly InlineSyntaxRange[] = [],
+): InlineSyntaxRange[] {
   let opening: { from: number; size: number } | null = null;
   for (const match of source.matchAll(/`+/g)) {
     let slashes = 0;

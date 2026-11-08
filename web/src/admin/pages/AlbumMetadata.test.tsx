@@ -9,8 +9,12 @@ import { AlbumsPage } from './Albums';
 import { AlbumDetailPage } from './AlbumDetail';
 
 const mocks = vi.hoisted(() => ({
-  listAlbums: vi.fn(), listPhotos: vi.fn(), createAlbum: vi.fn(), updateAlbum: vi.fn(),
-  getArticleGallery: vi.fn(), upload: vi.fn(),
+  listAlbums: vi.fn(),
+  listPhotos: vi.fn(),
+  createAlbum: vi.fn(),
+  updateAlbum: vi.fn(),
+  getArticleGallery: vi.fn(),
+  upload: vi.fn(),
 }));
 vi.mock('../api/client', async (original) => {
   const actual = await original<typeof import('../api/client')>();
@@ -21,8 +25,15 @@ vi.mock('../lib/upload', () => ({ uploadAlbumPhoto: mocks.upload, S3_NOT_CONFIGU
 let root: ReturnType<typeof createRoot>;
 let albums: AlbumDto[];
 const album = (): AlbumDto => ({
-  id: 1, name: '城市漫步', description: '记录街巷与建筑', slug: 'city', cover_url: null,
-  cover_photo_id: null, photo_count: 0, created_at: '', updated_at: '',
+  id: 1,
+  name: '城市漫步',
+  description: '记录街巷与建筑',
+  slug: 'city',
+  cover_url: null,
+  cover_photo_id: null,
+  photo_count: 0,
+  created_at: '',
+  updated_at: '',
 });
 
 beforeEach(() => {
@@ -33,7 +44,12 @@ beforeEach(() => {
   albums = [album()];
   mocks.listAlbums.mockImplementation(async () => ({ albums: albums.map((item) => ({ ...item })) }));
   mocks.listPhotos.mockResolvedValue({ photos: [] });
-  mocks.getArticleGallery.mockResolvedValue({ name: '文章相册', description: '自动收集已发布文章的图片', enabled: false, posts: [] });
+  mocks.getArticleGallery.mockResolvedValue({
+    name: '文章相册',
+    description: '自动收集已发布文章的图片',
+    enabled: false,
+    posts: [],
+  });
   mocks.createAlbum.mockImplementation(async (input: { name: string; description: string }) => {
     const created = { ...album(), ...input, id: 2, slug: 'new-album' };
     albums.push(created);
@@ -45,7 +61,10 @@ beforeEach(() => {
     return { ...current };
   });
 });
-afterEach(async () => { await act(() => root.unmount()); vi.restoreAllMocks(); });
+afterEach(async () => {
+  await act(() => root.unmount());
+  vi.restoreAllMocks();
+});
 
 async function render(element: ReactNode, path = '/') {
   const router = createMemoryRouter([{ path: '/:id?', element }], { initialEntries: [path] });
@@ -57,24 +76,39 @@ function dialog() {
 function button(label: string, scope: ParentNode = document) {
   return [...scope.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent === label)!;
 }
-async function click(label: string, scope: ParentNode = document) { await act(() => button(label, scope).click()); }
+async function click(label: string, scope: ParentNode = document) {
+  await act(() => button(label, scope).click());
+}
 async function edit(control: HTMLInputElement | HTMLTextAreaElement, value: string) {
   await act(() => {
-    const prototype = control instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const prototype =
+      control instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(control, value);
     control.dispatchEvent(new Event('input', { bubbles: true }));
   });
 }
-function fields() { return { name: dialog()!.querySelector<HTMLInputElement>('input')!, description: dialog()!.querySelector('textarea')! }; }
-function card() { return document.querySelector<HTMLAnchorElement>('a[href="/albums/1"]')!.closest('li')!; }
+function fields() {
+  return {
+    name: dialog()!.querySelector<HTMLInputElement>('input')!,
+    description: dialog()!.querySelector('textarea')!,
+  };
+}
+function card() {
+  return document.querySelector<HTMLAnchorElement>('a[href="/albums/1"]')!.closest('li')!;
+}
 function visibleNames() {
   return [...document.querySelectorAll<HTMLAnchorElement>('a[href^="/albums/"]')]
-    .filter((link) => !link.closest('[hidden]')).map((link) => link.textContent).join(' ');
+    .filter((link) => !link.closest('[hidden]'))
+    .map((link) => link.textContent)
+    .join(' ');
 }
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail; });
+  const promise = new Promise<T>((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
   return { promise, resolve, reject };
 }
 async function dismissWhileBusy() {
@@ -96,7 +130,10 @@ describe('普通相册名称与描述', () => {
     await edit(controls.name, '  旅途  ');
     await edit(controls.description, '  山野\n与湖泊  ');
     const submit = button('创建相册', dialog());
-    await act(() => { submit.click(); submit.click(); });
+    await act(() => {
+      submit.click();
+      submit.click();
+    });
     expect(mocks.createAlbum).toHaveBeenCalledExactlyOnceWith({ name: '旅途', description: '山野\n与湖泊' });
     expect(controls.description.closest('fieldset')!.disabled).toBe(true);
     expect(controls.description.value).toBe('  山野\n与湖泊  ');
@@ -128,14 +165,20 @@ describe('普通相册名称与描述', () => {
     mocks.updateAlbum.mockReturnValueOnce(saving.promise);
     await render(location === 'cards' ? <AlbumsPage /> : <AlbumDetailPage />, location === 'cards' ? '/' : '/1');
     const trigger = button('编辑信息', location === 'cards' ? card() : document);
-    await act(() => { trigger.focus(); trigger.click(); });
+    await act(() => {
+      trigger.focus();
+      trigger.click();
+    });
     const controls = fields();
     expect(controls.name.value).toBe('城市漫步');
     expect(controls.description.value).toBe('记录街巷与建筑');
     await edit(controls.name, '新的相册名');
     await edit(controls.description, '新的介绍');
     const submit = button('保存信息', dialog());
-    await act(() => { submit.click(); submit.click(); });
+    await act(() => {
+      submit.click();
+      submit.click();
+    });
     expect(mocks.updateAlbum).toHaveBeenCalledExactlyOnceWith(1, { name: '新的相册名', description: '新的介绍' });
     expect(controls.description.closest('fieldset')!.disabled).toBe(true);
     await dismissWhileBusy();
@@ -150,10 +193,12 @@ describe('普通相册名称与描述', () => {
     expect(mocks.updateAlbum).toHaveBeenLastCalledWith(1, { name: '新的相册名', description: '' });
     expect(dialog()).toBeUndefined();
     expect(document.activeElement).toBe(trigger);
-    expect(document.querySelector('header')!.textContent + (location === 'cards' ? card().textContent : ''))
-      .toContain('新的相册名');
-    expect(location === 'cards' ? card().textContent : document.querySelector('header')!.textContent)
-      .not.toContain('记录街巷与建筑');
+    expect(document.querySelector('header')!.textContent + (location === 'cards' ? card().textContent : '')).toContain(
+      '新的相册名',
+    );
+    expect(location === 'cards' ? card().textContent : document.querySelector('header')!.textContent).not.toContain(
+      '记录街巷与建筑',
+    );
     await click('编辑信息', location === 'cards' ? card() : document);
     expect(fields().description.value).toBe('');
   });

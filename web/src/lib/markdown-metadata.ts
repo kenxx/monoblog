@@ -39,8 +39,10 @@ function normalizeField(key: string, value: unknown): unknown {
 
 function parseHeader(source: string) {
   // 写作语法允许 category: #slug。只处理顶层字段，保留其它 YAML 注释与多行摘要。
-  const yaml = source.replace(/^(category:[ \t]+)(#[^\s#]+)([ \t]*(?:#[^\r\n]*)?)(\r?)$/gm,
-    (_line, key: string, slug: string, comment: string, cr: string) => `${key}${JSON.stringify(slug)}${comment}${cr}`);
+  const yaml = source.replace(
+    /^(category:[ \t]+)(#[^\s#]+)([ \t]*(?:#[^\r\n]*)?)(\r?)$/gm,
+    (_line, key: string, slug: string, comment: string, cr: string) => `${key}${JSON.stringify(slug)}${comment}${cr}`,
+  );
   const doc = parseDocument(yaml, { uniqueKeys: true, prettyErrors: false, strict: true });
   if (doc.errors.length) throw new Error(`元信息 YAML 无效：${doc.errors[0].message}`);
   if (doc.warnings.length) throw new Error(`元信息 YAML 无效：${doc.warnings[0].message}`);
@@ -65,7 +67,10 @@ function parseHeader(source: string) {
       const key = pair.key.value;
       const value = values?.[key];
       Object.defineProperty(metadata, key, {
-        value: normalizeField(key, value), enumerable: true, configurable: true, writable: true,
+        value: normalizeField(key, value),
+        enumerable: true,
+        configurable: true,
+        writable: true,
       });
     }
   }
@@ -94,15 +99,27 @@ export function readMetadata(md: string): MetadataReadResult {
     const header = locateHeader(md);
     if (!header) return { body: md, prefix: '', hasMetadata: false };
     try {
-      return { body: header.body, prefix: header.prefix, hasMetadata: true,
-        metadata: parseHeader(header.yaml).metadata };
+      return {
+        body: header.body,
+        prefix: header.prefix,
+        hasMetadata: true,
+        metadata: parseHeader(header.yaml).metadata,
+      };
     } catch (error) {
-      return { body: header.body, prefix: header.prefix, hasMetadata: true,
-        error: error instanceof Error ? error.message : '元信息 YAML 无效' };
+      return {
+        body: header.body,
+        prefix: header.prefix,
+        hasMetadata: true,
+        error: error instanceof Error ? error.message : '元信息 YAML 无效',
+      };
     }
   } catch (error) {
-    return { body: '', prefix: md, hasMetadata: true,
-      error: error instanceof Error ? error.message : '元信息 YAML 无效' };
+    return {
+      body: '',
+      prefix: md,
+      hasMetadata: true,
+      error: error instanceof Error ? error.message : '元信息 YAML 无效',
+    };
   }
 }
 
@@ -117,7 +134,7 @@ export function writeMetadata(md: string, patch: Record<string, unknown>): strin
     } else {
       const normalized = normalizeField(key, value);
       // CSV 是常见格式；带逗号的标签名用 YAML 列表，避免往返时拆成两个标签。
-      const tags = key === 'tags' ? normalized as string[] : null;
+      const tags = key === 'tags' ? (normalized as string[]) : null;
       doc.set(key, tags && !tags.some((tag) => tag.includes(',')) ? tags.join(', ') : normalized);
     }
   }

@@ -7,9 +7,7 @@ describe('normalizeComments', () => {
     const out = normalizeComments([
       { id: 1, author_name: '阿明', content: '写得好', created_at: '2026-10-01T10:00:00Z' },
     ]);
-    expect(out).toEqual([
-      { id: 1, authorName: '阿明', content: '写得好', createdAt: '2026-10-01T10:00:00Z' },
-    ]);
+    expect(out).toEqual([{ id: 1, authorName: '阿明', content: '写得好', createdAt: '2026-10-01T10:00:00Z' }]);
   });
   it('{comments:[...]} 包裹与驼峰字段', () => {
     const out = normalizeComments({
@@ -29,8 +27,7 @@ describe('normalizeComments', () => {
 
 describe('评论岛启动', () => {
   beforeEach(() => {
-    document.body.innerHTML =
-      '<section data-comments data-slug="hello" data-api-base="/api"></section>';
+    document.body.innerHTML = '<section data-comments data-slug="hello" data-api-base="/api"></section>';
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -41,9 +38,7 @@ describe('评论岛启动', () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => [
-        { id: 1, author_name: '<img src=x>', content: '<b>加粗</b>', created_at: '' },
-      ],
+      json: async () => [{ id: 1, author_name: '<img src=x>', content: '<b>加粗</b>', created_at: '' }],
     });
     vi.stubGlobal('fetch', fetchMock);
     initComments(document);
@@ -59,10 +54,7 @@ describe('评论岛启动', () => {
   });
 
   it('服务端 404 时整个评论区不上屏', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({ ok: false, status: 404, json: async () => ({}) }),
-    );
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404, json: async () => ({}) }));
     initComments(document);
     await vi.waitFor(() => {
       expect(document.querySelector('[data-comments]')).toBeNull();
@@ -80,9 +72,15 @@ describe('评论岛启动', () => {
 
   it('阻止重复提交，保留提交期间新输入的评论', async () => {
     let finish!: (response: { ok: boolean; status: number }) => void;
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => [] })
-      .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
     vi.stubGlobal('fetch', fetchMock);
     initComments(document);
     const name = document.querySelector<HTMLInputElement>('input[name="author_name"]')!;
@@ -95,7 +93,9 @@ describe('评论岛启动', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2); // 一次加载，一次提交
     content.value = '第二条';
     finish({ ok: true, status: 201 });
-    await vi.waitFor(() => expect(document.querySelector('[data-comments-status]')?.textContent).toBe('已提交，审核后展示'));
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-comments-status]')?.textContent).toBe('已提交，审核后展示'),
+    );
     expect(content.value).toBe('第二条');
   });
 
@@ -124,13 +124,11 @@ describe('评论岛启动', () => {
     const content = document.querySelector<HTMLTextAreaElement>('textarea[name="content"]')!;
     name.value = '阿明';
     content.value = '说得好';
-    document.querySelector('form.comments-form')!.dispatchEvent(
-      new Event('submit', { bubbles: true, cancelable: true }),
-    );
+    document
+      .querySelector('form.comments-form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await vi.waitFor(() => {
-      expect(document.querySelector('[data-comments-status]')?.textContent).toBe(
-        '已提交，审核后展示',
-      );
+      expect(document.querySelector('[data-comments-status]')?.textContent).toBe('已提交，审核后展示');
     });
     expect(content.value).toBe('');
     expect(fetchMock.mock.calls[1][1].body).toContain('"author_name":"阿明"');

@@ -4,15 +4,27 @@ import type { Node as EditorNode } from 'prosemirror-model';
 import { MarkdownDocument } from './codec';
 import { editorSchema as schema } from './schema';
 
-function paragraph(text = '') { return schema.nodes.paragraph.create(null, text ? schema.text(text) : null); }
+function paragraph(text = '') {
+  return schema.nodes.paragraph.create(null, text ? schema.text(text) : null);
+}
 function item(content: string | EditorNode[], checked: boolean | null = null) {
   return schema.nodes.list_item.create({ checked }, typeof content === 'string' ? paragraph(content) : content);
 }
-function bullet(...items: EditorNode[]) { return schema.nodes.bullet_list.create(null, items); }
-function ordered(start: number, ...items: EditorNode[]) { return schema.nodes.ordered_list.create({ start }, items); }
-function doc(...blocks: EditorNode[]) { return schema.nodes.doc.create(null, blocks); }
-function generated(document: EditorNode) { return new MarkdownDocument('').serialize(document); }
-function roundtrip(document: EditorNode) { return new MarkdownDocument(generated(document)).doc; }
+function bullet(...items: EditorNode[]) {
+  return schema.nodes.bullet_list.create(null, items);
+}
+function ordered(start: number, ...items: EditorNode[]) {
+  return schema.nodes.ordered_list.create({ start }, items);
+}
+function doc(...blocks: EditorNode[]) {
+  return schema.nodes.doc.create(null, blocks);
+}
+function generated(document: EditorNode) {
+  return new MarkdownDocument('').serialize(document);
+}
+function roundtrip(document: EditorNode) {
+  return new MarkdownDocument(generated(document)).doc;
+}
 function edit(source: string, original: string, text: string) {
   const codec = new MarkdownDocument(source);
   let position = -1;
@@ -27,7 +39,9 @@ function edit(source: string, original: string, text: string) {
 
 describe('编辑器生成的紧凑列表', () => {
   it('新无序列表相邻项只换行，嵌套列表紧邻父项与兄弟项', () => {
-    const document = doc(bullet(item([paragraph('parent'), bullet(item('child one'), item('child two'))]), item('sibling')));
+    const document = doc(
+      bullet(item([paragraph('parent'), bullet(item('child one'), item('child two'))]), item('sibling')),
+    );
     expect(generated(document)).toBe('- parent\n  - child one\n  - child two\n- sibling');
     expect(roundtrip(document).eq(document)).toBe(true);
   });
@@ -41,24 +55,44 @@ describe('编辑器生成的紧凑列表', () => {
   });
 
   it('多层混合有序、无序、任务项保留起始数字及 checked 属性', () => {
-    const document = doc(bullet(item([
-      paragraph('parent'), ordered(3, item([
-        paragraph('numbered'), bullet(item('checked', true), item('waiting', false)),
-      ]), item('numbered sibling')),
-    ]), item('outer sibling')));
+    const document = doc(
+      bullet(
+        item([
+          paragraph('parent'),
+          ordered(
+            3,
+            item([paragraph('numbered'), bullet(item('checked', true), item('waiting', false))]),
+            item('numbered sibling'),
+          ),
+        ]),
+        item('outer sibling'),
+      ),
+    );
     const output = generated(document);
     expect(output).toMatch(/^- parent\n\n  3\. numbered/);
     expect(output).not.toMatch(/checked\n\s*\n/);
-    expect(output).toContain('3. numbered'); expect(output).toContain('4. numbered sibling');
-    expect(output).toContain('[x] checked'); expect(output).toContain('[ ] waiting');
+    expect(output).toContain('3. numbered');
+    expect(output).toContain('4. numbered sibling');
+    expect(output).toContain('[x] checked');
+    expect(output).toContain('[ ] waiting');
     expect(roundtrip(document).toJSON()).toEqual(document.toJSON());
   });
 
   it('嵌套列表后的父项段落与相邻引用保持独立，不成为子项或引用续行', () => {
     const quoted = (text: string) => schema.nodes.blockquote.create(null, paragraph(text));
-    const document = doc(bullet(item([
-      paragraph('parent'), bullet(item('nested')), paragraph('parent again'), quoted('one'), quoted('two'), paragraph('after quote'),
-    ]), item('sibling')));
+    const document = doc(
+      bullet(
+        item([
+          paragraph('parent'),
+          bullet(item('nested')),
+          paragraph('parent again'),
+          quoted('one'),
+          quoted('two'),
+          paragraph('after quote'),
+        ]),
+        item('sibling'),
+      ),
+    );
     expect(roundtrip(document).eq(document)).toBe(true);
     const output = generated(document);
     expect(output).toContain('- nested\n\n  parent again');
@@ -72,8 +106,10 @@ describe('编辑器生成的紧凑列表', () => {
   });
 
   it.each(['bullet', 'ordered'])('新 %s 列表保留中间和末尾空续项，不增加项目间空行', (kind) => {
-    const list = kind === 'bullet' ? bullet(item('first'), item(''), item('third'), item(''))
-      : ordered(3, item('first'), item(''), item('third'), item(''));
+    const list =
+      kind === 'bullet'
+        ? bullet(item('first'), item(''), item('third'), item(''))
+        : ordered(3, item('first'), item(''), item('third'), item(''));
     const document = doc(list);
     const output = generated(document);
     expect(output).not.toContain('\n\n');
@@ -82,7 +118,12 @@ describe('编辑器生成的紧凑列表', () => {
   });
 
   it('同项多个段落保留必要空行，嵌套子列表和相邻项无需额外空行', () => {
-    const document = doc(bullet(item([paragraph('first paragraph'), paragraph('second paragraph'), bullet(item('nested'))]), item('next item')));
+    const document = doc(
+      bullet(
+        item([paragraph('first paragraph'), paragraph('second paragraph'), bullet(item('nested'))]),
+        item('next item'),
+      ),
+    );
     const output = generated(document);
     expect(output).toBe('- first paragraph\n\n  second paragraph\n  - nested\n- next item');
     expect(roundtrip(document).eq(document)).toBe(true);
@@ -96,7 +137,8 @@ describe('编辑器生成的紧凑列表', () => {
     const document = doc(bullet(item([paragraph('before'), code, quote, raw, paragraph('after')]), item('next')));
     const output = generated(document);
     expect(output).toContain('```js\n  console.log(1)\n  ```');
-    expect(output).toContain('  > quoted'); expect(output).toContain('<div>keep</div>');
+    expect(output).toContain('  > quoted');
+    expect(output).toContain('<div>keep</div>');
     expect(output).toContain('</div>\n\n  after');
     expect(roundtrip(document).toJSON()).toEqual(document.toJSON());
   });

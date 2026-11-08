@@ -42,10 +42,15 @@ export interface AiGenerateResult {
 
 export const aiApi = {
   getSettings: () => request<AiSettingsView>('/admin/ai/settings'),
-  saveSettings: (input: AiSettingsInput) => request<AiSettingsView>('/admin/ai/settings', {
-    method: 'PUT', body: JSON.stringify(input),
-  }),
-  generate: (input: AiGenerateInput, signal?: AbortSignal) => request<AiGenerateResult>('/admin/ai/generate', {
-    method: 'POST', body: JSON.stringify(input), signal,
-  }),
+  saveSettings: (input: AiSettingsInput) =>
+    request<AiSettingsView>('/admin/ai/settings', {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    }),
+  generate: (input: AiGenerateInput, signal?: AbortSignal) =>
+    request<AiGenerateResult>('/admin/ai/generate', {
+      method: 'POST',
+      body: JSON.stringify(input),
+      signal,
+    }),
 };

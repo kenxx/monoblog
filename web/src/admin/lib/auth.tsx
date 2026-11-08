@@ -74,26 +74,42 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     return (
       <div className="py-10 text-center text-sm">
         <p className="text-red-600">无法验证登录态，请检查网络后重试。</p>
-        <Btn variant="ghost" icon={<IconRefresh size={16} />} className="mt-2" onClick={() => void refresh()}>重试</Btn>
+        <Btn variant="ghost" icon={<IconRefresh size={16} />} className="mt-2" onClick={() => void refresh()}>
+          重试
+        </Btn>
       </div>
     );
   }
   if (status === 'guest' && !admitted.current) {
     return <Navigate to="/login" replace state={{ from }} />;
   }
-  return <>
-    {status === 'checking' && <p role="status" className="mb-3 text-sm text-neutral-500">正在验证登录态…</p>}
-    {status === 'error' && <div role="alert" className="mb-3 text-sm text-red-600">
-      无法验证登录态，请检查网络后重试。
-      <Btn size="sm" variant="ghost" icon={<IconRefresh size={16} />} onClick={() => void refresh()}>重试</Btn>
-    </div>}
-    {status === 'guest' && (
-      <p role="alert" className="mb-3 text-sm text-red-600">
-        登录已过期，请先保留未保存的内容，再<Link to="/login" state={{ from }} className="underline">重新登录</Link>。
-      </p>
-    )}
-    {children}
-  </>;
+  return (
+    <>
+      {status === 'checking' && (
+        <p role="status" className="mb-3 text-sm text-neutral-500">
+          正在验证登录态…
+        </p>
+      )}
+      {status === 'error' && (
+        <div role="alert" className="mb-3 text-sm text-red-600">
+          无法验证登录态，请检查网络后重试。
+          <Btn size="sm" variant="ghost" icon={<IconRefresh size={16} />} onClick={() => void refresh()}>
+            重试
+          </Btn>
+        </div>
+      )}
+      {status === 'guest' && (
+        <p role="alert" className="mb-3 text-sm text-red-600">
+          登录已过期，请先保留未保存的内容，再
+          <Link to="/login" state={{ from }} className="underline">
+            重新登录
+          </Link>
+          。
+        </p>
+      )}
+      {children}
+    </>
+  );
 }
 
 /** 先保护草稿，再清除会话；失败时恢复离开保护且保留页面。 */
@@ -107,7 +123,8 @@ export function useLogout() {
     if (busyRef.current) return;
     const release = guards ? guards.requestLeave() : () => {};
     if (!release) return;
-    busyRef.current = true; setBusy(true);
+    busyRef.current = true;
+    setBusy(true);
     try {
       await adminApi.logout();
       await refresh();
@@ -115,7 +132,9 @@ export function useLogout() {
     } catch (error) {
       window.alert(error instanceof Error ? error.message : '登出失败，请重试。');
     } finally {
-      release(); busyRef.current = false; setBusy(false);
+      release();
+      busyRef.current = false;
+      setBusy(false);
     }
   }
   return { logout, busy };

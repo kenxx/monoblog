@@ -36,7 +36,8 @@ describe('highlight editor codec', () => {
   });
 
   it('retains nested code, color, math, links, and untouched Mermaid after an edit', () => {
-    const source = 'old ==`code` <color=red>**red**</color> $x^2$ [link](/post/)==\n\n```mermaid\ngraph TD; A-->B;\n```\n';
+    const source =
+      'old ==`code` <color=red>**red**</color> $x^2$ [link](/post/)==\n\n```mermaid\ngraph TD; A-->B;\n```\n';
     const output = replace(new MarkdownDocument(source), 'old', 'new');
     const document = new MarkdownDocument(output);
     let codeMarks: string[] = [];
@@ -69,26 +70,37 @@ describe('highlight editor codec', () => {
     expect(document.serialize(next.doc)).toBe('~~删除~~');
   });
 
-  it.each([' 选中文字 ', '=选中文字=', '选中文字', ' **符号** '])('preserves highlighted selections with spaces and adjacent punctuation: %s', async (text) => {
-    const document = new MarkdownDocument('before');
-    const paragraph = schema.nodes.paragraph.create(null, schema.text(text, [schema.marks.highlight.create()]));
-    const changed = schema.nodes.doc.create(null, paragraph);
-    const output = document.serialize(changed);
-    const reparsed = new MarkdownDocument(output).doc;
-    expect(reparsed.textContent, output).toBe(text);
-    expect(reparsed.firstChild?.firstChild?.marks.map((mark) => mark.type.name), output).toContain('highlight');
-    expect((await renderMarkdownFull(output)).html, output).toContain('<mark>');
-  });
+  it.each([' 选中文字 ', '=选中文字=', '选中文字', ' **符号** '])(
+    'preserves highlighted selections with spaces and adjacent punctuation: %s',
+    async (text) => {
+      const document = new MarkdownDocument('before');
+      const paragraph = schema.nodes.paragraph.create(null, schema.text(text, [schema.marks.highlight.create()]));
+      const changed = schema.nodes.doc.create(null, paragraph);
+      const output = document.serialize(changed);
+      const reparsed = new MarkdownDocument(output).doc;
+      expect(reparsed.textContent, output).toBe(text);
+      expect(
+        reparsed.firstChild?.firstChild?.marks.map((mark) => mark.type.name),
+        output,
+      ).toContain('highlight');
+      expect((await renderMarkdownFull(output)).html, output).toContain('<mark>');
+    },
+  );
 
   it('literal equal characters adjoining a highlighted selection survive saving', () => {
     const document = new MarkdownDocument('old');
-    const paragraph = schema.nodes.paragraph.create(null, [schema.text('='),
-      schema.text('重点', [schema.marks.highlight.create()]), schema.text('=')]);
+    const paragraph = schema.nodes.paragraph.create(null, [
+      schema.text('='),
+      schema.text('重点', [schema.marks.highlight.create()]),
+      schema.text('='),
+    ]);
     const output = document.serialize(schema.nodes.doc.create(null, paragraph));
     const reparsed = new MarkdownDocument(output).doc;
     expect(reparsed.textContent, output).toBe('=重点=');
     const markedText: string[] = [];
-    reparsed.descendants((node) => { if (node.marks.some((mark) => mark.type.name === 'highlight')) markedText.push(node.text || ''); });
+    reparsed.descendants((node) => {
+      if (node.marks.some((mark) => mark.type.name === 'highlight')) markedText.push(node.text || '');
+    });
     expect(markedText, output).toEqual(['重点']);
   });
 });

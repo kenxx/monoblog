@@ -1,11 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type {
-  ContentAlbum,
-  ContentPage,
-  ContentPost,
-  SiteInfo,
-} from '../lib/content';
+import type { ContentAlbum, ContentPage, ContentPost, SiteInfo } from '../lib/content';
 import type { RenderedMarkdown } from '../lib/markdown';
 import { AlbumIndexPage, AlbumPage, PhotoPage } from './AlbumPages';
 import { ArchivePage } from './ArchivePage';
@@ -69,9 +64,7 @@ const rendered: RenderedMarkdown = {
 
 describe('Layout（导航与站点信息）', () => {
   it('标题/副标题/导航：首页 归档 相册 + 自定义页按 navOrder + RSS', () => {
-    const html = renderToStaticMarkup(
-      <HomePage site={site} navPages={navPages} posts={[]} page={1} totalPages={1} />,
-    );
+    const html = renderToStaticMarkup(<HomePage site={site} navPages={navPages} posts={[]} page={1} totalPages={1} />);
     expect(html).toContain('测试博客');
     expect(html).toContain('副标题');
     expect(html).toContain('href="/archive/"');
@@ -87,15 +80,19 @@ describe('HomePage', () => {
   it('slug 在链接中作为一个 URL 路径段编码', () => {
     const slug = '中文?草稿#1';
     const html = renderToStaticMarkup(
-      <HomePage site={site} navPages={[{ ...navPages[0], slug }]} posts={[{ ...post, slug }]} page={1} totalPages={1} />,
+      <HomePage
+        site={site}
+        navPages={[{ ...navPages[0], slug }]}
+        posts={[{ ...post, slug }]}
+        page={1}
+        totalPages={1}
+      />,
     );
     expect(html).toContain(`href="/posts/${encodeURIComponent(slug)}/"`);
     expect(html).toContain(`href="/pages/${encodeURIComponent(slug)}/"`);
   });
   it('文章列表与分页', () => {
-    const html = renderToStaticMarkup(
-      <HomePage site={site} navPages={[]} posts={[post]} page={2} totalPages={3} />,
-    );
+    const html = renderToStaticMarkup(<HomePage site={site} navPages={[]} posts={[post]} page={2} totalPages={3} />);
     expect(html).toContain('href="/posts/hello/"');
     expect(html).toContain('Hello');
     expect(html).toContain('2 / 3');
@@ -103,9 +100,7 @@ describe('HomePage', () => {
     expect(html).toContain('href="/page/3/"');
   });
   it('空列表提示', () => {
-    const html = renderToStaticMarkup(
-      <HomePage site={site} navPages={[]} posts={[]} page={1} totalPages={1} />,
-    );
+    const html = renderToStaticMarkup(<HomePage site={site} navPages={[]} posts={[]} page={1} totalPages={1} />);
     expect(html).toContain('还没有发布文章');
   });
 });
@@ -144,10 +139,7 @@ describe('ArchivePage', () => {
       <ArchivePage
         site={site}
         navPages={[]}
-        posts={[
-          post,
-          { ...post, id: 2, slug: 'old', title: '旧文', publishedAt: '2025-12-01T00:00:00Z' },
-        ]}
+        posts={[post, { ...post, id: 2, slug: 'old', title: '旧文', publishedAt: '2025-12-01T00:00:00Z' }]}
       />,
     );
     expect(html).toContain('>2026<');
@@ -159,7 +151,10 @@ describe('ArchivePage', () => {
 
 describe('TagPages / CategoryPages', () => {
   it('分类和标签详情保留相同的日期、编码链接和文章顺序', () => {
-    const posts = [{ ...post, slug: '中文?标题#1' }, { ...post, id: 2, title: '第二篇', publishedAt: null }];
+    const posts = [
+      { ...post, slug: '中文?标题#1' },
+      { ...post, id: 2, title: '第二篇', publishedAt: null },
+    ];
     const pages = [
       <TagPage site={site} navPages={[]} tag={post.tags[0]} posts={posts} />,
       <CategoryPage site={site} navPages={[]} category={post.category!} posts={posts} />,
@@ -167,7 +162,9 @@ describe('TagPages / CategoryPages', () => {
     for (const page of pages) {
       const html = renderToStaticMarkup(page);
       expect(html).toContain(`href="/posts/${encodeURIComponent(posts[0].slug)}/"`);
-      expect(html).toContain('<time dateTime="2026-10-01T00:00:00Z" class="shrink-0 text-sm text-neutral-500">2026-10-01</time>');
+      expect(html).toContain(
+        '<time dateTime="2026-10-01T00:00:00Z" class="shrink-0 text-sm text-neutral-500">2026-10-01</time>',
+      );
       expect(html).toContain('<time dateTime="" class="shrink-0 text-sm text-neutral-500"></time>');
       expect(html.indexOf('Hello')).toBeLessThan(html.indexOf('第二篇'));
     }
@@ -184,12 +181,7 @@ describe('TagPages / CategoryPages', () => {
     expect(index).toContain('href="/tags/rust/"');
     expect(index).toContain('×2');
     const detail = renderToStaticMarkup(
-      <TagPage
-        site={site}
-        navPages={[]}
-        tag={{ id: 1, name: 'rust', slug: 'rust' }}
-        posts={[post]}
-      />,
+      <TagPage site={site} navPages={[]} tag={{ id: 1, name: 'rust', slug: 'rust' }} posts={[post]} />,
     );
     expect(detail).toContain('href="/tags/"');
     expect(detail).toContain('Hello');
@@ -220,8 +212,14 @@ describe('文章与导航页目录', () => {
   it('保留各页可访问名称、标题层级、中文锚点编码和空目录行为', () => {
     const toc = [{ level: 2, id: '中文 标题#1', text: '章节' }];
     const pages = [
-      { label: '文章目录', page: <PostPage site={site} navPages={[]} post={post} rendered={{ ...rendered, toc }} apiBase="" /> },
-      { label: '页面目录', page: <CustomPage site={site} navPages={[]} page={navPages[0]} rendered={{ ...rendered, toc }} /> },
+      {
+        label: '文章目录',
+        page: <PostPage site={site} navPages={[]} post={post} rendered={{ ...rendered, toc }} apiBase="" />,
+      },
+      {
+        label: '页面目录',
+        page: <CustomPage site={site} navPages={[]} page={navPages[0]} rendered={{ ...rendered, toc }} />,
+      },
     ];
     for (const { label, page } of pages) {
       const html = renderToStaticMarkup(page);
@@ -230,8 +228,9 @@ describe('文章与导航页目录', () => {
       expect(html).toContain(`href="#${encodeURIComponent(toc[0].id)}"`);
       expect(html).toContain('章节');
     }
-    const empty = renderToStaticMarkup(<CustomPage site={site} navPages={[]} page={navPages[0]}
-      rendered={{ ...rendered, toc: [] }} />);
+    const empty = renderToStaticMarkup(
+      <CustomPage site={site} navPages={[]} page={navPages[0]} rendered={{ ...rendered, toc: [] }} />,
+    );
     expect(empty).not.toContain('toc-title');
     expect(empty).toContain('<h1 id="a">A</h1>');
   });
@@ -266,18 +265,14 @@ const album: ContentAlbum = {
 
 describe('AlbumPages', () => {
   it('相册索引：封面+册名+张数', () => {
-    const html = renderToStaticMarkup(
-      <AlbumIndexPage site={site} navPages={[]} albums={[album]} />,
-    );
+    const html = renderToStaticMarkup(<AlbumIndexPage site={site} navPages={[]} albums={[album]} />);
     expect(html).toContain('href="/albums/trip/"');
     expect(html).toContain('旅行');
     expect(html).toContain('2 张');
     expect(html).toContain('src="https://cdn/11t.jpg"'); // 无 coverUrl 时用首张缩略图
   });
   it('相册网格：照片链接到单张页', () => {
-    const html = renderToStaticMarkup(
-      <AlbumPage site={site} navPages={[]} album={album} />,
-    );
+    const html = renderToStaticMarkup(<AlbumPage site={site} navPages={[]} album={album} />);
     expect(html).toContain('href="/albums/trip/11/"');
     expect(html).toContain('href="/albums/trip/12/"');
   });

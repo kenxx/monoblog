@@ -12,24 +12,46 @@ beforeEach(() => {
   document.body.style.overflow = 'auto';
   root = createRoot(document.getElementById('root')!);
 });
-afterEach(async () => { await act(() => root.unmount()); });
+afterEach(async () => {
+  await act(() => root.unmount());
+});
 
 function Example() {
   const [open, setOpen] = useState(false);
   const [album, setAlbum] = useState(false);
-  return <>
-    <Btn aria-label="打开设置" onClick={() => setOpen(true)}>设置</Btn>
-    <Dialog title="文章设置" open={open} placement="right" onClose={() => setOpen(false)}>
-      <Input aria-label="名称" defaultValue="草稿" />
-      <Btn onClick={() => setAlbum(true)}>选择相册</Btn>
-      <Select aria-label="分类"><option value="a">杂记</option><option value="b">技术</option></Select>
-    </Dialog>
-    {album && <Dialog title="相册" onClose={() => setAlbum(false)}><Input aria-label="搜索相册" /></Dialog>}
-  </>;
+  return (
+    <>
+      <Btn aria-label="打开设置" onClick={() => setOpen(true)}>
+        设置
+      </Btn>
+      <Dialog title="文章设置" open={open} placement="right" onClose={() => setOpen(false)}>
+        <Input aria-label="名称" defaultValue="草稿" />
+        <Btn onClick={() => setAlbum(true)}>选择相册</Btn>
+        <Select aria-label="分类">
+          <option value="a">杂记</option>
+          <option value="b">技术</option>
+        </Select>
+      </Dialog>
+      {album && (
+        <Dialog title="相册" onClose={() => setAlbum(false)}>
+          <Input aria-label="搜索相册" />
+        </Dialog>
+      )}
+    </>
+  );
 }
-function trigger() { return document.querySelector<HTMLButtonElement>('[aria-label="打开设置"]')!; }
-function drawer() { return document.querySelector<HTMLElement>('[role="dialog"]')!; }
-async function open() { await act(() => { trigger().focus(); trigger().click(); }); }
+function trigger() {
+  return document.querySelector<HTMLButtonElement>('[aria-label="打开设置"]')!;
+}
+function drawer() {
+  return document.querySelector<HTMLElement>('[role="dialog"]')!;
+}
+async function open() {
+  await act(() => {
+    trigger().focus();
+    trigger().click();
+  });
+}
 async function key(target: HTMLElement, value: string, shiftKey = false) {
   const event = new KeyboardEvent('keydown', { key: value, shiftKey, bubbles: true, cancelable: true });
   await act(() => target.dispatchEvent(event));
@@ -69,8 +91,13 @@ describe('持久挂载的设置抽屉', () => {
   it('嵌套相册弹窗仅消费自己的Escape，关闭后仍锁定抽屉并返回内部触发器', async () => {
     await act(() => root.render(<Example />));
     await open();
-    const album = [...drawer().querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === '选择相册')!;
-    await act(() => { album.focus(); album.click(); });
+    const album = [...drawer().querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent === '选择相册',
+    )!;
+    await act(() => {
+      album.focus();
+      album.click();
+    });
     expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(2);
     await key(document.querySelector<HTMLElement>('[aria-label="搜索相册"]')!, 'Escape');
     expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);

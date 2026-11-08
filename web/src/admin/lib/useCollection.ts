@@ -44,7 +44,10 @@ export function useCollection<T>(fetchItems: () => Promise<T[]>) {
 
   const replaceItems = useCallback((result: T[]) => {
     ++requests.current;
-    if (active.current) { setItems(result); setLoading(false); }
+    if (active.current) {
+      setItems(result);
+      setLoading(false);
+    }
   }, []);
 
   const mutate = useCallback(async (operation: () => Promise<void>, onError?: (message: string) => void) => {
@@ -67,7 +70,10 @@ export function useCollection<T>(fetchItems: () => Promise<T[]>) {
   useEffect(() => {
     active.current = true;
     void load();
-    return () => { active.current = false; ++requests.current; };
+    return () => {
+      active.current = false;
+      ++requests.current;
+    };
   }, [load]);
   return { items, error, loading, busy, load, mutate, isBusy, isActive, setError, replaceItems };
 }

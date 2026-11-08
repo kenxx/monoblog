@@ -42,7 +42,8 @@ async function serve(input: RequestInfo | URL, init?: RequestInit): Promise<Resp
     }
     return response(config);
   }
-  if (path === '/api/admin/settings') return response(init?.method === 'PUT' ? { ok: true } : { site_title: '测试站点' });
+  if (path === '/api/admin/settings')
+    return response(init?.method === 'PUT' ? { ok: true } : { site_title: '测试站点' });
   if (path === '/api/admin/builds') return response({ builds: [] });
   if (path === '/api/admin/build') return response({ ok: true, duration_ms: 100, pages: 6, warnings: 0, log: '' });
   throw new Error(`Unexpected request: ${path}`);
@@ -92,8 +93,14 @@ function lastPayload(): StorageConfigInput {
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
-  return { promise: new Promise<T>((done, fail) => { resolve = done; reject = fail; }),
-    resolve: (value: T) => resolve(value), reject: (reason: unknown) => reject(reason) };
+  return {
+    promise: new Promise<T>((done, fail) => {
+      resolve = done;
+      reject = fail;
+    }),
+    resolve: (value: T) => resolve(value),
+    reject: (reason: unknown) => reject(reason),
+  };
 }
 
 describe('文件存储设置', () => {
@@ -139,9 +146,17 @@ describe('文件存储设置', () => {
     await change('access_key', ' test-access ');
     await change('secret_key', ' test-secret ');
     await click('保存 S3 配置');
-    expect(lastPayload()).toEqual({ enabled: true, bucket: 'blog-assets', region: 'eu-west-1',
-      endpoint: 'https://s3.example.test', public_base: 'https://cdn.example.test', sync_site: true,
-      access_key: 'test-access', secret_key: 'test-secret', clear_credentials: false });
+    expect(lastPayload()).toEqual({
+      enabled: true,
+      bucket: 'blog-assets',
+      region: 'eu-west-1',
+      endpoint: 'https://s3.example.test',
+      public_base: 'https://cdn.example.test',
+      sync_site: true,
+      access_key: 'test-access',
+      secret_key: 'test-secret',
+      clear_credentials: false,
+    });
     expect(storageWrites()[0][1]!.credentials).toBe('include');
     expect(input('access_key').value).toBe('');
     expect(input('secret_key').value).toBe('');
@@ -167,8 +182,15 @@ describe('文件存储设置', () => {
   });
 
   it('显式清除会停用S3、取消网站同步且不提交新密钥，成功后更新密钥状态', async () => {
-    config = { ...EMPTY_CONFIG, enabled: true, sync_site: true, bucket: 'bucket',
-      access_key_set: true, secret_key_set: true, source: 'database' };
+    config = {
+      ...EMPTY_CONFIG,
+      enabled: true,
+      sync_site: true,
+      bucket: 'bucket',
+      access_key_set: true,
+      secret_key_set: true,
+      source: 'database',
+    };
     await render();
     await change('access_key', 'replacement');
     await check('clear_credentials');
@@ -178,7 +200,9 @@ describe('文件存储设置', () => {
     expect(input('access_key').disabled).toBe(true);
     expect(input('access_key').value).toBe('');
     await click('保存 S3 配置');
-    expect(lastPayload()).toEqual(expect.objectContaining({ enabled: false, sync_site: false, clear_credentials: true }));
+    expect(lastPayload()).toEqual(
+      expect.objectContaining({ enabled: false, sync_site: false, clear_credentials: true }),
+    );
     expect(lastPayload()).not.toHaveProperty('access_key');
     expect(lastPayload()).not.toHaveProperty('secret_key');
     expect(input('clear_credentials').checked).toBe(false);
@@ -188,14 +212,23 @@ describe('文件存储设置', () => {
   });
 
   it('停用S3切回本地时取消网站同步并保留凭证，避免提交无效配置', async () => {
-    config = { ...EMPTY_CONFIG, enabled: true, sync_site: true, bucket: 'bucket',
-      access_key_set: true, secret_key_set: true, source: 'database' };
+    config = {
+      ...EMPTY_CONFIG,
+      enabled: true,
+      sync_site: true,
+      bucket: 'bucket',
+      access_key_set: true,
+      secret_key_set: true,
+      source: 'database',
+    };
     await render();
     await check('enabled');
     expect(input('sync_site').checked).toBe(false);
     expect(input('sync_site').disabled).toBe(true);
     await click('保存 S3 配置');
-    expect(lastPayload()).toEqual(expect.objectContaining({ enabled: false, sync_site: false, clear_credentials: false }));
+    expect(lastPayload()).toEqual(
+      expect.objectContaining({ enabled: false, sync_site: false, clear_credentials: false }),
+    );
     expect(lastPayload()).not.toHaveProperty('secret_key');
     expect(input('secret_key').placeholder).toBe('已保存，留空保留');
   });
@@ -207,7 +240,10 @@ describe('文件存储设置', () => {
     const pending = deferred<Response>();
     fetchMock.mockReturnValueOnce(pending.promise);
     const submit = button('保存 S3 配置');
-    await act(() => { submit.click(); submit.click(); });
+    await act(() => {
+      submit.click();
+      submit.click();
+    });
     expect(storageWrites()).toHaveLength(1);
     expect(submit.disabled).toBe(true);
     expect(input('bucket').closest('fieldset')!.disabled).toBe(true);
@@ -225,8 +261,9 @@ describe('文件存储设置', () => {
   });
 
   it('站点设置加载失败不阻塞独立文件存储配置', async () => {
-    fetchMock.mockImplementation((path, init) => String(path) === '/api/admin/settings'
-      ? Promise.reject(new Error('站点设置加载失败')) : serve(path, init));
+    fetchMock.mockImplementation((path, init) =>
+      String(path) === '/api/admin/settings' ? Promise.reject(new Error('站点设置加载失败')) : serve(path, init),
+    );
     await render(true);
     expect(document.body.textContent).toContain('站点设置加载失败');
     expect(button('保存 S3 配置').disabled).toBe(false);

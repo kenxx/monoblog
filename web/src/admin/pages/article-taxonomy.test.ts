@@ -4,7 +4,12 @@ import { writeMetadata } from '../../lib/markdown-metadata';
 import type { ArticleForm } from '../lib/article-form';
 import { resolveArticleTaxonomy } from '../lib/article-taxonomy';
 
-const mocks = vi.hoisted(() => ({ listCategories: vi.fn(), createCategory: vi.fn(), listTags: vi.fn(), createTag: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  listCategories: vi.fn(),
+  createCategory: vi.fn(),
+  listTags: vi.fn(),
+  createTag: vi.fn(),
+}));
 vi.mock('../api/client', async (original) => {
   const actual = await original<typeof import('../api/client')>();
   return { ...actual, adminApi: { ...actual.adminApi, ...mocks } };
@@ -12,8 +17,18 @@ vi.mock('../api/client', async (original) => {
 const category = { id: 7, name: '随笔', slug: 'notes', description: '', sort_order: 0 };
 const rust = { id: 9, name: 'Rust', slug: 'rust' };
 function form(metadata: Record<string, unknown>): ArticleForm {
-  return { title: 'Title', slug: 'title', summary: '', coverUrl: '', categoryId: '', tagIds: [],
-    commentsEnabled: false, isPage: false, navOrder: 0, content: writeMetadata('正文', metadata) };
+  return {
+    title: 'Title',
+    slug: 'title',
+    summary: '',
+    coverUrl: '',
+    categoryId: '',
+    tagIds: [],
+    commentsEnabled: false,
+    isPage: false,
+    navOrder: 0,
+    content: writeMetadata('正文', metadata),
+  };
 }
 beforeEach(() => {
   vi.resetAllMocks();
@@ -24,7 +39,11 @@ beforeEach(() => {
 describe('metadata 分类与标签解析', () => {
   it('已存在的 #slug 或分类名称直接转 IDs，不请求和创建', async () => {
     for (const reference of ['#notes', '随笔']) {
-      const result = await resolveArticleTaxonomy(form({ category: reference, tags: 'Rust, Rust' }), [category], [rust]);
+      const result = await resolveArticleTaxonomy(
+        form({ category: reference, tags: 'Rust, Rust' }),
+        [category],
+        [rust],
+      );
       expect(result.form).toMatchObject({ categoryId: '7', tagIds: [9] });
     }
     expect(mocks.listCategories).not.toHaveBeenCalled();

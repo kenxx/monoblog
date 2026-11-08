@@ -8,8 +8,11 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   plugins: [react()],
   define: {
-    __MONOBLOG_RENDERER_DEPS__: JSON.stringify(createHash('sha256')
-      .update(readFileSync(new URL('./pnpm-lock.yaml', import.meta.url))).digest('hex')),
+    __MONOBLOG_RENDERER_DEPS__: JSON.stringify(
+      createHash('sha256')
+        .update(readFileSync(new URL('./pnpm-lock.yaml', import.meta.url)))
+        .digest('hex'),
+    ),
   },
   publicDir: false,
   build: {

@@ -2,12 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import type { CollectionActions } from './useCollection';
 
 /** Renaming has an explicit session; a completed request cannot close a later edit. */
-export function useCollectionEdit(collection: CollectionActions, update: (id: number, name: string) => Promise<unknown>) {
+export function useCollectionEdit(
+  collection: CollectionActions,
+  update: (id: number, name: string) => Promise<unknown>,
+) {
   const [editing, setEditing] = useState<number | null>(null);
   const [name, setName] = useState('');
   const session = useRef<{ id: number } | null>(null);
   const nameRef = useRef('');
-  useEffect(() => () => { session.current = null; }, []);
+  useEffect(
+    () => () => {
+      session.current = null;
+    },
+    [],
+  );
 
   function begin(item: { id: number; name: string }) {
     if (collection.isBusy()) return;

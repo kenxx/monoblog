@@ -2,13 +2,21 @@ import { JSDOM } from 'jsdom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ARTICLE_GALLERY_DESCRIPTION, DEFAULT_ARTICLE_GALLERY_NAME, type ArticleImage } from '../lib/article-images';
+import {
+  DEFAULT_ARTICLE_GALLERY_DESCRIPTION,
+  DEFAULT_ARTICLE_GALLERY_NAME,
+  type ArticleImage,
+} from '../lib/article-images';
 import type { ContentAlbum, SiteInfo } from '../lib/content';
 import { AlbumIndexPage } from './AlbumPages';
 import { ArticleImageIndexPage, ArticleImagePage } from './ArticleImagePages';
 
 const site: SiteInfo = {
-  title: '测试博客', subtitle: '', cdnUrl: '', postsPerPage: 10, commentsDefault: false,
+  title: '测试博客',
+  subtitle: '',
+  cdnUrl: '',
+  postsPerPage: 10,
+  commentsDefault: false,
 };
 
 const image: ArticleImage = {
@@ -22,7 +30,11 @@ const image: ArticleImage = {
 };
 
 const next: ArticleImage = {
-  ...image, id: 'next-image', postId: 23, postSlug: 'other-post', postTitle: '另一篇文章',
+  ...image,
+  id: 'next-image',
+  postId: 23,
+  postSlug: 'other-post',
+  postTitle: '另一篇文章',
 };
 
 function document(element: ReactElement): Document {
@@ -34,12 +46,16 @@ describe('文章相册网格', () => {
     const legacy = document(<ArticleImageIndexPage site={site} navPages={[]} images={[]} />);
     expect(legacy.querySelector('h1')?.textContent).toBe(DEFAULT_ARTICLE_GALLERY_NAME);
     expect(legacy.querySelector('main')?.textContent).toContain(DEFAULT_ARTICLE_GALLERY_DESCRIPTION);
-    const configured = { ...site, articleGalleryName: '<b>旅行影像</b>',
-      articleGalleryDescription: '<img src=x onerror=alert(1)>我拍的风景' };
+    const configured = {
+      ...site,
+      articleGalleryName: '<b>旅行影像</b>',
+      articleGalleryDescription: '<img src=x onerror=alert(1)>我拍的风景',
+    };
     const grid = document(<ArticleImageIndexPage site={configured} navPages={[]} images={[image]} />);
     const detail = document(<ArticleImagePage site={configured} navPages={[]} image={image} prev={null} next={null} />);
-    const entry = document(<AlbumIndexPage site={configured} navPages={[]} albums={[]}
-      articleImages={{ count: 1, coverUrl: image.url }} />);
+    const entry = document(
+      <AlbumIndexPage site={configured} navPages={[]} albums={[]} articleImages={{ count: 1, coverUrl: image.url }} />,
+    );
     expect(grid.querySelector('h1')?.textContent).toBe(configured.articleGalleryName);
     expect(detail.querySelector('main a[href="/article-images/"]')?.textContent).toBe(configured.articleGalleryName);
     expect(entry.querySelector('main img')?.getAttribute('alt')).toBe(configured.articleGalleryName);
@@ -66,7 +82,9 @@ describe('文章相册网格', () => {
     expect(photos.every((photo) => photo.getAttribute('loading') === 'lazy')).toBe(true);
     expect(photos[0].closest('a')?.getAttribute('href')).toBe('/article-images/12/first-image/');
     expect(photos[1].closest('a')?.getAttribute('href')).toBe('/article-images/23/next-image/');
-    expect(dom.querySelector(`a[href="/posts/${encodeURIComponent(image.postSlug)}/"]`)?.textContent).toBe(image.postTitle);
+    expect(dom.querySelector(`a[href="/posts/${encodeURIComponent(image.postSlug)}/"]`)?.textContent).toBe(
+      image.postTitle,
+    );
     expect(dom.querySelector('main time')?.getAttribute('datetime')).toBe(image.publishedAt);
     expect(dom.querySelector('main time')?.textContent).toBe('2026-10-04');
     expect(dom.querySelectorAll('script')).toHaveLength(0);
@@ -136,28 +154,43 @@ describe('文章图片大图页', () => {
 describe('相册首页的文章相册入口', () => {
   it('自动相册与手动相册同时存在，封面、计数和链接正确', () => {
     const manual: ContentAlbum = {
-      id: 2, slug: '手动?相册', name: '旅行相册', description: '山川与街景', coverUrl: null,
-      photoCount: 0, photos: [],
+      id: 2,
+      slug: '手动?相册',
+      name: '旅行相册',
+      description: '山川与街景',
+      coverUrl: null,
+      photoCount: 0,
+      photos: [],
     };
-    const dom = document(<AlbumIndexPage site={site} navPages={[]} albums={[manual]} articleImages={{ count: 3, coverUrl: image.url }} />);
+    const dom = document(
+      <AlbumIndexPage site={site} navPages={[]} albums={[manual]} articleImages={{ count: 3, coverUrl: image.url }} />,
+    );
     const automatic = dom.querySelector('main a[href="/article-images/"]');
     expect(automatic?.textContent).toContain('文章相册');
     expect(automatic?.textContent).toContain('3 张');
     expect(automatic?.querySelector('img')?.getAttribute('src')).toBe(image.url);
     expect(automatic?.querySelector('img')?.getAttribute('loading')).toBe('lazy');
-    expect(dom.querySelector(`main a[href="/albums/${encodeURIComponent(manual.slug)}/"]`)?.textContent).toContain('旅行相册');
-    expect(dom.querySelector(`main a[href="/albums/${encodeURIComponent(manual.slug)}/"]`)?.textContent).toContain(manual.description);
+    expect(dom.querySelector(`main a[href="/albums/${encodeURIComponent(manual.slug)}/"]`)?.textContent).toContain(
+      '旅行相册',
+    );
+    expect(dom.querySelector(`main a[href="/albums/${encodeURIComponent(manual.slug)}/"]`)?.textContent).toContain(
+      manual.description,
+    );
   });
 
   it('自动相册无需手动相册；没有封面也保留入口', () => {
-    const dom = document(<AlbumIndexPage site={site} navPages={[]} albums={[]} articleImages={{ count: 1, coverUrl: null }} />);
+    const dom = document(
+      <AlbumIndexPage site={site} navPages={[]} albums={[]} articleImages={{ count: 1, coverUrl: null }} />,
+    );
     expect(dom.querySelector('main')?.textContent).not.toContain('还没有相册');
     expect(dom.querySelector('main a[href="/article-images/"]')?.textContent).toContain('1 张');
     expect(dom.querySelectorAll('main img')).toHaveLength(0);
   });
 
   it('零张图片不显示自动入口，保留原有空相册提示', () => {
-    const dom = document(<AlbumIndexPage site={site} navPages={[]} albums={[]} articleImages={{ count: 0, coverUrl: null }} />);
+    const dom = document(
+      <AlbumIndexPage site={site} navPages={[]} albums={[]} articleImages={{ count: 0, coverUrl: null }} />,
+    );
     expect(dom.querySelector('main')?.textContent).toContain('还没有相册');
     expect(dom.querySelector('main a[href="/article-images/"]')).toBeNull();
   });

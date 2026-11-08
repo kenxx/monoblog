@@ -1,5 +1,16 @@
 import { createHash } from 'node:crypto';
-import { constants, copyFileSync, linkSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  constants,
+  copyFileSync,
+  linkSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import type { SiteContent } from '../src/lib/content.js';
 import { renderMarkdownFull, type RenderedMarkdown } from '../src/lib/markdown.js';
@@ -70,8 +81,15 @@ function loadCache(path: string | undefined, previous: string | undefined): Rend
   if (!path || !previous) return undefined;
   try {
     const value: unknown = JSON.parse(readFileSync(path, 'utf8'));
-    if (!record(value) || value.version !== 1 || typeof value.rendererId !== 'string' ||
-        value.release !== realpathSync(previous) || !record(value.pages) || !record(value.markdown)) return undefined;
+    if (
+      !record(value) ||
+      value.version !== 1 ||
+      typeof value.rendererId !== 'string' ||
+      value.release !== realpathSync(previous) ||
+      !record(value.pages) ||
+      !record(value.markdown)
+    )
+      return undefined;
     return value as unknown as RenderCache;
   } catch {
     // 首次部署、缓存缺失/损坏、激活与缓存在崩溃中失配，都安全回退到重新渲染。
@@ -80,38 +98,55 @@ function loadCache(path: string | undefined, previous: string | undefined): Rend
 }
 
 function pageEntry(value: unknown): value is CachedPage {
-  return record(value) && typeof value.inputHash === 'string' && typeof value.outputHash === 'string' &&
-    Array.isArray(value.warnings) && value.warnings.every((warning) => typeof warning === 'string');
+  return (
+    record(value) &&
+    typeof value.inputHash === 'string' &&
+    typeof value.outputHash === 'string' &&
+    Array.isArray(value.warnings) &&
+    value.warnings.every((warning) => typeof warning === 'string')
+  );
 }
 
 function markdownEntry(value: unknown): value is CachedMarkdown {
   if (!record(value) || typeof value.outputHash !== 'string' || !record(value.data)) return false;
   const data = value.data;
-  return typeof data.html === 'string' && Array.isArray(data.toc) && data.toc.every((item) =>
-    record(item) && typeof item.level === 'number' && typeof item.id === 'string' && typeof item.text === 'string') &&
+  return (
+    typeof data.html === 'string' &&
+    Array.isArray(data.toc) &&
+    data.toc.every(
+      (item) =>
+        record(item) && typeof item.level === 'number' && typeof item.id === 'string' && typeof item.text === 'string',
+    ) &&
     ['hasTable', 'hasCode', 'hasMermaid', 'mermaidFailed'].every((key) => typeof data[key] === 'boolean') &&
-    Array.isArray(data.warnings) && data.warnings.every((item) => typeof item === 'string') &&
-    digest(JSON.stringify(data)) === value.outputHash;
+    Array.isArray(data.warnings) &&
+    data.warnings.every((item) => typeof item === 'string') &&
+    digest(JSON.stringify(data)) === value.outputHash
+  );
 }
 
 function childPath(root: string, relPath: string): string {
   const path = resolve(root, relPath);
   const rel = relative(root, path);
-  if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new Error(`Invalid output path: ${relPath}`);
+  if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel))
+    throw new Error(`Invalid output path: ${relPath}`);
   return path;
 }
 
 function matches(path: string | undefined, hash: string): path is string {
   if (!path) return false;
-  try { return statSync(path).isFile() && digest(readFileSync(path)) === hash; }
-  catch { return false; }
+  try {
+    return statSync(path).isFile() && digest(readFileSync(path)) === hash;
+  } catch {
+    return false;
+  }
 }
 
 /** Release 内的文件不再修改；硬链接复用保留内容与 mtime，S3 sync 也能跳过它们。 */
 function reuseFile(source: string, destination: string): void {
   mkdirSync(dirname(destination), { recursive: true });
-  try { linkSync(source, destination); }
-  catch {
+  try {
+    linkSync(source, destination);
+  } catch {
     copyFileSync(source, destination, constants.COPYFILE_FICLONE);
     const metadata = statSync(source);
     utimesSync(destination, metadata.atimeMs / 1000, metadata.mtimeMs / 1000);
@@ -165,7 +200,13 @@ export async function renderIncremental(
   if (readdirSync(outDir).length) throw new Error('Release directory must be empty');
   // 部署路径可经过符号链接；缓存和 previous 必须绑定同一个真实 release。
   next.release = realpathSync(outDir);
-  const stats: RenderStats = { pages: plans.filter((plan) => plan.relPath.endsWith('.html')).length, warnings: 0, rendered: 0, reused: 0, removed: 0 };
+  const stats: RenderStats = {
+    pages: plans.filter((plan) => plan.relPath.endsWith('.html')).length,
+    warnings: 0,
+    rendered: 0,
+    reused: 0,
+    removed: 0,
+  };
   for (const plan of plans) {
     const inputHash = digest(JSON.stringify(plan.input));
     const entry = cached?.pages[plan.relPath];
@@ -191,7 +232,11 @@ export async function renderIncremental(
     for (const warning of warnings) console.error(`warning: ${warning}`);
   }
   if (cached) stats.removed = Object.keys(cached.pages).filter((path) => !Object.hasOwn(next.pages, path)).length;
-  copyAssets(resolve(paths.clientDir, 'assets'), resolve(outDir, 'assets'), previous ? resolve(previous, 'assets') : undefined);
+  copyAssets(
+    resolve(paths.clientDir, 'assets'),
+    resolve(outDir, 'assets'),
+    previous ? resolve(previous, 'assets') : undefined,
+  );
   if (paths.cacheOut) writeFileSync(paths.cacheOut, JSON.stringify(next));
   return stats;
 }

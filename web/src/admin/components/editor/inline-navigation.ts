@@ -5,8 +5,12 @@ import type { Command } from 'prosemirror-state';
 export const exitInlineFormat: Command = (state, dispatch) => {
   const { selection } = state;
   if (selection instanceof NodeSelection && selection.node.isInline) {
-    dispatch?.(state.tr.setSelection(TextSelection.near(state.doc.resolve(selection.to), 1))
-      .setStoredMarks([]).setMeta('addToHistory', false));
+    dispatch?.(
+      state.tr
+        .setSelection(TextSelection.near(state.doc.resolve(selection.to), 1))
+        .setStoredMarks([])
+        .setMeta('addToHistory', false),
+    );
     return true;
   }
   if (!(selection instanceof TextSelection) || !selection.empty || selection.$from.parent.type.spec.code) return false;
@@ -24,8 +28,18 @@ export function inlineNavigationPlugin(): Plugin {
   return new Plugin({
     props: {
       handleKeyDown(view, event) {
-        if (event.key !== 'ArrowRight' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey
-          || event.isComposing || event.keyCode === 229 || view.composing || !view.editable) return false;
+        if (
+          event.key !== 'ArrowRight' ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.altKey ||
+          event.shiftKey ||
+          event.isComposing ||
+          event.keyCode === 229 ||
+          view.composing ||
+          !view.editable
+        )
+          return false;
         return exitInlineFormat(view.state, view.dispatch);
       },
     },

@@ -13,24 +13,37 @@ declare const __MONOBLOG_RENDERER_DEPS__: string;
 console.log = console.info = console.debug = (...args: unknown[]) => console.error(...args);
 
 async function main(): Promise<void> {
-  const { values } = parseArgs({ options: {
-    client: { type: 'string' }, out: { type: 'string' }, previous: { type: 'string' },
-    cache: { type: 'string' }, 'cache-out': { type: 'string' },
-  } });
-  if (!values.client || !values.out) throw new Error('Usage: render.mjs --client <build/client> --out <empty release dir>');
+  const { values } = parseArgs({
+    options: {
+      client: { type: 'string' },
+      out: { type: 'string' },
+      previous: { type: 'string' },
+      cache: { type: 'string' },
+      'cache-out': { type: 'string' },
+    },
+  });
+  if (!values.client || !values.out)
+    throw new Error('Usage: render.mjs --client <build/client> --out <empty release dir>');
   const clientDir = resolve(values.client);
   const outDir = resolve(values.out);
   const content = parseContent(readFileSync(0, 'utf8'));
   const assets = loadAssets(clientDir);
-  const stats = await renderIncremental(content, {
-    baseUrl: process.env.BUILD_SITE_URL || 'http://localhost:3000',
-    apiBase: process.env.PUBLIC_API_BASE || '',
-    assets,
-  }, {
-    outDir, clientDir,
-    rendererId: digest(`${rendererIdentity(dirname(fileURLToPath(import.meta.url)))}:${__MONOBLOG_RENDERER_DEPS__}`),
-    previousDir: values.previous, cachePath: values.cache, cacheOut: values['cache-out'],
-  });
+  const stats = await renderIncremental(
+    content,
+    {
+      baseUrl: process.env.BUILD_SITE_URL || 'http://localhost:3000',
+      apiBase: process.env.PUBLIC_API_BASE || '',
+      assets,
+    },
+    {
+      outDir,
+      clientDir,
+      rendererId: digest(`${rendererIdentity(dirname(fileURLToPath(import.meta.url)))}:${__MONOBLOG_RENDERER_DEPS__}`),
+      previousDir: values.previous,
+      cachePath: values.cache,
+      cacheOut: values['cache-out'],
+    },
+  );
   // 唯一成功输出为结构化结果，发布器不需要解析自然语言日志。
   process.stdout.write(`${JSON.stringify(stats)}\n`);
 }

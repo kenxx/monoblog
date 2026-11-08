@@ -8,9 +8,7 @@ function originalHref(image: ArticleImage): string {
 }
 
 function ArticleDate({ image }: { image: ArticleImage }) {
-  return image.publishedAt ? (
-    <time dateTime={image.publishedAt}>{image.publishedAt.slice(0, 10)}</time>
-  ) : null;
+  return image.publishedAt ? <time dateTime={image.publishedAt}>{image.publishedAt.slice(0, 10)}</time> : null;
 }
 
 /** 已发布文章中的图片汇总，图片链接到保留文章来源的大图页。 */
@@ -27,7 +25,10 @@ export function ArticleImageIndexPage({
   return (
     <Layout site={site} navPages={navPages}>
       <p className="text-sm text-neutral-500">
-        <a href="/albums/" className="hover:underline">相册</a>{' '}/
+        <a href="/albums/" className="hover:underline">
+          相册
+        </a>{' '}
+        /
       </p>
       <h1 className="mb-2 mt-1 text-2xl font-bold tracking-tight">{gallery.name}</h1>
       {gallery.description && <p className="mb-6 text-neutral-500">{gallery.description}</p>}
@@ -54,7 +55,9 @@ export function ArticleImageIndexPage({
               >
                 {image.postTitle}
               </a>
-              <p className="mt-1 text-sm text-neutral-500"><ArticleDate image={image} /></p>
+              <p className="mt-1 text-sm text-neutral-500">
+                <ArticleDate image={image} />
+              </p>
             </li>
           ))}
         </ul>
@@ -81,8 +84,13 @@ export function ArticleImagePage({
   return (
     <Layout site={site} navPages={navPages}>
       <p className="text-sm text-neutral-500">
-        <a href="/albums/" className="hover:underline">相册</a>{' '}/{' '}
-        <a href="/article-images/" className="hover:underline">{gallery.name}</a>
+        <a href="/albums/" className="hover:underline">
+          相册
+        </a>{' '}
+        /{' '}
+        <a href="/article-images/" className="hover:underline">
+          {gallery.name}
+        </a>
       </p>
       <h1 className="mt-1 text-2xl font-bold tracking-tight">{image.postTitle}</h1>
       <figure className="mt-4">
@@ -101,7 +109,12 @@ export function ArticleImagePage({
           <a href={originalHref(image)} className="text-sky-700 hover:underline dark:text-sky-400">
             {image.postTitle}
           </a>
-          {image.publishedAt && <>{' · '}<ArticleDate image={image} /></>}
+          {image.publishedAt && (
+            <>
+              {' · '}
+              <ArticleDate image={image} />
+            </>
+          )}
         </p>
         <a
           href={originalHref(image)}
@@ -115,12 +128,16 @@ export function ArticleImagePage({
           <a href={articleImageHref(prev)} className="text-sky-700 hover:underline dark:text-sky-400">
             ← 上一张
           </a>
-        ) : <span />}
+        ) : (
+          <span />
+        )}
         {next ? (
           <a href={articleImageHref(next)} className="text-sky-700 hover:underline dark:text-sky-400">
             下一张 →
           </a>
-        ) : <span />}
+        ) : (
+          <span />
+        )}
       </nav>
     </Layout>
   );

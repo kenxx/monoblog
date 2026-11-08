@@ -6,12 +6,21 @@ import type { PhotoDto } from '../api/client';
 import { AlbumPhotoList } from './AlbumPhotoList';
 
 let root: ReturnType<typeof createRoot>;
-const view = vi.fn(), edit = vi.fn(), remove = vi.fn();
+const view = vi.fn(),
+  edit = vi.fn(),
+  remove = vi.fn();
 function photo(patch: Partial<PhotoDto> = {}): PhotoDto {
   return {
-    id: 1, album_id: 1, s3_key: 'one', url: '/uploads/one.webp', thumb_url: '/uploads/thumb.webp',
-    caption: '湖边', taken_at: '2024-04-06T12:30:00+08:00', sort_order: 0,
-    created_at: '2026-10-04T06:18:00Z', ...patch,
+    id: 1,
+    album_id: 1,
+    s3_key: 'one',
+    url: '/uploads/one.webp',
+    thumb_url: '/uploads/thumb.webp',
+    caption: '湖边',
+    taken_at: '2024-04-06T12:30:00+08:00',
+    sort_order: 0,
+    created_at: '2026-10-04T06:18:00Z',
+    ...patch,
   };
 }
 beforeEach(() => {
@@ -20,20 +29,27 @@ beforeEach(() => {
   root = createRoot(document.getElementById('root')!);
   vi.clearAllMocks();
 });
-afterEach(async () => { await act(() => root.unmount()); });
+afterEach(async () => {
+  await act(() => root.unmount());
+});
 async function render(photos: PhotoDto[], disabled = false) {
-  await act(() => root.render(<AlbumPhotoList photos={photos} disabled={disabled}
-    onView={view} onEdit={edit} onDelete={remove} />));
+  await act(() =>
+    root.render(<AlbumPhotoList photos={photos} disabled={disabled} onView={view} onEdit={edit} onDelete={remove} />),
+  );
 }
 function button(name: string) {
-  return [...document.querySelectorAll('button')].find((element) =>
-    (element.getAttribute('aria-label') ?? element.textContent) === name)!;
+  return [...document.querySelectorAll('button')].find(
+    (element) => (element.getAttribute('aria-label') ?? element.textContent) === name,
+  )!;
 }
 
 describe('相册照片列表', () => {
   it('日期是每行主标题，拍摄时间优先并回退创建时间，不增加封面和手动排序操作', async () => {
-    await render([photo(), photo({ id: 2, caption: '山景', taken_at: 'invalid' }),
-      photo({ id: 3, caption: '', taken_at: null, created_at: '' })]);
+    await render([
+      photo(),
+      photo({ id: 2, caption: '山景', taken_at: 'invalid' }),
+      photo({ id: 3, caption: '', taken_at: null, created_at: '' }),
+    ]);
     const rows = [...document.querySelectorAll('[aria-label="相册照片列表"] > li')];
     expect(rows).toHaveLength(3);
     expect(rows[0].querySelector('time')?.dateTime).toBe('2024-04-06T04:30:00.000Z');

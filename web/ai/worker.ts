@@ -17,7 +17,9 @@ process.once('SIGINT', abort);
 const timeout = setTimeout(abort, 120000);
 let mode: unknown;
 let phase: AiErrorKind = 'request_validation';
-const report = telemetryObserver((event) => { process.stderr.write(telemetryLine(event)); });
+const report = telemetryObserver((event) => {
+  process.stderr.write(telemetryLine(event));
+});
 
 async function run(): Promise<void> {
   const chunks: Buffer[] = [];

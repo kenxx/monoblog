@@ -5,7 +5,9 @@ import { safeAiError } from './protocol.js';
 
 describe('AI SDK 写作操作与兼容模型', () => {
   const services: Awaited<ReturnType<typeof mockProvider>>[] = [];
-  afterEach(async () => { await Promise.all(services.splice(0).map((service) => service.close())); });
+  afterEach(async () => {
+    await Promise.all(services.splice(0).map((service) => service.close()));
+  });
   const provider = async (text: string) => {
     const service = await mockProvider((_request, response) => completion(response, text));
     services.push(service);
@@ -38,8 +40,20 @@ describe('AI SDK 写作操作与兼容模型', () => {
   });
 
   it('英文链接只接受 1 至 200 字符的 ASCII 小写 kebab-case', async () => {
-    for (const text of ['', 'Building-Blog', '个人博客', 'my_blog', 'my--blog', '/my-blog', '-blog', 'blog-',
-      'my blog', ' blog ', 'blog\n', 'a'.repeat(201)]) {
+    for (const text of [
+      '',
+      'Building-Blog',
+      '个人博客',
+      'my_blog',
+      'my--blog',
+      '/my-blog',
+      '-blog',
+      'blog-',
+      'my blog',
+      ' blog ',
+      'blog\n',
+      'a'.repeat(201),
+    ]) {
       const service = await provider(JSON.stringify({ text }));
       const input = envelope(service.baseUrl, 'generate');
       input.request.action = 'slug';
@@ -54,7 +68,9 @@ describe('AI SDK 写作操作与兼容模型', () => {
   });
 
   it('模型被截断时即使返回合法英文链接也不接受', async () => {
-    const service = await mockProvider((_request, response) => completion(response, '{"text":"personal-blog"}', 'length'));
+    const service = await mockProvider((_request, response) =>
+      completion(response, '{"text":"personal-blog"}', 'length'),
+    );
     services.push(service);
     const input = envelope(service.baseUrl, 'generate');
     input.request.action = 'slug';
@@ -90,10 +106,18 @@ describe('AI SDK 写作操作与兼容模型', () => {
   it('Anthropic 使用 Messages API 和服务端配置的 API 密钥', async () => {
     const service = await mockProvider((_request, response) => {
       response.setHeader('Content-Type', 'application/json');
-      response.end(JSON.stringify({ id: 'message-test', type: 'message', role: 'assistant', model: 'fixture-model',
-        content: [{ type: 'text', text: '{"text":"Claude 标题"}' }], stop_reason: 'end_turn', stop_sequence: null,
-        usage: { input_tokens: 10, output_tokens: 10 },
-      }));
+      response.end(
+        JSON.stringify({
+          id: 'message-test',
+          type: 'message',
+          role: 'assistant',
+          model: 'fixture-model',
+          content: [{ type: 'text', text: '{"text":"Claude 标题"}' }],
+          stop_reason: 'end_turn',
+          stop_sequence: null,
+          usage: { input_tokens: 10, output_tokens: 10 },
+        }),
+      );
     });
     services.push(service);
     const input = envelope(service.baseUrl, 'generate');

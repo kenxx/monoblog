@@ -34,12 +34,15 @@ export function SettingsPage() {
 
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; };
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
   useEffect(() => {
     let alive = true;
-    adminApi.getSettings()
+    adminApi
+      .getSettings()
       .then((s) => {
         if (!alive) return;
         setSiteTitle(s.site_title ?? '');
@@ -56,8 +59,11 @@ export function SettingsPage() {
         setError(err instanceof Error ? err.message : '加载失败');
         setLoading(false);
       });
-    adminApi.listBuilds()
-      .then((b) => { if (alive) setBuilds(b.builds); })
+    adminApi
+      .listBuilds()
+      .then((b) => {
+        if (alive) setBuilds(b.builds);
+      })
       .catch((err) => {
         if (alive) setBuildError(err instanceof Error ? err.message : '构建历史加载失败');
       });
@@ -135,18 +141,35 @@ export function SettingsPage() {
       {loading ? (
         <p className="py-10 text-center text-sm text-neutral-500">加载中…</p>
       ) : !loaded ? (
-        <Btn icon={<IconRefresh size={16} />} onClick={() => window.location.reload()}>重新加载站点设置</Btn>
+        <Btn icon={<IconRefresh size={16} />} onClick={() => window.location.reload()}>
+          重新加载站点设置
+        </Btn>
       ) : (
         <fieldset disabled={saving || building} className="space-y-4 rounded border border-neutral-200 bg-white p-4">
           <Field label="站点标题">
-            <Input value={siteTitle} onChange={(e) => { setSiteTitle(e.target.value); setSaved(false); }} />
+            <Input
+              value={siteTitle}
+              onChange={(e) => {
+                setSiteTitle(e.target.value);
+                setSaved(false);
+              }}
+            />
           </Field>
           <Field label="副标题">
-            <Input value={siteSubtitle} onChange={(e) => { setSiteSubtitle(e.target.value); setSaved(false); }} />
+            <Input
+              value={siteSubtitle}
+              onChange={(e) => {
+                setSiteSubtitle(e.target.value);
+                setSaved(false);
+              }}
+            />
           </Field>
           <Checkbox
             checked={commentsDefault}
-            onChange={(e) => { setCommentsDefault(e.target.checked); setSaved(false); }}
+            onChange={(e) => {
+              setCommentsDefault(e.target.checked);
+              setSaved(false);
+            }}
           >
             默认允许评论（新文章默认开启，可逐篇覆盖）
           </Checkbox>
@@ -154,21 +177,25 @@ export function SettingsPage() {
             <Checkbox
               name="article_gallery_enabled"
               checked={articleGalleryEnabled}
-              onChange={(e) => { setArticleGalleryEnabled(e.target.checked); setSaved(false); }}
+              onChange={(e) => {
+                setArticleGalleryEnabled(e.target.checked);
+                setSaved(false);
+              }}
             >
               显示文章相册
             </Checkbox>
-            <p className="mt-1 text-xs text-neutral-500">
-              默认隐藏。开启后，可在公开相册内浏览文章封面和正文图片。
-            </p>
+            <p className="mt-1 text-xs text-neutral-500">默认隐藏。开启后，可在公开相册内浏览文章封面和正文图片。</p>
           </div>
           <Field label="CDN 域名（为空则使用相对路径）">
             <Input
               value={cdnUrl}
-              onChange={(e) => { setCdnUrl(e.target.value); setSaved(false); }}
+              onChange={(e) => {
+                setCdnUrl(e.target.value);
+                setSaved(false);
+              }}
               placeholder="https://cdn.example.com"
               className="font-mono"
-           />
+            />
           </Field>
           <Field label="每页文章数">
             <Input
@@ -177,11 +204,19 @@ export function SettingsPage() {
               max={100}
               step={1}
               value={postsPerPage}
-              onChange={(e) => { setPostsPerPage(e.target.value); setSaved(false); }}
-           />
+              onChange={(e) => {
+                setPostsPerPage(e.target.value);
+                setSaved(false);
+              }}
+            />
           </Field>
           <div className="flex items-center gap-2">
-            <Btn variant="primary" icon={<IconDeviceFloppy size={16} />} onClick={() => void save()} disabled={saving || building}>
+            <Btn
+              variant="primary"
+              icon={<IconDeviceFloppy size={16} />}
+              onClick={() => void save()}
+              disabled={saving || building}
+            >
               {saving ? '保存中…' : '保存设置'}
             </Btn>
             {saved && <span className="text-sm text-green-600">已保存，更新网站后生效</span>}
@@ -197,7 +232,12 @@ export function SettingsPage() {
         <p className="mb-3 text-xs text-neutral-500">
           文章发布和撤回时会自动更新网站。修改站点设置后，可在这里更新网站并查看发布结果。
         </p>
-        <Btn variant="primary" icon={<IconRefresh size={16} />} onClick={() => void build()} disabled={building || saving}>
+        <Btn
+          variant="primary"
+          icon={<IconRefresh size={16} />}
+          onClick={() => void build()}
+          disabled={building || saving}
+        >
           {building ? '发布中…' : '更新网站'}
         </Btn>
         <ErrorText message={buildError} />
@@ -206,9 +246,7 @@ export function SettingsPage() {
             <div className="flex flex-wrap gap-4">
               <span>
                 结果：
-                <b className={buildResult.ok ? 'text-green-600' : 'text-red-600'}>
-                  {buildResult.ok ? '成功' : '失败'}
-                </b>
+                <b className={buildResult.ok ? 'text-green-600' : 'text-red-600'}>{buildResult.ok ? '成功' : '失败'}</b>
               </span>
               <span>耗时：{(buildResult.duration_ms / 1000).toFixed(1)}s</span>
               <span>页面：{buildResult.pages}</span>
@@ -231,12 +269,14 @@ export function SettingsPage() {
             <List className="text-xs">
               {builds.slice(0, 10).map((b, i) => (
                 <ListItem compact key={b.id ?? i} className="flex flex-wrap gap-x-3 gap-y-1">
-                  <span role="img" aria-label={b.ok ? '发布成功' : '发布失败'} className={b.ok ? 'text-green-600' : 'text-red-600'}>
+                  <span
+                    role="img"
+                    aria-label={b.ok ? '发布成功' : '发布失败'}
+                    className={b.ok ? 'text-green-600' : 'text-red-600'}
+                  >
                     {b.ok ? <IconCheck size={16} aria-hidden="true" /> : <IconX size={16} aria-hidden="true" />}
                   </span>
-                  <span className="text-neutral-500">
-                    {new Date(b.started_at).toLocaleString('zh-CN')}
-                  </span>
+                  <span className="text-neutral-500">{new Date(b.started_at).toLocaleString('zh-CN')}</span>
                   <span>{(b.duration_ms / 1000).toFixed(1)}s</span>
                   <span>{b.pages ?? '—'} 页</span>
                   <span>{b.warnings ?? '—'} 警告</span>

@@ -2,25 +2,54 @@ import { describe, expect, it } from 'vitest';
 import type { ContentPhoto, SiteContent } from '../src/lib/content';
 import { planSite } from './site';
 
-const image: ContentPhoto = { id: 1, url: '/uploads/poster.webp', thumbUrl: '/uploads/thumb.webp',
-  caption: '旅行影像', takenAt: null, sortOrder: 0 };
+const image: ContentPhoto = {
+  id: 1,
+  url: '/uploads/poster.webp',
+  thumbUrl: '/uploads/thumb.webp',
+  caption: '旅行影像',
+  takenAt: null,
+  sortOrder: 0,
+};
 const fixture = (photo: ContentPhoto = image): SiteContent => ({
-  version: 2, generatedAt: '2026-10-04T00:00:00Z',
+  version: 2,
+  generatedAt: '2026-10-04T00:00:00Z',
   site: { title: '测试', subtitle: '', cdnUrl: '', postsPerPage: 10, commentsDefault: false },
-  posts: [], pages: [], categories: [], tags: [],
+  posts: [],
+  pages: [],
+  categories: [],
+  tags: [],
   albums: [{ id: 1, slug: 'trip', name: '旅行', description: '', coverUrl: null, photoCount: 1, photos: [photo] }],
 });
-const opts = { baseUrl: 'https://blog.example.com', apiBase: '', assets: {
-  styles: ['/assets/site.css'], tableSort: '/assets/table.js', codeTools: '/assets/code.js', comments: '/assets/comments.js',
-} };
-const video: ContentPhoto = { ...image, mediaType: 'video', originalUrl: '/uploads/original.mov',
-  videoUrl: '/uploads/play.mp4', durationMs: 125000 };
+const opts = {
+  baseUrl: 'https://blog.example.com',
+  apiBase: '',
+  assets: {
+    styles: ['/assets/site.css'],
+    tableSort: '/assets/table.js',
+    codeTools: '/assets/code.js',
+    comments: '/assets/comments.js',
+  },
+};
+const video: ContentPhoto = {
+  ...image,
+  mediaType: 'video',
+  originalUrl: '/uploads/original.mov',
+  videoUrl: '/uploads/play.mp4',
+  durationMs: 125000,
+};
 const changed = (before: SiteContent, after: SiteContent) => {
   const old = new Map(planSite(before, opts).map((p) => [p.relPath, JSON.stringify(p.input)]));
-  return planSite(after, opts).filter((p) => old.get(p.relPath) !== JSON.stringify(p.input)).map((p) => p.relPath).sort();
+  return planSite(after, opts)
+    .filter((p) => old.get(p.relPath) !== JSON.stringify(p.input))
+    .map((p) => p.relPath)
+    .sort();
 };
 async function html(content: SiteContent, path: string) {
-  return (await planSite(content, opts).find((page) => page.relPath === path)!.render()).html;
+  return (
+    await planSite(content, opts)
+      .find((page) => page.relPath === path)!
+      .render()
+  ).html;
 }
 
 describe('公开相册媒体', () => {
@@ -29,7 +58,14 @@ describe('公开相册媒体', () => {
     expect(result).toContain('<img src="/uploads/poster.webp"');
     expect(result).not.toContain('<video');
     expect(result).toContain('href="/uploads/poster.webp" download=""');
-    const explicit = fixture({ ...image, mediaType: 'image', originalUrl: '', videoUrl: '', motionOriginalUrl: '', durationMs: null });
+    const explicit = fixture({
+      ...image,
+      mediaType: 'image',
+      originalUrl: '',
+      videoUrl: '',
+      motionOriginalUrl: '',
+      durationMs: null,
+    });
     expect(changed(fixture(), explicit)).toEqual([]);
   });
 
@@ -43,7 +79,9 @@ describe('公开相册媒体', () => {
     expect(index).toContain('src="/uploads/thumb.webp"');
     expect(index).not.toContain('/uploads/play.mp4');
     const detail = await html(content, 'albums/trip/1/index.html');
-    expect(detail).toContain('<video src="/uploads/play.mp4" poster="/uploads/poster.webp" controls="" playsInline="" preload="metadata"');
+    expect(detail).toContain(
+      '<video src="/uploads/play.mp4" poster="/uploads/poster.webp" controls="" playsInline="" preload="metadata"',
+    );
     expect(detail).not.toContain('autoPlay');
     expect(detail).not.toContain('muted=""');
     expect(detail).toContain('href="/uploads/original.mov" download=""');
@@ -51,7 +89,12 @@ describe('公开相册媒体', () => {
   });
 
   it('实况照片使用手动播放的静音循环播放器，保留两份原件', async () => {
-    const content = fixture({ ...video, mediaType: 'live_photo', originalUrl: '/uploads/original.heic', motionOriginalUrl: '/uploads/motion.mov' });
+    const content = fixture({
+      ...video,
+      mediaType: 'live_photo',
+      originalUrl: '/uploads/original.heic',
+      motionOriginalUrl: '/uploads/motion.mov',
+    });
     expect(await html(content, 'albums/trip/index.html')).toContain('LIVE · 2:05');
     const result = await html(content, 'albums/trip/1/index.html');
     expect(result).toContain('aria-label="播放实况：旅行影像"');
@@ -64,7 +107,10 @@ describe('公开相册媒体', () => {
 
   it('播放源和原件仅使详情失效，时长仅使带badge的网格失效', () => {
     const before = fixture(video);
-    for (const [key, value] of [['videoUrl', '/uploads/new.mp4'], ['originalUrl', '/uploads/new.mov']] as const) {
+    for (const [key, value] of [
+      ['videoUrl', '/uploads/new.mp4'],
+      ['originalUrl', '/uploads/new.mov'],
+    ] as const) {
       const after = structuredClone(before);
       after.albums[0].photos[0][key] = value;
       expect(changed(before, after)).toEqual(['albums/trip/1/index.html']);

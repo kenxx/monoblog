@@ -12,17 +12,36 @@ import { AlbumDetailPage } from './AlbumDetail';
 import { AlbumsPage } from './Albums';
 
 const mocks = vi.hoisted(() => ({
-  listPosts: vi.fn(), listComments: vi.fn(), listPages: vi.fn(), updatePost: vi.fn(), reorderPages: vi.fn(),
-  publishPost: vi.fn(), unpublishPost: vi.fn(), deletePost: vi.fn(), triggerBuild: vi.fn(),
-  listPhotos: vi.fn(), updatePhoto: vi.fn(), addPhoto: vi.fn(), upload: vi.fn(),
-  listCategories: vi.fn(), listTags: vi.fn(), listAlbums: vi.fn(), getArticleGallery: vi.fn(),
-  createCategory: vi.fn(), createTag: vi.fn(), createAlbum: vi.fn(),
+  listPosts: vi.fn(),
+  listComments: vi.fn(),
+  listPages: vi.fn(),
+  updatePost: vi.fn(),
+  reorderPages: vi.fn(),
+  publishPost: vi.fn(),
+  unpublishPost: vi.fn(),
+  deletePost: vi.fn(),
+  triggerBuild: vi.fn(),
+  listPhotos: vi.fn(),
+  updatePhoto: vi.fn(),
+  addPhoto: vi.fn(),
+  upload: vi.fn(),
+  listCategories: vi.fn(),
+  listTags: vi.fn(),
+  listAlbums: vi.fn(),
+  getArticleGallery: vi.fn(),
+  createCategory: vi.fn(),
+  createTag: vi.fn(),
+  createAlbum: vi.fn(),
 }));
 vi.mock('../api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/client')>();
-  return { ...actual, adminApi: {
-    ...actual.adminApi, ...mocks,
-  } };
+  return {
+    ...actual,
+    adminApi: {
+      ...actual.adminApi,
+      ...mocks,
+    },
+  };
 });
 vi.mock('../lib/album-media', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/album-media')>();
@@ -38,19 +57,31 @@ beforeEach(() => {
   mocks.listCategories.mockResolvedValue({ categories: [] });
   mocks.listTags.mockResolvedValue({ tags: [] });
   mocks.listAlbums.mockResolvedValue({ albums: [{ id: 1, name: '相册', slug: 'album' }] });
-  mocks.getArticleGallery.mockResolvedValue({ name: '文章相册', description: '自动收集已发布文章的封面与正文图片，点击图片可阅读原文。', enabled: false, posts: [] });
+  mocks.getArticleGallery.mockResolvedValue({
+    name: '文章相册',
+    description: '自动收集已发布文章的封面与正文图片，点击图片可阅读原文。',
+    enabled: false,
+    posts: [],
+  });
   mocks.createCategory.mockResolvedValue({ id: 2 });
   mocks.createTag.mockResolvedValue({ id: 2 });
   mocks.createAlbum.mockResolvedValue({ id: 2 });
 });
-afterEach(async () => { await act(() => root.unmount()); vi.restoreAllMocks(); });
+afterEach(async () => {
+  await act(() => root.unmount());
+  vi.restoreAllMocks();
+});
 
 async function render(element: ReactNode, path = '/') {
   const router = createMemoryRouter([{ path: '/:id?', element }], { initialEntries: [path] });
   await act(() => root.render(<RouterProvider router={router} />));
 }
 async function click(label: string, scope: ParentNode = document) {
-  await act(() => Array.from(scope.querySelectorAll('button')).find((b) => b.textContent === label)!.click());
+  await act(() =>
+    Array.from(scope.querySelectorAll('button'))
+      .find((b) => b.textContent === label)!
+      .click(),
+  );
 }
 function visibleDialog() {
   return [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find((dialog) => !dialog.closest('[hidden]'));
@@ -66,25 +97,49 @@ function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
   return {
-    promise: new Promise<T>((done, fail) => { resolve = done; reject = fail; }),
-    resolve: (value: T) => resolve(value), reject: (reason: unknown) => reject(reason),
+    promise: new Promise<T>((done, fail) => {
+      resolve = done;
+      reject = fail;
+    }),
+    resolve: (value: T) => resolve(value),
+    reject: (reason: unknown) => reject(reason),
   };
 }
-const post = (id: number, status: 'draft' | 'published' = 'draft') => ({
-  id, title: `文章 ${id}`, slug: `post-${id}`, summary: '', status,
-  nav_order: 0, is_page: true,
-} as PostDto);
-const photo = (id: number) => ({
-  id, album_id: 1, caption: `照片 ${id}`, url: `https://cdn/${id}.jpg`, thumb_url: null,
-  taken_at: null, sort_order: 0,
-} as PhotoDto);
+const post = (id: number, status: 'draft' | 'published' = 'draft') =>
+  ({
+    id,
+    title: `文章 ${id}`,
+    slug: `post-${id}`,
+    summary: '',
+    status,
+    nav_order: 0,
+    is_page: true,
+  }) as PostDto;
+const photo = (id: number) =>
+  ({
+    id,
+    album_id: 1,
+    caption: `照片 ${id}`,
+    url: `https://cdn/${id}.jpg`,
+    thumb_url: null,
+    taken_at: null,
+    sort_order: 0,
+  }) as PhotoDto;
 
 async function articleList(status: 'draft' | 'published' = 'draft') {
   const posts = [post(1, status)];
   mocks.listPosts.mockImplementation(async () => ({ posts: posts.map((p) => ({ ...p })), total: posts.length }));
-  mocks.publishPost.mockImplementation(async () => { posts[0].status = 'published'; return { ...posts[0] }; });
-  mocks.unpublishPost.mockImplementation(async () => { posts[0].status = 'draft'; return { ...posts[0] }; });
-  mocks.deletePost.mockImplementation(async () => { posts.splice(0); });
+  mocks.publishPost.mockImplementation(async () => {
+    posts[0].status = 'published';
+    return { ...posts[0] };
+  });
+  mocks.unpublishPost.mockImplementation(async () => {
+    posts[0].status = 'draft';
+    return { ...posts[0] };
+  });
+  mocks.deletePost.mockImplementation(async () => {
+    posts.splice(0);
+  });
   await render(<ArticleListPage />);
 }
 
@@ -99,13 +154,19 @@ describe('后台列表与排序', () => {
     await render(kind === '相册' ? <AlbumsPage /> : <ContentPage />);
     if (kind === '标签') await click('标签');
     const trigger = Array.from(document.querySelectorAll('button')).find((button) => button.textContent === label)!;
-    await act(() => { trigger.focus(); trigger.click(); });
+    await act(() => {
+      trigger.focus();
+      trigger.click();
+    });
     const dialog = visibleDialog()!;
     expect(dialog).toBeDefined();
     await inputValue(placeholder, '初次名称');
     const submitLabel = `创建${kind}`;
     const button = Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent === submitLabel)!;
-    await act(() => { button.click(); button.click(); });
+    await act(() => {
+      button.click();
+      button.click();
+    });
     expect(mocks[method]).toHaveBeenCalledTimes(1);
     expect(button.disabled).toBe(true);
     const input = document.querySelector<HTMLInputElement>(`[placeholder="${placeholder}"]`)!;
@@ -150,7 +211,10 @@ describe('后台列表与排序', () => {
     mocks.triggerBuild.mockReturnValueOnce(publication.promise);
     await articleList();
     const publish = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === '发布')!;
-    await act(() => { publish.click(); publish.click(); });
+    await act(() => {
+      publish.click();
+      publish.click();
+    });
     expect(mocks.publishPost).toHaveBeenCalledTimes(1);
     expect(mocks.publishPost).toHaveBeenCalledWith(1);
     expect(mocks.triggerBuild).toHaveBeenCalledTimes(1);
@@ -163,21 +227,24 @@ describe('后台列表与排序', () => {
     expect(Array.from(document.querySelectorAll('button')).find((b) => b.textContent === '撤回')!.disabled).toBe(false);
   });
 
-  it.each(['failed-result', 'network-error'])('列表发布网站失败时刷新内容状态，独立重试不重复切换：%s', async (failure) => {
-    if (failure === 'failed-result') mocks.triggerBuild.mockResolvedValueOnce({ ok: false, log: 'server internals' });
-    else mocks.triggerBuild.mockRejectedValueOnce(new Error('network details'));
-    await articleList();
-    await click('发布');
-    expect(document.body.textContent).toContain('内容已发布');
-    expect(document.body.textContent).toContain('内容已保存，网站更新失败，请重试');
-    expect(document.body.textContent).not.toMatch(/server internals|network details|已发布到网站/);
-    await click('重试网站更新');
-    expect(mocks.publishPost).toHaveBeenCalledTimes(1);
-    expect(mocks.unpublishPost).not.toHaveBeenCalled();
-    expect(mocks.triggerBuild).toHaveBeenCalledTimes(2);
-    expect(document.body.textContent).toContain('已发布到网站');
-    expect(document.body.textContent).not.toContain('重试网站更新');
-  });
+  it.each(['failed-result', 'network-error'])(
+    '列表发布网站失败时刷新内容状态，独立重试不重复切换：%s',
+    async (failure) => {
+      if (failure === 'failed-result') mocks.triggerBuild.mockResolvedValueOnce({ ok: false, log: 'server internals' });
+      else mocks.triggerBuild.mockRejectedValueOnce(new Error('network details'));
+      await articleList();
+      await click('发布');
+      expect(document.body.textContent).toContain('内容已发布');
+      expect(document.body.textContent).toContain('内容已保存，网站更新失败，请重试');
+      expect(document.body.textContent).not.toMatch(/server internals|network details|已发布到网站/);
+      await click('重试网站更新');
+      expect(mocks.publishPost).toHaveBeenCalledTimes(1);
+      expect(mocks.unpublishPost).not.toHaveBeenCalled();
+      expect(mocks.triggerBuild).toHaveBeenCalledTimes(2);
+      expect(document.body.textContent).toContain('已发布到网站');
+      expect(document.body.textContent).not.toContain('重试网站更新');
+    },
+  );
 
   it('撤回后网站失败仍显示草稿，重试只更新网站', async () => {
     mocks.triggerBuild.mockResolvedValueOnce({ ok: false });
@@ -231,7 +298,14 @@ describe('后台列表与排序', () => {
     mocks.listComments.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
     await render(<CommentsPage />);
     await click('已通过');
-    const comment = { id: 1, post_title: '文章', author_name: '作者', status: 'approved', content: '当前分组', created_at: '2026-10-01' };
+    const comment = {
+      id: 1,
+      post_title: '文章',
+      author_name: '作者',
+      status: 'approved',
+      content: '当前分组',
+      created_at: '2026-10-01',
+    };
     await act(() => second.resolve({ comments: [comment] }));
     await act(() => first.resolve({ comments: [{ ...comment, content: '旧分组', status: 'pending' }] }));
     expect(document.body.textContent).toContain('当前分组');
@@ -251,7 +325,11 @@ describe('后台列表与排序', () => {
     await click('下移');
     expect(mocks.reorderPages).toHaveBeenCalledExactlyOnceWith([2, 1, 3]);
     expect(mocks.updatePost).not.toHaveBeenCalled();
-    expect(Array.from(document.querySelectorAll('li a')).map((a) => a.textContent)).toEqual(['文章 2', '文章 1', '文章 3']);
+    expect(Array.from(document.querySelectorAll('li a')).map((a) => a.textContent)).toEqual([
+      '文章 2',
+      '文章 1',
+      '文章 3',
+    ]);
   });
 
   it('照片按拍摄时间展示，缺失或无效时用创建时间，不再提供排序和设封面操作', async () => {
@@ -267,7 +345,11 @@ describe('后台列表与排序', () => {
       return p;
     });
     await render(<AlbumDetailPage />, '/1');
-    expect(Array.from(document.querySelectorAll<HTMLImageElement>('li img')).map((image) => image.alt)).toEqual(['照片 2', '照片 3', '照片 1']);
+    expect(Array.from(document.querySelectorAll<HTMLImageElement>('li img')).map((image) => image.alt)).toEqual([
+      '照片 2',
+      '照片 3',
+      '照片 1',
+    ]);
     expect(document.querySelector('button[title="下移"]')).toBeNull();
     expect(document.body.textContent).not.toContain('设封面');
     expect(document.body.textContent).toContain('拍摄时间');
@@ -279,14 +361,22 @@ describe('后台列表与排序', () => {
     const photos: PhotoDto[] = [];
     mocks.listPhotos.mockImplementation(async () => ({ photos }));
     const image = { key: 'key', url: 'https://cdn/1.jpg' };
-    mocks.upload.mockResolvedValueOnce({ original: image, large: image, thumb: image, mediaType: 'image' }).mockRejectedValueOnce(new Error('上传失败'));
-    mocks.addPhoto.mockImplementation(async () => { const p = photo(1); photos.push(p); return p; });
+    mocks.upload
+      .mockResolvedValueOnce({ original: image, large: image, thumb: image, mediaType: 'image' })
+      .mockRejectedValueOnce(new Error('上传失败'));
+    mocks.addPhoto.mockImplementation(async () => {
+      const p = photo(1);
+      photos.push(p);
+      return p;
+    });
     await render(<AlbumDetailPage />, '/1');
     const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
-    Object.defineProperty(input, 'files', { value: [
-      new File(['image'], 'first.png', { type: 'image/png' }),
-      new File(['image'], 'second.png', { type: 'image/png' }),
-    ] });
+    Object.defineProperty(input, 'files', {
+      value: [
+        new File(['image'], 'first.png', { type: 'image/png' }),
+        new File(['image'], 'second.png', { type: 'image/png' }),
+      ],
+    });
     await act(() => input.dispatchEvent(new Event('change', { bubbles: true })));
     expect(document.body.textContent).toContain('「second.png」上传失败');
     expect(document.querySelector('img')!.alt).toBe('照片 1');

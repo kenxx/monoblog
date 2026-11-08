@@ -18,9 +18,20 @@ interface Ast {
   position?: { start: { offset?: number }; end: { offset?: number } };
 }
 type Range = readonly [from: number, to: number];
-interface Format { from: number; to: number; mark: Mark }
-interface Plan { formats: Format[]; removals: Range[]; spaces: Set<number> }
-export interface InlineInputRange { from: number; to: number }
+interface Format {
+  from: number;
+  to: number;
+  mark: Mark;
+}
+interface Plan {
+  formats: Format[];
+  removals: Range[];
+  spaces: Set<number>;
+}
+export interface InlineInputRange {
+  from: number;
+  to: number;
+}
 export const INLINE_CONVERSION = 'markdownInlineConversion';
 
 const PREFIX = 'x ';
@@ -32,7 +43,8 @@ function parse(source: string): Ast {
   return parser.runSync(parser.parse(input), input) as unknown as Ast;
 }
 function range(node: Ast): Range | null {
-  const from = node.position?.start.offset, to = node.position?.end.offset;
+  const from = node.position?.start.offset,
+    to = node.position?.end.offset;
   return from === undefined || to === undefined ? null : [from - PREFIX.length, to - PREFIX.length];
 }
 function visit(node: Ast, callback: (node: Ast) => boolean | void) {
@@ -64,7 +76,8 @@ function strikeAliases(source: string, tree: Ast, single = false, protection: Ra
         protectedRanges.push(bounds);
         return false;
       }
-      const first = range(node.children[0]), last = range(node.children.at(-1)!);
+      const first = range(node.children[0]),
+        last = range(node.children.at(-1)!);
       if (first && last) protectedRanges.push([bounds[0], first[0]], [last[1], bounds[1]]);
     }
   });
@@ -73,9 +86,14 @@ function strikeAliases(source: string, tree: Ast, single = false, protection: Ra
   for (const match of source.matchAll(/-+/g)) {
     const offset = match.index;
     const size = match[0].length;
-    if (size !== 2 && !(single && size === 1) || escaped(source, offset)
-      || overlaps(offset, offset + size, protectedRanges)) continue;
-    const before = source[offset - 1] ?? '', after = source[offset + size] ?? '';
+    if (
+      (size !== 2 && !(single && size === 1)) ||
+      escaped(source, offset) ||
+      overlaps(offset, offset + size, protectedRanges)
+    )
+      continue;
+    const before = source[offset - 1] ?? '',
+      after = source[offset + size] ?? '';
     const word = size === 1 ? /[\p{L}\p{N}_]/u : /[a-z\d_]/i;
     const canOpen = Boolean(after) && !/\s/.test(after) && !word.test(before);
     const canClose = Boolean(before) && !/\s/.test(before) && !word.test(after);
@@ -92,7 +110,8 @@ function strikeAliases(source: string, tree: Ast, single = false, protection: Ra
 
 function delimiterRun(source: string, offset: number): Range {
   const char = source[offset];
-  let from = offset, to = offset + 1;
+  let from = offset,
+    to = offset + 1;
   while (from > 0 && source[from - 1] === char) from--;
   while (to < source.length && source[to] === char) to++;
   return [from, to];
@@ -114,8 +133,10 @@ function inlineSource(content: Fragment): { source: string; opaque: Range[] } {
 
 function plan(content: Fragment, input?: readonly Range[]): Plan {
   const { source, opaque } = inlineSource(content);
-  const protectedRanges: Range[] = (input === undefined ? [] : protectedTypedEntityRanges(source))
-    .map((range) => [range.from, range.to]);
+  const protectedRanges: Range[] = (input === undefined ? [] : protectedTypedEntityRanges(source)).map((range) => [
+    range.from,
+    range.to,
+  ]);
   const transformed = strikeAliases(source, parse(source), input !== undefined, protectedRanges);
   // Escaping one marker protects its whole run. Otherwise CommonMark may use
   // the second star in \**literal** as an unintended emphasis opener.
@@ -127,12 +148,15 @@ function plan(content: Fragment, input?: readonly Range[]): Plan {
     const bounds = range(node);
     if (!bounds) return;
     const [from, to] = bounds;
-    const opening = delimiterRun(source, from), closing = delimiterRun(source, to - 1);
-    const eligible = input === undefined || (opening[1] - opening[0] === closing[1] - closing[0]
-      && input.some(([start, end]) => overlaps(start, end, [opening, closing])));
+    const opening = delimiterRun(source, from),
+      closing = delimiterRun(source, to - 1);
+    const eligible =
+      input === undefined ||
+      (opening[1] - opening[0] === closing[1] - closing[0] &&
+        input.some(([start, end]) => overlaps(start, end, [opening, closing])));
     const markName = { strong: 'strong', emphasis: 'em', delete: 'strike', highlight: 'highlight' }[node.type];
     if (markName) {
-      const size = node.type === 'emphasis' || node.type === 'delete' && transformed[from + 1] !== '~' ? 1 : 2;
+      const size = node.type === 'emphasis' || (node.type === 'delete' && transformed[from + 1] !== '~') ? 1 : 2;
       if (!eligible) return;
       if (overlaps(from, from + size, protectedRanges) || overlaps(to - size, to, protectedRanges)) return false;
       if (overlaps(from, from + size, escapedDelimiters) || overlaps(to - size, to, escapedDelimiters)) return false;
@@ -141,11 +165,13 @@ function plan(content: Fragment, input?: readonly Range[]): Plan {
     }
     if (node.type !== 'inlineCode') return;
     if (!eligible) return false;
-    if (protectedRanges.some(([start, end]) => start < to && end > from && (start !== from || end !== to))) return false;
+    if (protectedRanges.some(([start, end]) => start < to && end > from && (start !== from || end !== to)))
+      return false;
     if (overlaps(from, to, opaque)) return false;
     const ticks = transformed.slice(from, to).match(/^`+/)?.[0].length ?? 0;
     if (!ticks || overlaps(from, from + ticks, escapedDelimiters)) return false;
-    const start = from + ticks, end = to - ticks;
+    const start = from + ticks,
+      end = to - ticks;
     const body = transformed.slice(start, end);
     result.formats.push({ from: start, to: end, mark: schema.marks.code.create() });
     result.removals.push([from, start], [end, to]);
@@ -176,13 +202,17 @@ export function inlineContent(content: Fragment): Fragment {
     }
     const boundaries = [...cuts].sort((a, b) => a - b);
     for (let index = 1; index < boundaries.length; index++) {
-      const from = boundaries[index - 1], to = boundaries[index];
+      const from = boundaries[index - 1],
+        to = boundaries[index];
       if (removals.some(([start, finish]) => from >= start && to <= finish)) continue;
       let marks = node.marks;
       for (const format of formats) {
         if (from >= format.from && to <= format.to) marks = format.mark.addToSet(marks);
       }
-      if (!node.isText) { output.push(node.mark(marks)); continue; }
+      if (!node.isText) {
+        output.push(node.mark(marks));
+        continue;
+      }
       const text = node.text!.slice(from - offset, to - offset);
       let normalized = '';
       for (let char = 0; char < text.length; char++) normalized += spaces.has(from + char) ? ' ' : text[char];
@@ -196,8 +226,12 @@ export function inlineContent(content: Fragment): Fragment {
 /** Enter conversion is one undo step and leaves the cursor ready for plain text. */
 export function convertInline(state: EditorState): Transaction | null {
   const { $from, empty } = state.selection;
-  if (!empty || !['paragraph', 'heading'].includes($from.parent.type.name)
-    || $from.parentOffset !== $from.parent.content.size) return null;
+  if (
+    !empty ||
+    !['paragraph', 'heading'].includes($from.parent.type.name) ||
+    $from.parentOffset !== $from.parent.content.size
+  )
+    return null;
   const content = inlineContent($from.parent.content);
   if (content === $from.parent.content) return null;
   const tr = state.tr.replaceWith($from.start(), $from.end(), content);
@@ -217,7 +251,8 @@ export function convertTypedInline(state: EditorState, input: readonly InlineInp
       if (seen.has(pos) || !['paragraph', 'heading'].includes(node.type.name)) return false;
       seen.add(pos);
       const start = pos + 1;
-      const ranges = input.filter((span) => span.to > start && span.from < start + node.content.size)
+      const ranges = input
+        .filter((span) => span.to > start && span.from < start + node.content.size)
         .map((span): Range => [Math.max(0, span.from - start), Math.min(node.content.size, span.to - start)]);
       const value = plan(node.content, ranges);
       if (value.formats.length) plans.push({ start, value });
@@ -247,7 +282,12 @@ export function convertTypedInline(state: EditorState, input: readonly InlineInp
   return closeHistory(tr).setMeta(INLINE_CONVERSION, true);
 }
 
-interface ConfirmedCandidate { from: number; to: number; opening: Range; closing: Range }
+interface ConfirmedCandidate {
+  from: number;
+  to: number;
+  opening: Range;
+  closing: Range;
+}
 
 /** Pick the outer expression ending immediately before the confirmation space. */
 function confirmedCandidate(source: string, end: number): ConfirmedCandidate | null {
@@ -259,21 +299,29 @@ function confirmedCandidate(source: string, end: number): ConfirmedCandidate | n
     const bounds = range(node);
     if (!bounds) return;
     const [from, to] = bounds;
-    if (['inlineCode', 'inlineMath', 'image', 'definition'].includes(node.type)
-      || node.type === 'html' && source.slice(from, to) !== '</color>') literal.push(bounds);
-    if (to === end && ['strong', 'emphasis', 'delete', 'highlight', 'inlineCode', 'link', 'image', 'inlineMath'].includes(node.type)) {
+    if (
+      ['inlineCode', 'inlineMath', 'image', 'definition'].includes(node.type) ||
+      (node.type === 'html' && source.slice(from, to) !== '</color>')
+    )
+      literal.push(bounds);
+    if (
+      to === end &&
+      ['strong', 'emphasis', 'delete', 'highlight', 'inlineCode', 'link', 'image', 'inlineMath'].includes(node.type)
+    ) {
       candidates.push({ from, to, opening: delimiterRun(source, from), closing: delimiterRun(source, to - 1) });
     }
   });
   const colors: { from: number; to: number }[] = [];
   for (const match of source.matchAll(/<color=([^<>\r\n]*)>|<\/color>/g)) {
-    const from = match.index, to = from + match[0].length;
+    const from = match.index,
+      to = from + match[0].length;
     if (escaped(source, from) || overlaps(from, to, literal)) continue;
     if (match[1] !== undefined) {
       if (normalizeColor(match[1])) colors.push({ from, to });
     } else if (colors.length) {
       const opening = colors.pop()!;
-      if (to === end) candidates.push({ from: opening.from, to, opening: [opening.from, opening.to], closing: [from, to] });
+      if (to === end)
+        candidates.push({ from: opening.from, to, opening: [opening.from, opening.to], closing: [from, to] });
     }
   }
   return candidates.sort((a, b) => a.from - b.from)[0] ?? null;
@@ -285,7 +333,11 @@ export function convertConfirmedInline(state: EditorState, input: readonly Inlin
   if (!empty || !['paragraph', 'heading'].includes($from.parent.type.name) || !$from.parentOffset) return null;
   const { source } = inlineSource($from.parent.content);
   const end = $from.parentOffset - 1;
-  if (!/[ \u00a0]/.test(source[end] ?? '') || !input.some((range) => range.from <= $from.pos - 1 && range.to >= $from.pos)) return null;
+  if (
+    !/[ \u00a0]/.test(source[end] ?? '') ||
+    !input.some((range) => range.from <= $from.pos - 1 && range.to >= $from.pos)
+  )
+    return null;
   const candidate = confirmedCandidate(source, end);
   if (!candidate) return null;
   const start = $from.start();
@@ -293,7 +345,11 @@ export function convertConfirmedInline(state: EditorState, input: readonly Inlin
   if (!fresh.some(([from, to]) => to > from && overlaps(from, to, [candidate.opening, candidate.closing]))) return null;
   // Keep provenance when restricting input to this expression. Expanding to its
   // whole body would reinterpret loaded escaped literals inside a fresh color/link.
-  const confirmed = input.map((range) => ({ from: Math.max(range.from, start + candidate.from), to: Math.min(range.to, start + candidate.to) }))
+  const confirmed = input
+    .map((range) => ({
+      from: Math.max(range.from, start + candidate.from),
+      to: Math.min(range.to, start + candidate.to),
+    }))
     .filter((range) => range.to > range.from);
   return convertTypedInline(state, confirmed);
 }

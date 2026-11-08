@@ -2,7 +2,11 @@ import { useLayoutEffect, useState } from 'react';
 import type { CSSProperties, RefObject } from 'react';
 
 /** 弹层始终按视口定位，较窄屏幕收缩，底部空间不足时向上展开。 */
-export function useSelectPosition(open: boolean, trigger: RefObject<HTMLButtonElement | null>, popup: RefObject<HTMLDivElement | null>) {
+export function useSelectPosition(
+  open: boolean,
+  trigger: RefObject<HTMLButtonElement | null>,
+  popup: RefObject<HTMLDivElement | null>,
+) {
   const [position, setPosition] = useState<CSSProperties>({ position: 'fixed', visibility: 'hidden' });
   useLayoutEffect(() => {
     if (!open) return;
@@ -20,7 +24,10 @@ export function useSelectPosition(open: boolean, trigger: RefObject<HTMLButtonEl
       const padding = 8;
       const gap = 6;
       const width = Math.min(Math.max(bounds.width, 160), Math.max(0, viewportWidth - padding * 2));
-      const left = Math.max(viewportLeft + padding, Math.min(bounds.left, viewportLeft + viewportWidth - width - padding));
+      const left = Math.max(
+        viewportLeft + padding,
+        Math.min(bounds.left, viewportLeft + viewportWidth - width - padding),
+      );
       const available = Math.max(0, viewportHeight - padding * 2);
       const below = Math.min(available, Math.max(0, viewportTop + viewportHeight - bounds.bottom - gap - padding));
       const above = Math.min(available, Math.max(0, bounds.top - viewportTop - gap - padding));
@@ -29,14 +36,27 @@ export function useSelectPosition(open: boolean, trigger: RefObject<HTMLButtonEl
       const maxHeight = Math.min(280, upwards ? above : below);
       const height = Math.min(desiredHeight, maxHeight);
       const preferredTop = upwards ? bounds.top - gap - height : bounds.bottom + gap;
-      const top = Math.max(viewportTop + padding, Math.min(preferredTop, viewportTop + viewportHeight - height - padding));
+      const top = Math.max(
+        viewportTop + padding,
+        Math.min(preferredTop, viewportTop + viewportHeight - height - padding),
+      );
       const next: CSSProperties = { position: 'fixed', visibility: 'visible', width, left, top, maxHeight };
-      setPosition((current) => Object.keys(next).every((key) => current[key as keyof CSSProperties] === next[key as keyof CSSProperties]) ? current : next);
+      setPosition((current) =>
+        Object.keys(next).every((key) => current[key as keyof CSSProperties] === next[key as keyof CSSProperties])
+          ? current
+          : next,
+      );
     }
     function schedule() {
       if (frame !== undefined) return;
-      if (!window.requestAnimationFrame) { update(); return; }
-      frame = window.requestAnimationFrame(() => { frame = undefined; update(); });
+      if (!window.requestAnimationFrame) {
+        update();
+        return;
+      }
+      frame = window.requestAnimationFrame(() => {
+        frame = undefined;
+        update();
+      });
     }
     update();
     window.addEventListener('resize', schedule);

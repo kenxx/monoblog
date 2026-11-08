@@ -5,6 +5,15 @@ export function List({ className = '', ...props }: ComponentPropsWithRef<'ul'>) 
   return <ul {...props} className={`overflow-hidden rounded-xl border border-neutral-200/70 bg-white ${className}`} />;
 }
 
-export function ListItem({ compact = false, className = '', ...props }: ComponentPropsWithRef<'li'> & { compact?: boolean }) {
-  return <li {...props} className={`border-t border-neutral-200/70 px-4 first:border-t-0 transition-colors hover:bg-neutral-50/70 ${compact ? 'py-2' : 'py-3'} ${className}`} />;
+export function ListItem({
+  compact = false,
+  className = '',
+  ...props
+}: ComponentPropsWithRef<'li'> & { compact?: boolean }) {
+  return (
+    <li
+      {...props}
+      className={`border-t border-neutral-200/70 px-4 first:border-t-0 transition-colors hover:bg-neutral-50/70 ${compact ? 'py-2' : 'py-3'} ${className}`}
+    />
+  );
 }

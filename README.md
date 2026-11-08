@@ -488,6 +488,8 @@ cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo test --workspace --locked
 cd web
 pnpm install --frozen-lockfile
+pnpm lint
+pnpm format:check
 pnpm typecheck
 pnpm test
 pnpm build
@@ -498,6 +500,10 @@ node scripts/smoke-test.mjs --skip-code-build
 # 已准备媒体素材和原生转换工具时，验证格式导入、原件和公开播放
 node scripts/media-smoke.mjs
 ```
+
+前端使用 Oxlint 检查默认正确性规则，Oxfmt 统一格式；CI 同步执行这两项检查。
+在 `web` 中运行 `pnpm lint:fix` 自动修复可修复的问题，`pnpm format` 写入格式化结果。
+构建产物、发布目录、渲染缓存和内容快照不参与检查，锁文件不做手工格式化。
 
 `smoke-test.mjs` 使用临时数据库和隔离的 `MONOBLOG_WEB_DIR`，不改项目中的
 `dist`。默认先执行一次 `pnpm build`，并验证编译不会打开不存在的数据库；上面的

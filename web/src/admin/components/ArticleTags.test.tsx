@@ -30,26 +30,45 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-function Editor({ selected = [], disabled = false, initialTags = [existing] }: {
-  selected?: number[]; disabled?: boolean; initialTags?: TagDto[];
+function Editor({
+  selected = [],
+  disabled = false,
+  initialTags = [existing],
+}: {
+  selected?: number[];
+  disabled?: boolean;
+  initialTags?: TagDto[];
 }) {
   const [tags, setTags] = useState(initialTags);
   const [selectedIds, setSelectedIds] = useState(selected);
   const [busy, setBusy] = useState(false);
-  return <>
-    <button disabled={busy} type="button">保存文章</button>
-    <ArticleTags tags={tags} selectedIds={selectedIds} disabled={disabled || busy}
-      onToggle={(id) => {
-        mocks.toggle(id);
-        setSelectedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
-      }}
-      onCreated={(tag) => {
-        mocks.created(tag);
-        setTags((current) => current.some((item) => item.id === tag.id) ? current : [...current, tag]);
-        setSelectedIds((current) => current.includes(tag.id) ? current : [...current, tag.id]);
-      }}
-      onBusyChange={(value) => { mocks.busy(value); setBusy(value); }} />
-  </>;
+  return (
+    <>
+      <button disabled={busy} type="button">
+        保存文章
+      </button>
+      <ArticleTags
+        tags={tags}
+        selectedIds={selectedIds}
+        disabled={disabled || busy}
+        onToggle={(id) => {
+          mocks.toggle(id);
+          setSelectedIds((current) =>
+            current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+          );
+        }}
+        onCreated={(tag) => {
+          mocks.created(tag);
+          setTags((current) => (current.some((item) => item.id === tag.id) ? current : [...current, tag]));
+          setSelectedIds((current) => (current.includes(tag.id) ? current : [...current, tag.id]));
+        }}
+        onBusyChange={(value) => {
+          mocks.busy(value);
+          setBusy(value);
+        }}
+      />
+    </>
+  );
 }
 async function render(props: Parameters<typeof Editor>[0] = {}) {
   await act(() => root.render(<Editor {...props} />));
@@ -77,8 +96,14 @@ async function enter(options: KeyboardEventInit = {}) {
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
-  return { promise: new Promise<T>((done, fail) => { resolve = done; reject = fail; }),
-    resolve: (value: T) => resolve(value), reject: (reason: unknown) => reject(reason) };
+  return {
+    promise: new Promise<T>((done, fail) => {
+      resolve = done;
+      reject = fail;
+    }),
+    resolve: (value: T) => resolve(value),
+    reject: (reason: unknown) => reject(reason),
+  };
 }
 
 describe('编辑文章时选择和创建标签', () => {
@@ -111,7 +136,10 @@ describe('编辑文章时选择和创建标签', () => {
     await render({ selected: selected ? [existing.id] : [] });
     await name(' 已有标签 ');
     const submit = button('创建并选中');
-    await act(() => { submit.click(); submit.click(); });
+    await act(() => {
+      submit.click();
+      submit.click();
+    });
     expect(mocks.create).not.toHaveBeenCalled();
     expect(mocks.created).not.toHaveBeenCalled();
     expect(mocks.toggle).toHaveBeenCalledTimes(selected ? 0 : 1);
@@ -150,7 +178,10 @@ describe('编辑文章时选择和创建标签', () => {
     await render();
     await name('失败名称');
     const submit = button('创建并选中');
-    await act(() => { submit.click(); submit.click(); });
+    await act(() => {
+      submit.click();
+      submit.click();
+    });
     expect(mocks.create).toHaveBeenCalledTimes(1);
     expect(input().disabled).toBe(true);
     expect(button(existing.name).disabled).toBe(true);
@@ -189,20 +220,25 @@ describe('编辑文章时选择和创建标签', () => {
     expect(button('保存文章').disabled).toBe(false);
   });
 
-  it.each(['not-found', 'load-failed'])('409找不到精确同名标签或重载失败时显示真实错误，不伪造标签：%s', async (mode) => {
-    mocks.create.mockRejectedValueOnce(new ApiError(409, '标签名称或slug冲突'));
-    if (mode === 'not-found') mocks.list.mockResolvedValueOnce({ tags: [{ ...created, name: '不同的名称' }] });
-    else mocks.list.mockRejectedValueOnce(new ApiError(0, '重新加载失败'));
-    await render();
-    await name('新标签');
-    await click('创建并选中');
-    expect(document.querySelector('[role="alert"]')!.textContent).toBe(mode === 'not-found' ? '标签名称或slug冲突' : '重新加载失败');
-    expect(mocks.created).not.toHaveBeenCalled();
-    expect(mocks.toggle).not.toHaveBeenCalled();
-    expect(input().value).toBe('新标签');
-    expect(input().disabled).toBe(false);
-    expect(button('保存文章').disabled).toBe(false);
-  });
+  it.each(['not-found', 'load-failed'])(
+    '409找不到精确同名标签或重载失败时显示真实错误，不伪造标签：%s',
+    async (mode) => {
+      mocks.create.mockRejectedValueOnce(new ApiError(409, '标签名称或slug冲突'));
+      if (mode === 'not-found') mocks.list.mockResolvedValueOnce({ tags: [{ ...created, name: '不同的名称' }] });
+      else mocks.list.mockRejectedValueOnce(new ApiError(0, '重新加载失败'));
+      await render();
+      await name('新标签');
+      await click('创建并选中');
+      expect(document.querySelector('[role="alert"]')!.textContent).toBe(
+        mode === 'not-found' ? '标签名称或slug冲突' : '重新加载失败',
+      );
+      expect(mocks.created).not.toHaveBeenCalled();
+      expect(mocks.toggle).not.toHaveBeenCalled();
+      expect(input().value).toBe('新标签');
+      expect(input().disabled).toBe(false);
+      expect(button('保存文章').disabled).toBe(false);
+    },
+  );
 
   it.each(['success', 'conflict'])('卸载后迟到的响应不回写父状态或触发重载：%s', async (result) => {
     const request = deferred<TagDto>();
@@ -212,7 +248,7 @@ describe('编辑文章时选择和创建标签', () => {
     await click('创建并选中');
     await act(() => root.unmount());
     mounted = false;
-    await act(() => result === 'success' ? request.resolve(created) : request.reject(new ApiError(409, '冲突')));
+    await act(() => (result === 'success' ? request.resolve(created) : request.reject(new ApiError(409, '冲突'))));
     expect(mocks.created).not.toHaveBeenCalled();
     expect(mocks.toggle).not.toHaveBeenCalled();
     expect(mocks.list).not.toHaveBeenCalled();

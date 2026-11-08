@@ -2,12 +2,7 @@ import { Layout } from '../components/Layout';
 import { AlbumMedia, AlbumMediaBadge } from '../components/AlbumMedia';
 import { albumMediaDownloads, albumMediaType } from '../lib/album-presentation';
 import { articleGalleryInfo } from '../lib/article-images';
-import type {
-  ContentAlbum,
-  ContentPage,
-  ContentPhoto,
-  SiteInfo,
-} from '../lib/content';
+import type { ContentAlbum, ContentPage, ContentPhoto, SiteInfo } from '../lib/content';
 
 /** 相册索引：封面 + 册名 + 张数。 */
 export function AlbumIndexPage({
@@ -90,15 +85,7 @@ function sortedPhotos(album: ContentAlbum): ContentPhoto[] {
 }
 
 /** 相册内网格页。 */
-export function AlbumPage({
-  site,
-  navPages,
-  album,
-}: {
-  site: SiteInfo;
-  navPages: ContentPage[];
-  album: ContentAlbum;
-}) {
+export function AlbumPage({ site, navPages, album }: { site: SiteInfo; navPages: ContentPage[]; album: ContentAlbum }) {
   const photos = sortedPhotos(album);
   return (
     <Layout site={site} navPages={navPages}>
@@ -166,8 +153,12 @@ export function PhotoPage({
       </p>
       <figure className="mt-4">
         {albumMediaType(photo) === 'image' ? (
-          <a href={photo.url} title="查看大图"><AlbumMedia media={photo} alt={photo.caption || `照片 ${photo.id}`} /></a>
-        ) : <AlbumMedia media={photo} alt={photo.caption || `照片 ${photo.id}`} />}
+          <a href={photo.url} title="查看大图">
+            <AlbumMedia media={photo} alt={photo.caption || `照片 ${photo.id}`} />
+          </a>
+        ) : (
+          <AlbumMedia media={photo} alt={photo.caption || `照片 ${photo.id}`} />
+        )}
         {(photo.caption || date) && (
           <figcaption className="mt-3 text-center text-sm text-neutral-500">
             {photo.caption}
@@ -176,14 +167,19 @@ export function PhotoPage({
           </figcaption>
         )}
         <div className="mt-3 flex flex-wrap justify-center gap-4 text-sm">
-          {albumMediaDownloads(photo).map((download) => <a key={download.label} href={download.url} download
-            className="text-sky-700 hover:underline dark:text-sky-400">{download.label}</a>)}
+          {albumMediaDownloads(photo).map((download) => (
+            <a
+              key={download.label}
+              href={download.url}
+              download
+              className="text-sky-700 hover:underline dark:text-sky-400"
+            >
+              {download.label}
+            </a>
+          ))}
         </div>
       </figure>
-      <nav
-        className="mt-8 flex items-center justify-between text-sm"
-        aria-label="照片导航"
-      >
+      <nav className="mt-8 flex items-center justify-between text-sm" aria-label="照片导航">
         {prev ? (
           <a
             href={`/albums/${encodeURIComponent(album.slug)}/${prev.id}/`}

@@ -18,27 +18,42 @@ function installSystem(dark = false, legacy = false) {
   const add = vi.fn((listener: (event: MediaQueryListEvent) => void) => listeners.add(listener));
   const remove = vi.fn((listener: (event: MediaQueryListEvent) => void) => listeners.delete(listener));
   const media = {
-    matches: dark, media: QUERY,
-    ...(legacy ? { addListener: add, removeListener: remove } : {
-      addEventListener: vi.fn((type: string, listener: (event: MediaQueryListEvent) => void) => { if (type === 'change') add(listener); }),
-      removeEventListener: vi.fn((type: string, listener: (event: MediaQueryListEvent) => void) => { if (type === 'change') remove(listener); }),
-    }),
+    matches: dark,
+    media: QUERY,
+    ...(legacy
+      ? { addListener: add, removeListener: remove }
+      : {
+          addEventListener: vi.fn((type: string, listener: (event: MediaQueryListEvent) => void) => {
+            if (type === 'change') add(listener);
+          }),
+          removeEventListener: vi.fn((type: string, listener: (event: MediaQueryListEvent) => void) => {
+            if (type === 'change') remove(listener);
+          }),
+        }),
   };
   const match = vi.fn(() => media);
   vi.stubGlobal('matchMedia', match);
-  return { listeners, match, add, remove, emit(dark: boolean) {
-    media.matches = dark;
-    for (const listener of [...listeners]) listener({ matches: dark, media: QUERY } as MediaQueryListEvent);
-  } };
+  return {
+    listeners,
+    match,
+    add,
+    remove,
+    emit(dark: boolean) {
+      media.matches = dark;
+      for (const listener of listeners) listener({ matches: dark, media: QUERY } as MediaQueryListEvent);
+    },
+  };
 }
 
 function Harness() {
   const display = useDisplayPreferences();
-  return <>
-    <DisplayControls {...display} />
-    <main className="admin-container">写作区域</main>
-    {createPortal(<div id="display-portal">浮动面板</div>, document.body)}
-  </>;
+  return (
+    <>
+      <DisplayControls {...display} />
+      <main className="admin-container">写作区域</main>
+      {createPortal(<div id="display-portal">浮动面板</div>, document.body)}
+    </>
+  );
 }
 
 beforeEach(() => {
@@ -59,13 +74,34 @@ afterEach(async () => {
 });
 
 async function render(strict = false) {
-  await act(() => root.render(strict ? <StrictMode><Harness /></StrictMode> : <Harness />));
+  await act(() =>
+    root.render(
+      strict ? (
+        <StrictMode>
+          <Harness />
+        </StrictMode>
+      ) : (
+        <Harness />
+      ),
+    ),
+  );
   mounted = true;
 }
-async function unmount() { await act(() => root.unmount()); mounted = false; }
-async function reopen() { await unmount(); root = createRoot(document.getElementById('root')!); await render(); }
-function themeButton() { return document.querySelector<HTMLButtonElement>('button[aria-label^="主题："]')!; }
-function widthButton() { return document.querySelector<HTMLButtonElement>('button[aria-label^="页面宽度："]')!; }
+async function unmount() {
+  await act(() => root.unmount());
+  mounted = false;
+}
+async function reopen() {
+  await unmount();
+  root = createRoot(document.getElementById('root')!);
+  await render();
+}
+function themeButton() {
+  return document.querySelector<HTMLButtonElement>('button[aria-label^="主题："]')!;
+}
+function widthButton() {
+  return document.querySelector<HTMLButtonElement>('button[aria-label^="页面宽度："]')!;
+}
 async function chooseTheme(chosen: AdminTheme) {
   for (let step = 0; step < 4; step++) {
     if (preference() === chosen) return;
@@ -80,9 +116,15 @@ async function chooseWidth(chosen: AdminWidth) {
   }
   expect(document.documentElement.dataset.adminWidth).toBe(chosen);
 }
-async function systemTheme(dark: boolean) { await act(() => system.emit(dark)); }
-function theme() { return document.documentElement.dataset.adminTheme; }
-function preference() { return document.documentElement.dataset.adminThemePreference; }
+async function systemTheme(dark: boolean) {
+  await act(() => system.emit(dark));
+}
+function theme() {
+  return document.documentElement.dataset.adminTheme;
+}
+function preference() {
+  return document.documentElement.dataset.adminThemePreference;
+}
 
 describe('后台显示偏好', () => {
   it('首次默认自动与窄宽，实时跟随系统且不写入显式偏好，portal 继承解析后的主题', async () => {
@@ -102,8 +144,9 @@ describe('后台显示偏好', () => {
     expect(theme()).toBe('dark');
     expect(themeButton().textContent).toBe('自动');
     expect(localStorage.getItem(DISPLAY_STORAGE_KEY)).toBeNull();
-    expect(document.getElementById('display-portal')?.closest('[data-admin-theme="dark"]'))
-      .toBe(document.documentElement);
+    expect(document.getElementById('display-portal')?.closest('[data-admin-theme="dark"]')).toBe(
+      document.documentElement,
+    );
     expect(system.match).toHaveBeenCalledWith(QUERY);
   });
 
@@ -178,17 +221,26 @@ describe('后台显示偏好', () => {
     expect(theme()).toBe(chosen);
   });
 
-  it.each(['{invalid', 'null', '{"theme":"unknown","width":"huge"}'])
-    ('损坏或不支持的存储值 %s 回到自动与窄宽', async (stored) => {
+  it.each(['{invalid', 'null', '{"theme":"unknown","width":"huge"}'])(
+    '损坏或不支持的存储值 %s 回到自动与窄宽',
+    async (stored) => {
       localStorage.setItem(DISPLAY_STORAGE_KEY, stored);
       await render();
       expect(preference()).toBe('auto');
       expect(theme()).toBe('light');
       expect(document.documentElement.dataset.adminWidth).toBe('narrow');
-    });
+    },
+  );
 
   it.each(['missing', 'throws'])('媒体查询 %s 时自动回退白色，仍能手动选择护眼', async (failure) => {
-    vi.stubGlobal('matchMedia', failure === 'missing' ? undefined : vi.fn(() => { throw new Error('Disabled'); }));
+    vi.stubGlobal(
+      'matchMedia',
+      failure === 'missing'
+        ? undefined
+        : vi.fn(() => {
+            throw new Error('Disabled');
+          }),
+    );
     await render();
     expect(preference()).toBe('auto');
     expect(theme()).toBe('light');
@@ -197,7 +249,9 @@ describe('后台显示偏好', () => {
   });
 
   it('无法读取或写入 localStorage 时主题和宽度选择仍生效', async () => {
-    vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => { throw new DOMException('Disabled', 'SecurityError'); });
+    vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('Disabled', 'SecurityError');
+    });
     await render();
     await chooseTheme('sepia');
     await chooseWidth('full');
@@ -210,9 +264,14 @@ describe('后台显示偏好', () => {
 
   it('存储配额不足时快速连续更新主题和宽度不会覆盖彼此', async () => {
     localStorage.setItem(DISPLAY_STORAGE_KEY, JSON.stringify({ theme: 'dark', width: 'half' }));
-    const save = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('Full', 'QuotaExceededError'); });
+    const save = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Full', 'QuotaExceededError');
+    });
     await render();
-    await act(() => { themeButton().click(); widthButton().click(); });
+    await act(() => {
+      themeButton().click();
+      widthButton().click();
+    });
     expect(theme()).toBe('sepia');
     expect(preference()).toBe('sepia');
     expect(document.documentElement.dataset.adminWidth).toBe('full');
@@ -227,7 +286,8 @@ describe('后台显示偏好', () => {
     expect(theme()).toBe('dark');
     await unmount();
     expect(system.listeners.size).toBe(0);
-    for (const attribute of ATTRIBUTES) expect(document.documentElement.getAttribute(attribute)).toBe(`original-${attribute}`);
+    for (const attribute of ATTRIBUTES)
+      expect(document.documentElement.getAttribute(attribute)).toBe(`original-${attribute}`);
     system.emit(false);
     expect(document.documentElement.getAttribute('data-admin-theme')).toBe('original-data-admin-theme');
     expect(document.getElementById('display-portal')).toBeNull();

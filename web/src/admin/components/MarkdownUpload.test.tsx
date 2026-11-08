@@ -13,36 +13,60 @@ beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   document.body.innerHTML = '<div id="root"></div>';
   root = createRoot(document.getElementById('root')!);
-  mocks.upload.mockReset().mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  mocks.upload.mockReset().mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
   Object.defineProperty(Range.prototype, 'getClientRects', { configurable: true, value: () => [] });
   Object.defineProperty(Range.prototype, 'getBoundingClientRect', { configurable: true, value: () => new DOMRect() });
   vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
 });
-afterEach(async () => { await act(() => root.unmount()); vi.restoreAllMocks(); });
+afterEach(async () => {
+  await act(() => root.unmount());
+  vi.restoreAllMocks();
+});
 
 function Editor({ initial = '保留正文', disabled = false }: { initial?: string; disabled?: boolean }) {
   const [value, setValue] = useState(initial);
-  return <><button onClick={() => setValue('另一篇正文')}>替换正文</button>
-    <button onClick={() => setValue((text) => text.replace('title: old', 'title: longer title'))}>更新元信息</button>
-    <MarkdownEditor value={value} onChange={setValue} disabled={disabled} /><output>{value}</output></>;
+  return (
+    <>
+      <button onClick={() => setValue('另一篇正文')}>替换正文</button>
+      <button onClick={() => setValue((text) => text.replace('title: old', 'title: longer title'))}>更新元信息</button>
+      <MarkdownEditor value={value} onChange={setValue} disabled={disabled} />
+      <output>{value}</output>
+    </>
+  );
 }
 function button(label: string) {
-  return [...document.querySelectorAll<HTMLButtonElement>('button')].find((item) => item.getAttribute('aria-label') === label || item.textContent === label)!;
+  return [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+    (item) => item.getAttribute('aria-label') === label || item.textContent === label,
+  )!;
 }
-function visual() { return document.querySelector<HTMLElement>('[aria-label="所见即所得正文"]')!; }
-function textarea() { return document.querySelector<HTMLTextAreaElement>('[aria-label="Markdown 源码"]')!; }
-function output() { return document.querySelector('output')!.textContent!; }
+function visual() {
+  return document.querySelector<HTMLElement>('[aria-label="所见即所得正文"]')!;
+}
+function textarea() {
+  return document.querySelector<HTMLTextAreaElement>('[aria-label="Markdown 源码"]')!;
+}
+function output() {
+  return document.querySelector('output')!.textContent!;
+}
 async function mount(source: boolean, initial?: string) {
   await act(() => root.render(<Editor initial={initial} />));
   if (source) await act(() => button('源码').click());
 }
 function selectAll(source: boolean) {
   if (source) textarea().setSelectionRange(0, textarea().value.length);
-  else visual().dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true }));
+  else
+    visual().dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true }));
 }
 function paste(text: string) {
   const event = new Event('paste', { bubbles: true, cancelable: true });
-  Object.defineProperty(event, 'clipboardData', { value: { files: [], getData: (type: string) => type === 'text/plain' ? text : '' } });
+  Object.defineProperty(event, 'clipboardData', {
+    value: { files: [], getData: (type: string) => (type === 'text/plain' ? text : '') },
+  });
   visual().dispatchEvent(event);
 }
 function sourceEdit(value: string) {
@@ -55,16 +79,25 @@ function visualSelection(from: number, to: number) {
   editor.focus();
   const text = editor.querySelector('p')!.firstChild!;
   const range = document.createRange();
-  range.setStart(text, from); range.setEnd(text, to);
-  window.getSelection()!.removeAllRanges(); window.getSelection()!.addRange(range);
+  range.setStart(text, from);
+  range.setEnd(text, to);
+  window.getSelection()!.removeAllRanges();
+  window.getSelection()!.addRange(range);
   document.dispatchEvent(new Event('selectionchange'));
 }
 async function drop(source: boolean, names = ['first.png']) {
   const event = new Event('drop', { bubbles: true, cancelable: true });
-  Object.defineProperty(event, 'dataTransfer', { value: { files: names.map((name) => new File([''], name, { type: 'image/png' })) } });
+  Object.defineProperty(event, 'dataTransfer', {
+    value: { files: names.map((name) => new File([''], name, { type: 'image/png' })) },
+  });
   await act(() => (source ? textarea() : visual()).dispatchEvent(event));
 }
-async function complete() { await act(async () => { finish({ url: '/uploads/first.png', key: 'first' }); await Promise.resolve(); }); }
+async function complete() {
+  await act(async () => {
+    finish({ url: '/uploads/first.png', key: 'first' });
+    await Promise.resolve();
+  });
+}
 
 describe.each([false, true])('pending upload selection in source=%s', (source) => {
   it('keeps later selected text and inserts at the original position', async () => {
@@ -82,7 +115,7 @@ describe.each([false, true])('pending upload selection in source=%s', (source) =
     await mount(source);
     if (source) textarea().setSelectionRange(0, 0);
     await drop(source);
-    await act(() => source ? sourceEdit('新增保留正文') : paste('新增'));
+    await act(() => (source ? sourceEdit('新增保留正文') : paste('新增')));
     await act(() => selectAll(source));
     await complete();
     expect(output()).toContain('新增');
@@ -95,7 +128,7 @@ describe.each([false, true])('pending upload selection in source=%s', (source) =
     await mount(source);
     await act(() => selectAll(source));
     await drop(source);
-    await act(() => source ? sourceEdit('用户的新内容') : paste('用户的新内容'));
+    await act(() => (source ? sourceEdit('用户的新内容') : paste('用户的新内容')));
     await complete();
     expect(output()).toBe('用户的新内容');
     expect(document.querySelector('[role="alert"]')?.textContent).toContain('未插入');
@@ -155,11 +188,14 @@ describe.each([false, true])('pending upload selection in source=%s', (source) =
 
   it('does not extend a captured replacement over text typed immediately after it', async () => {
     await mount(source);
-    await act(() => source ? textarea().setSelectionRange(0, 2) : visualSelection(0, 2));
+    await act(() => (source ? textarea().setSelectionRange(0, 2) : visualSelection(0, 2)));
     await drop(source);
     await act(() => {
       if (source) sourceEdit('保留新增正文');
-      else { visualSelection(2, 2); paste('新增'); }
+      else {
+        visualSelection(2, 2);
+        paste('新增');
+      }
     });
     await complete();
     expect(output()).toContain('/uploads/first.png');
@@ -178,8 +214,12 @@ describe('upload lifetime', () => {
     await complete();
     const paragraph = visual().querySelector('p')!;
     const image = paragraph.querySelector('img')!;
-    const before = document.createRange(); before.selectNodeContents(paragraph); before.setEndBefore(image);
-    const after = document.createRange(); after.selectNodeContents(paragraph); after.setStartAfter(image);
+    const before = document.createRange();
+    before.selectNodeContents(paragraph);
+    before.setEndBefore(image);
+    const after = document.createRange();
+    after.selectNodeContents(paragraph);
+    after.setStartAfter(image);
     expect(before.toString()).toBe('新增');
     expect(after.toString()).toBe('保留正文');
     expect(output()).toContain('/uploads/first.png');

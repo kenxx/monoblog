@@ -17,10 +17,17 @@ function initialPreferences(): DisplayPreferences {
     if (!stored || typeof stored !== 'object') return defaults;
     const preference = stored as Partial<DisplayPreferences>;
     return {
-      theme: preference.theme === 'auto' || preference.theme === 'light' || preference.theme === 'dark' || preference.theme === 'sepia'
-        ? preference.theme : defaults.theme,
-      width: preference.width === 'full' || preference.width === 'half' || preference.width === 'narrow'
-        ? preference.width : defaults.width,
+      theme:
+        preference.theme === 'auto' ||
+        preference.theme === 'light' ||
+        preference.theme === 'dark' ||
+        preference.theme === 'sepia'
+          ? preference.theme
+          : defaults.theme,
+      width:
+        preference.width === 'full' || preference.width === 'half' || preference.width === 'narrow'
+          ? preference.width
+          : defaults.width,
     };
   } catch {
     return defaults;
@@ -28,8 +35,11 @@ function initialPreferences(): DisplayPreferences {
 }
 
 function systemDarkMode() {
-  try { return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false; }
-  catch { return false; }
+  try {
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+  } catch {
+    return false;
+  }
 }
 
 /** 文档属性覆盖 body 中的 portal；离开后台时恢复原属性。 */
@@ -37,8 +47,8 @@ export function useDisplayPreferences() {
   const [preferences, setPreferences] = useState(initialPreferences);
   const [systemDark, setSystemDark] = useState(systemDarkMode);
   const current = useRef(preferences);
-  const resolvedTheme: ResolvedAdminTheme = preferences.theme === 'auto'
-    ? systemDark ? 'dark' : 'light' : preferences.theme;
+  const resolvedTheme: ResolvedAdminTheme =
+    preferences.theme === 'auto' ? (systemDark ? 'dark' : 'light') : preferences.theme;
 
   useLayoutEffect(() => {
     const element = document.documentElement;
@@ -59,8 +69,11 @@ export function useDisplayPreferences() {
 
   useLayoutEffect(() => {
     let media: MediaQueryList | undefined;
-    try { media = window.matchMedia?.('(prefers-color-scheme: dark)'); }
-    catch { /* 媒体查询不可用时，自动模式使用白色主题。 */ }
+    try {
+      media = window.matchMedia?.('(prefers-color-scheme: dark)');
+    } catch {
+      /* 媒体查询不可用时，自动模式使用白色主题。 */
+    }
     if (!media) return;
     setSystemDark(media.matches);
     const change = () => setSystemDark(media.matches);
@@ -84,7 +97,9 @@ export function useDisplayPreferences() {
     setPreferences(next);
     try {
       window.localStorage.setItem(DISPLAY_STORAGE_KEY, JSON.stringify(next));
-    } catch { /* 无法保存时，本次会话的显示选择仍然生效。 */ }
+    } catch {
+      /* 无法保存时，本次会话的显示选择仍然生效。 */
+    }
   }, []);
 
   const setTheme = useCallback((theme: AdminTheme) => update({ ...current.current, theme }), [update]);

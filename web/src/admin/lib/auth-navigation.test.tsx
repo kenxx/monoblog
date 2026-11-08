@@ -20,29 +20,65 @@ beforeEach(() => {
   mocks.listPosts.mockReset().mockResolvedValue({ posts: [], total: 0 });
   mocks.logout.mockReset().mockResolvedValue({ ok: true });
 });
-afterEach(async () => { await act(() => root.unmount()); vi.restoreAllMocks(); });
+afterEach(async () => {
+  await act(() => root.unmount());
+  vi.restoreAllMocks();
+});
 
 function Shell() {
   const { refresh } = useAuth();
   const { logout, busy } = useLogout();
-  return <><button onClick={() => void refresh()}>验证</button>
-    <button disabled={busy} onClick={() => void logout()}>登出</button><Outlet /></>;
+  return (
+    <>
+      <button onClick={() => void refresh()}>验证</button>
+      <button disabled={busy} onClick={() => void logout()}>
+        登出
+      </button>
+      <Outlet />
+    </>
+  );
 }
 function Draft() {
   const [value, setValue] = useState('原始正文');
   const dirty = useRef(false);
   useUnsavedChanges(dirty);
-  return <input aria-label="正文" value={value} onChange={(event) => {
-    dirty.current = true; setValue(event.target.value);
-  }} />;
+  return (
+    <input
+      aria-label="正文"
+      value={value}
+      onChange={(event) => {
+        dirty.current = true;
+        setValue(event.target.value);
+      }}
+    />
+  );
 }
 async function render() {
-  const router = createMemoryRouter([{ element: <NavigationGuardProvider><AuthBridge><Shell /></AuthBridge></NavigationGuardProvider>,
-    children: [
-      { path: '/articles/9', element: <RequireAuth><Draft /></RequireAuth> },
-      { path: '/login', element: <p>登录页面</p> },
+  const router = createMemoryRouter(
+    [
+      {
+        element: (
+          <NavigationGuardProvider>
+            <AuthBridge>
+              <Shell />
+            </AuthBridge>
+          </NavigationGuardProvider>
+        ),
+        children: [
+          {
+            path: '/articles/9',
+            element: (
+              <RequireAuth>
+                <Draft />
+              </RequireAuth>
+            ),
+          },
+          { path: '/login', element: <p>登录页面</p> },
+        ],
+      },
     ],
-  }], { initialEntries: ['/articles/9'] });
+    { initialEntries: ['/articles/9'] },
+  );
   await act(() => root.render(<RouterProvider router={router} />));
   await act(() => {
     const input = document.querySelector<HTMLInputElement>('[aria-label="正文"]')!;
@@ -52,16 +88,27 @@ async function render() {
   return router;
 }
 async function click(label: string) {
-  await act(() => Array.from(document.querySelectorAll('button')).find((button) => button.textContent === label)!.click());
+  await act(() =>
+    Array.from(document.querySelectorAll('button'))
+      .find((button) => button.textContent === label)!
+      .click(),
+  );
 }
-function draft() { return document.querySelector<HTMLInputElement>('[aria-label="正文"]'); }
+function draft() {
+  return document.querySelector<HTMLInputElement>('[aria-label="正文"]');
+}
 
 describe('认证变化中的草稿保护', () => {
   it('验证中、网络失败及重试成功均保留同一个编辑器与未保存输入', async () => {
     const router = await render();
     const input = draft();
     let fail!: (error: Error) => void;
-    mocks.listPosts.mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+    mocks.listPosts.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          fail = reject;
+        }),
+    );
     await click('验证');
     expect(document.body.textContent).toContain('正在验证登录态');
     expect(draft()).toBe(input);
@@ -87,7 +134,12 @@ describe('认证变化中的草稿保护', () => {
   it('获准登出仅询问一次，等待请求时保留编辑器，并禁止重复登出', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     let finish!: (value: { ok: boolean }) => void;
-    mocks.logout.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    mocks.logout.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
     const router = await render();
     mocks.listPosts.mockRejectedValueOnce(new ApiError(401, 'guest'));
     await click('登出');

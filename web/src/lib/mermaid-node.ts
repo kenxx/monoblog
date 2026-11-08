@@ -41,10 +41,7 @@ async function init(): Promise<MermaidApi> {
       for (const child of node.childNodes) {
         if (child.nodeType === 3) {
           out += child.nodeValue ?? '';
-        } else if (
-          child.nodeType === 1 &&
-          !SKIP_TAGS.has((child as Element).tagName.toLowerCase())
-        ) {
+        } else if (child.nodeType === 1 && !SKIP_TAGS.has((child as Element).tagName.toLowerCase())) {
           walk(child);
         }
       }
@@ -160,30 +157,29 @@ async function init(): Promise<MermaidApi> {
     return result;
   }
 
-  (window.SVGElement.prototype as unknown as Record<string, unknown>)['getBBox'] =
-    function (this: Element) {
-      const cls = (this.getAttribute?.('class') ?? '').split(/\s+/);
-      let box = computeBBox(this);
-      if (!box) {
-        // 兜底：纯文本启发式（保持旧行为）
-        const fs = fontSizeOf(this);
-        const t = visibleText(this).trim().replace(/\s+/g, ' ');
-        box = { x: 0, y: 0, width: Math.max(10, textWidth(t, fs)), height: fs * 1.25 };
-      }
-      if (cls.includes('node')) {
-        box.width = Math.max(box.width, 120);
-      }
-      const { x, y, width, height } = box;
-      // getBBox 按规范返回完整 DOMRect 形状，缺字段会导致调用方取到 undefined
-      const rect = { x, y, width, height, top: y, left: x, bottom: y + height, right: x + width };
-      return { ...rect, toJSON: () => ({ ...rect }) };
-    };
+  (window.SVGElement.prototype as unknown as Record<string, unknown>)['getBBox'] = function (this: Element) {
+    const cls = (this.getAttribute?.('class') ?? '').split(/\s+/);
+    let box = computeBBox(this);
+    if (!box) {
+      // 兜底：纯文本启发式（保持旧行为）
+      const fs = fontSizeOf(this);
+      const t = visibleText(this).trim().replace(/\s+/g, ' ');
+      box = { x: 0, y: 0, width: Math.max(10, textWidth(t, fs)), height: fs * 1.25 };
+    }
+    if (cls.includes('node')) {
+      box.width = Math.max(box.width, 120);
+    }
+    const { x, y, width, height } = box;
+    // getBBox 按规范返回完整 DOMRect 形状，缺字段会导致调用方取到 undefined
+    const rect = { x, y, width, height, top: y, left: x, bottom: y + height, right: x + width };
+    return { ...rect, toJSON: () => ({ ...rect }) };
+  };
 
   // getComputedTextLength：mermaid 用它量 SVG <text> 宽度。
   // jsdom 没有 SVGTextContentElement，直接装到 SVGElement.prototype 上。
-  (
-    window.SVGElement.prototype as unknown as Record<string, unknown>
-  )['getComputedTextLength'] = function (this: Element) {
+  (window.SVGElement.prototype as unknown as Record<string, unknown>)['getComputedTextLength'] = function (
+    this: Element,
+  ) {
     return textWidth(visibleText(this).trim(), fontSizeOf(this));
   };
 
@@ -191,27 +187,26 @@ async function init(): Promise<MermaidApi> {
    * 内的 div）用它，jsdom 默认返回全 0 会导致节点塌成一条线。
    * 策略：默认实现量出 0 尺寸但元素内有可见文本时，用启发式补上。 */
   const origGBCR = window.Element.prototype.getBoundingClientRect;
-  (window.Element.prototype as unknown as Record<string, unknown>)['getBoundingClientRect'] =
-    function (this: Element) {
-      const r = origGBCR.call(this);
-      if (r.width !== 0 || r.height !== 0) return r;
-      const fs = fontSizeOf(this);
-      const t = visibleText(this).trim().replace(/\s+/g, ' ');
-      if (!t) return r;
-      const width = Math.max(10, textWidth(t, fs));
-      const height = fs * 1.25;
-      const rect = {
-        x: r.x,
-        y: r.y,
-        width,
-        height,
-        top: r.top,
-        left: r.left,
-        bottom: r.top + height,
-        right: r.left + width,
-      };
-      return { ...rect, toJSON: () => ({ ...rect }) } as unknown as DOMRect;
+  (window.Element.prototype as unknown as Record<string, unknown>)['getBoundingClientRect'] = function (this: Element) {
+    const r = origGBCR.call(this);
+    if (r.width !== 0 || r.height !== 0) return r;
+    const fs = fontSizeOf(this);
+    const t = visibleText(this).trim().replace(/\s+/g, ' ');
+    if (!t) return r;
+    const width = Math.max(10, textWidth(t, fs));
+    const height = fs * 1.25;
+    const rect = {
+      x: r.x,
+      y: r.y,
+      width,
+      height,
+      top: r.top,
+      left: r.left,
+      bottom: r.top + height,
+      right: r.left + width,
     };
+    return { ...rect, toJSON: () => ({ ...rect }) } as unknown as DOMRect;
+  };
 
   /* ---------- 全局环境 ---------- */
   G['window'] = window;
@@ -272,8 +267,7 @@ async function init(): Promise<MermaidApi> {
     'isSupported',
   ]) {
     const fn = purify[key];
-    if (typeof fn === 'function')
-      purifyFactory[key] = (fn as (...a: unknown[]) => unknown).bind(purify);
+    if (typeof fn === 'function') purifyFactory[key] = (fn as (...a: unknown[]) => unknown).bind(purify);
   }
 
   /* ---------- mermaid（动态 import，保证环境先就绪） ---------- */

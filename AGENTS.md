@@ -27,6 +27,7 @@
 
 - 前端只用 **pnpm**，版本以 `web/package.json` 的 `packageManager` 为准。禁止新增 npm/yarn 锁文件。
 - CI 和复现安装使用 `pnpm install --frozen-lockfile`；改依赖时同步提交声明与 `pnpm-lock.yaml`。
+- 前端使用 Oxlint 和 Oxfmt；在 `web` 运行 `pnpm lint`、`pnpm format:check`，自动修复与格式化分别用 `pnpm lint:fix`、`pnpm format`。
 - Rust 使用 `rust-toolchain.toml` 固定的工具链与组件；Cargo 依赖升级同步维护 `Cargo.lock`。
 - 工具链变更后检查 rust-analyzer 的宏展开服务；编辑器和构建必须使用一致的 Rust 版本。
 - 解决警告来源，不关闭诊断、不添加宽泛的 `allow` 来掩盖问题。
@@ -64,7 +65,7 @@
 
 - 行数检查：在仓库根目录运行 `node scripts/check-source-lines.mjs`。
 - Rust 变更：运行 `cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` 和 `cargo test --workspace --locked`。
-- 前端变更：在 `web` 运行 `pnpm typecheck`、`pnpm test` 和 `pnpm build`。
+- 前端变更：在 `web` 运行 `pnpm lint`、`pnpm format:check`、`pnpm typecheck`、`pnpm test` 和 `pnpm build`。
 - 涉及接口或发布流程时：先 `cargo build --workspace --locked`，再运行 `node scripts/smoke-test.mjs --skip-code-build`；尚未构建前端时省略 skip 参数。
 - 运行与改动范围相称的验证；已有检查通过后，仅因新改动或未解决的问题补充检查。
 - 更新相关文档，报告行为变化、验证结果和实际限制；不把本地验证描述成已经部署。

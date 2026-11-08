@@ -4,10 +4,20 @@ import { planAlbumUploads, uploadAlbumMedia } from './album-media';
 const mocks = vi.hoisted(() => ({ prepare: vi.fn(), upload: vi.fn(), image: vi.fn() }));
 vi.mock('../api/client', () => ({ adminApi: { prepareAlbumMedia: mocks.prepare } }));
 vi.mock('./upload', () => ({ signPutComplete: mocks.upload, uploadAlbumPhoto: mocks.image }));
-const preview = { large: new Blob(['large'], { type: 'image/webp' }), thumb: new Blob(['thumb'], { type: 'image/webp' }),
-  video: new Blob(['video'], { type: 'video/mp4' }), durationMs: 2975 };
-const originalVariants = { original: { key: 'orig', url: '/orig.gif' }, large: { key: 'large', url: '/large.jpg' }, thumb: { key: 'thumb', url: '/thumb.jpg' } };
-function file(name: string, type = '') { return new File(['real-format-fixture'], name, { type }); }
+const preview = {
+  large: new Blob(['large'], { type: 'image/webp' }),
+  thumb: new Blob(['thumb'], { type: 'image/webp' }),
+  video: new Blob(['video'], { type: 'video/mp4' }),
+  durationMs: 2975,
+};
+const originalVariants = {
+  original: { key: 'orig', url: '/orig.gif' },
+  large: { key: 'large', url: '/large.jpg' },
+  thumb: { key: 'thumb', url: '/thumb.jpg' },
+};
+function file(name: string, type = '') {
+  return new File(['real-format-fixture'], name, { type });
+}
 function chunk(type: string, payload: Uint8Array, png: boolean): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(8 + payload.length + (png ? 4 : payload.length % 2));
   const view = new DataView(bytes.buffer);
@@ -17,27 +27,38 @@ function chunk(type: string, payload: Uint8Array, png: boolean): Uint8Array<Arra
   return bytes;
 }
 function animated(name: string, png: boolean): File {
-  const prefix = png ? new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
-    : new TextEncoder().encode('RIFF0000WEBP');
-  return new File([prefix, chunk(png ? 'tEXt' : 'ICCP', new Uint8Array(70_000), png),
-    chunk(png ? 'acTL' : 'ANIM', new Uint8Array(png ? 8 : 6), png)], name);
+  const prefix = png ? new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]) : new TextEncoder().encode('RIFF0000WEBP');
+  return new File(
+    [
+      prefix,
+      chunk(png ? 'tEXt' : 'ICCP', new Uint8Array(70_000), png),
+      chunk(png ? 'acTL' : 'ANIM', new Uint8Array(png ? 8 : 6), png),
+    ],
+    name,
+  );
 }
 beforeEach(() => {
   mocks.prepare.mockReset().mockResolvedValue(preview);
   mocks.image.mockReset().mockResolvedValue(structuredClone(originalVariants));
-  mocks.upload.mockReset().mockImplementation(async (_blob, name: string) => ({ key: `album/test/${name}`, url: `/uploads/album/test/${name}` }));
+  mocks.upload.mockReset().mockImplementation(async (_blob, name: string) => ({
+    key: `album/test/${name}`,
+    url: `/uploads/album/test/${name}`,
+  }));
 });
 afterEach(() => vi.restoreAllMocks());
 
 describe('相册文件分组', () => {
-  it.each(['jpg', 'JPEG', 'png', 'apng', 'webp', 'gif', 'avif', 'bmp', 'ico', 'HEIC', 'heif', 'tiff', 'tif'])
-  ('空MIME也能识别%s照片，原文件未被修改', (format) => {
-    const photo = file(`test.${format}`);
-    expect(planAlbumUploads([photo])).toEqual([{ kind: 'image', name: photo.name, file: photo }]);
-    expect(photo.type).toBe('');
-  });
+  it.each(['jpg', 'JPEG', 'png', 'apng', 'webp', 'gif', 'avif', 'bmp', 'ico', 'HEIC', 'heif', 'tiff', 'tif'])(
+    '空MIME也能识别%s照片，原文件未被修改',
+    (format) => {
+      const photo = file(`test.${format}`);
+      expect(planAlbumUploads([photo])).toEqual([{ kind: 'image', name: photo.name, file: photo }]);
+      expect(photo.type).toBe('');
+    },
+  );
   it('MOV在照片之前也正确合并同名HEIC，孤立MOV/MP4/WebM作为独立视频', () => {
-    const motion = file('IMG_1887.MOV'), still = file('img_1887.heic');
+    const motion = file('IMG_1887.MOV'),
+      still = file('img_1887.heic');
     const videos = [file('alone.mov'), file('clip.mp4'), file('browser.webm')];
     const items = planAlbumUploads([motion, ...videos, still]);
     expect(items.map((item) => item.kind)).toEqual(['video', 'video', 'video', 'live_photo']);
@@ -69,8 +90,10 @@ describe('相册媒体上传保留原件与播放派生件', () => {
     expect(result.large).toEqual(result.original);
     expect(result.thumb).toEqual(originalVariants.thumb);
   });
-  it.each([['late.apng', true], ['late.webp', false]] as const)
-  ('%s在大元数据块之后仍识别动画，服务端解码回退也保留动态原件', async (name, png) => {
+  it.each([
+    ['late.apng', true],
+    ['late.webp', false],
+  ] as const)('%s在大元数据块之后仍识别动画，服务端解码回退也保留动态原件', async (name, png) => {
     const photo = animated(name, png);
     const item = planAlbumUploads([photo])[0]!;
     const result = await uploadAlbumMedia('travel', item);
@@ -82,8 +105,14 @@ describe('相册媒体上传保留原件与播放派生件', () => {
     expect(fallback.thumb.url).toMatch(/-thumb\.webp$/);
   });
   it('普通PNG文本包含acTL不会误判成动图', async () => {
-    const photo = new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
-      chunk('tEXt', new TextEncoder().encode('note\0acTL'), true), chunk('IDAT', new Uint8Array(2), true)], 'ordinary.png');
+    const photo = new File(
+      [
+        new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+        chunk('tEXt', new TextEncoder().encode('note\0acTL'), true),
+        chunk('IDAT', new Uint8Array(2), true),
+      ],
+      'ordinary.png',
+    );
     const result = await uploadAlbumMedia('travel', planAlbumUploads([photo])[0]!);
     expect(result.large).toEqual(originalVariants.large);
   });
@@ -107,7 +136,8 @@ describe('相册媒体上传保留原件与播放派生件', () => {
     expect(mocks.upload.mock.calls.slice(2).map((call) => call[0].type)).toEqual(['image/webp', 'image/webp']);
   });
   it('LivePhoto只生成一个媒体结果，并保存HEIC与MOV两个原件', async () => {
-    const still = file('live.heic'), motion = file('live.mov');
+    const still = file('live.heic'),
+      motion = file('live.mov');
     const result = await uploadAlbumMedia('travel', planAlbumUploads([still, motion])[0]!);
     expect(mocks.prepare.mock.calls.map((call) => call[1])).toEqual(['video', 'image']);
     expect(result.mediaType).toBe('live_photo');

@@ -7,19 +7,21 @@ import { editorSchema as schema } from './schema';
 import { MarkdownDocument } from './codec';
 
 function state(source: string | EditorNode[]) {
-  const content = typeof source === 'string' ? source ? schema.text(source) : undefined : source;
+  const content = typeof source === 'string' ? (source ? schema.text(source) : undefined) : source;
   const doc = schema.nodes.doc.create(null, schema.nodes.paragraph.create(null, content));
   return EditorState.create({ schema, doc, selection: TextSelection.atEnd(doc), plugins: [history()] });
 }
 function convert(source: string, range = { from: 1, to: source.length + 1 }) {
-  const original = state(source), tr = original.tr;
+  const original = state(source),
+    tr = original.tr;
   const changed = applyTypedEntities(tr, [range]);
   return { changed, tr, doc: tr.doc, original };
 }
 function marks(doc: EditorNode, name: string) {
   const found: { text: string; attrs: Record<string, unknown> }[] = [];
   doc.descendants((node) => {
-    for (const mark of node.marks) if (mark.type.name === name) found.push({ text: node.textContent, attrs: mark.attrs });
+    for (const mark of node.marks)
+      if (mark.type.name === name) found.push({ text: node.textContent, attrs: mark.attrs });
   });
   return found;
 }
@@ -30,7 +32,9 @@ describe('newly completed inline entities', () => {
     const { changed, doc } = convert(source, { from: source.lastIndexOf(')') + 1, to: source.lastIndexOf(')') + 2 });
     expect(changed).toBe(true);
     expect(doc.textContent).toBe('before read this after');
-    expect(marks(doc, 'link')).toEqual([{ text: 'read this', attrs: { href: 'https://example.com/a_(b)', title: 'title' } }]);
+    expect(marks(doc, 'link')).toEqual([
+      { text: 'read this', attrs: { href: 'https://example.com/a_(b)', title: 'title' } },
+    ]);
   });
 
   it('retains pre-existing bold/color marks while removing only the link shell', () => {
@@ -44,8 +48,16 @@ describe('newly completed inline entities', () => {
     expect(applyTypedEntities(tr, [{ from: closing, to: closing + 1 }])).toBe(true);
     expect(tr.doc.textContent).toBe('before read this after');
     expect(marks(tr.doc, 'strong')[0].text).toBe('this');
-    expect(marks(tr.doc, 'color').map((item) => item.text).join('')).toBe('before read ');
-    expect(marks(tr.doc, 'link').map((item) => item.text).join('')).toBe('read this');
+    expect(
+      marks(tr.doc, 'color')
+        .map((item) => item.text)
+        .join(''),
+    ).toBe('before read ');
+    expect(
+      marks(tr.doc, 'link')
+        .map((item) => item.text)
+        .join(''),
+    ).toBe('read this');
   });
 
   it('creates an image with decoded alt text and optional title', () => {
@@ -120,13 +132,23 @@ describe('newly completed inline entities', () => {
   });
 
   it.each([
-    '\\[literal](/path)', '!\\[literal](/image.webp)', '\\$literal$',
-    '\\<color=red>literal</color>', '`[literal](/path)`',
-    '<span title="[literal](/path)">', '<color=url(evil)>literal</color>',
-    '[unsafe](javascript:alert(1))', '![unsafe](data:image/svg+xml;base64,abc)',
-    '[unsafe](https://user:password@example.com/)', '<mailto:a@b.test?subject=x>',
-    '[partial](https://example.com', '![partial](/image.webp', '$partial',
-    '<color=red>partial', '$line\nbreak$', '$$display$$',
+    '\\[literal](/path)',
+    '!\\[literal](/image.webp)',
+    '\\$literal$',
+    '\\<color=red>literal</color>',
+    '`[literal](/path)`',
+    '<span title="[literal](/path)">',
+    '<color=url(evil)>literal</color>',
+    '[unsafe](javascript:alert(1))',
+    '![unsafe](data:image/svg+xml;base64,abc)',
+    '[unsafe](https://user:password@example.com/)',
+    '<mailto:a@b.test?subject=x>',
+    '[partial](https://example.com',
+    '![partial](/image.webp',
+    '$partial',
+    '<color=red>partial',
+    '$line\nbreak$',
+    '$$display$$',
     '``literal $x$ [link](/path) <color=red>red</color>',
     '$literal [link](/path) <color=red>red</color>',
     '![unfinished $x$ <color=red>red</color>',
@@ -141,8 +163,10 @@ describe('newly completed inline entities', () => {
   it('ignores literal syntax in code marks and code/raw blocks', () => {
     const original = state([schema.text('[literal](/path) $x$ <color=red>x</color>', [schema.marks.code.create()])]);
     expect(applyTypedEntities(original.tr, [{ from: 1, to: original.doc.content.size }])).toBe(false);
-    for (const node of [schema.nodes.code_block.create(null, schema.text('[literal](/path)')),
-      schema.nodes.raw_block.create({ source: '[literal](/path)' })]) {
+    for (const node of [
+      schema.nodes.code_block.create(null, schema.text('[literal](/path)')),
+      schema.nodes.raw_block.create({ source: '[literal](/path)' }),
+    ]) {
       const doc = schema.nodes.doc.create(null, node);
       const tr = EditorState.create({ schema, doc }).tr;
       expect(applyTypedEntities(tr, [{ from: 0, to: doc.content.size }])).toBe(false);
@@ -164,15 +188,26 @@ describe('newly completed inline entities', () => {
     const parsed = new MarkdownDocument(serialized).doc;
     expect(parsed.eq(updated.doc)).toBe(true);
     let undone = updated;
-    expect(undo(updated, (transaction) => { undone = updated.apply(transaction); })).toBe(true);
+    expect(
+      undo(updated, (transaction) => {
+        undone = updated.apply(transaction);
+      }),
+    ).toBe(true);
     expect(undone.doc.eq(original.doc)).toBe(true);
   });
 });
 
 describe('entity protection for inline mark conversion', () => {
-  it.each(['$a*b*c$', '$a*b*c', '[label](https://example.com/*a*/ "*title*")',
-    '[label](https://example.com/*a*', '<color=red>', '<span title="*literal*">',
-    '`*literal*`', '![*alt*](/image.webp)'])('protects syntax inside %s', (source) => {
+  it.each([
+    '$a*b*c$',
+    '$a*b*c',
+    '[label](https://example.com/*a*/ "*title*")',
+    '[label](https://example.com/*a*',
+    '<color=red>',
+    '<span title="*literal*">',
+    '`*literal*`',
+    '![*alt*](/image.webp)',
+  ])('protects syntax inside %s', (source) => {
     const ranges = protectedTypedEntityRanges(source);
     const marker = source.indexOf('*') >= 0 ? source.indexOf('*') : source.indexOf('=');
     expect(ranges.some((range) => marker >= range.from && marker < range.to)).toBe(true);

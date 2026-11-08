@@ -17,12 +17,18 @@ interface ManifestEntry {
 /** 只接受构建目录内存在的资源，缺失/损坏的部署包必须在激活前失败。 */
 export function loadAssets(clientDir: string): SiteAssets {
   const root = resolve(clientDir);
-  const manifest = JSON.parse(readFileSync(resolve(root, '.vite/manifest.json'), 'utf8')) as
-    Record<string, ManifestEntry>;
+  const manifest = JSON.parse(readFileSync(resolve(root, '.vite/manifest.json'), 'utf8')) as Record<
+    string,
+    ManifestEntry
+  >;
   const url = (file: string): string => {
-    if (typeof file !== 'string' || !/^assets\/[\w./-]+$/.test(file) ||
-        file.split('/').some((part) => !part || part === '.' || part === '..') ||
-        !resolve(root, file).startsWith(`${root}${sep}`) || !statSync(resolve(root, file)).isFile()) {
+    if (
+      typeof file !== 'string' ||
+      !/^assets\/[\w./-]+$/.test(file) ||
+      file.split('/').some((part) => !part || part === '.' || part === '..') ||
+      !resolve(root, file).startsWith(`${root}${sep}`) ||
+      !statSync(resolve(root, file)).isFile()
+    ) {
       throw new Error(`Invalid or missing built asset: ${file}`);
     }
     return `/${file}`;

@@ -3,7 +3,14 @@ import { IconBan, IconCheck, IconListCheck, IconX } from '@tabler/icons-react';
 import { adminApi } from '../api/client';
 import type { CommentAction, CommentDto } from '../api/client';
 import { Btn, Checkbox, EmptyState, ErrorText, List, ListItem, Select } from '../components/ui';
-import { ManagementItemMeta, ManagementItemTitle, ManagementPage, ManagementRowActions, ManagementSearch, ManagementTabs } from '../components/ManagementPage';
+import {
+  ManagementItemMeta,
+  ManagementItemTitle,
+  ManagementPage,
+  ManagementRowActions,
+  ManagementSearch,
+  ManagementTabs,
+} from '../components/ManagementPage';
 
 type CommentStatus = 'pending' | 'approved' | 'rejected' | 'spam';
 const TABS: readonly { value: CommentStatus; label: string }[] = [
@@ -32,8 +39,10 @@ export function CommentsPage() {
   const requests = useRef(0);
 
   const term = query.trim().toLocaleLowerCase();
-  const visibleComments = comments.filter((comment) => !term ||
-    `${comment.author_name}\n${comment.content}\n${comment.post_title}`.toLocaleLowerCase().includes(term));
+  const visibleComments = comments.filter(
+    (comment) =>
+      !term || `${comment.author_name}\n${comment.content}\n${comment.post_title}`.toLocaleLowerCase().includes(term),
+  );
   const visibleIds = visibleComments.map((comment) => comment.id);
   const visibleSelected = selected.filter((id) => visibleIds.includes(id));
 
@@ -58,7 +67,9 @@ export function CommentsPage() {
     setComments([]);
     setSelected([]);
     void load();
-    return () => { ++requests.current; };
+    return () => {
+      ++requests.current;
+    };
   }, [load]);
 
   async function act(id: number, action: CommentAction) {
@@ -102,9 +113,11 @@ export function CommentsPage() {
   }
 
   function toggleAll() {
-    setSelected((prev) => visibleIds.every((id) => prev.includes(id))
-      ? prev.filter((id) => !visibleIds.includes(id))
-      : [...new Set([...prev, ...visibleIds])]);
+    setSelected((prev) =>
+      visibleIds.every((id) => prev.includes(id))
+        ? prev.filter((id) => !visibleIds.includes(id))
+        : [...new Set([...prev, ...visibleIds])],
+    );
   }
 
   return (
@@ -112,31 +125,54 @@ export function CommentsPage() {
       title="评论"
       count={comments.length}
       description="审核读者评论与处理垃圾内容。"
-      actions={<>
-        <div className="w-40 shrink-0"><Select
-          aria-label="批量评论操作"
-          value={batchAction}
-          disabled={busy || loading}
-          onChange={(e) => setBatchAction(e.target.value as CommentAction)}
-        >
-          {(Object.keys(ACTION_LABEL) as CommentAction[]).map((a) => (
-            <option key={a} value={a}>
-              {ACTION_LABEL[a]}
-            </option>
-          ))}
-        </Select></div>
-        <Btn variant="primary" icon={<IconListCheck size={16} />} disabled={visibleSelected.length === 0 || busy || loading} onClick={() => void batch()}>
-          批量操作（{visibleSelected.length}）
-        </Btn>
-      </>}
-      filters={<>
-        <ManagementTabs label="评论状态" value={status} options={TABS} disabled={busy} onChange={(next) => {
-          if (busyRef.current) return;
-          setSelected([]);
-          setStatus(next);
-        }} />
-        <ManagementSearch label="搜索评论" value={query} onChange={setQuery} placeholder="搜索作者、内容或文章" disabled={busy} />
-      </>}
+      actions={
+        <>
+          <div className="w-40 shrink-0">
+            <Select
+              aria-label="批量评论操作"
+              value={batchAction}
+              disabled={busy || loading}
+              onChange={(e) => setBatchAction(e.target.value as CommentAction)}
+            >
+              {(Object.keys(ACTION_LABEL) as CommentAction[]).map((a) => (
+                <option key={a} value={a}>
+                  {ACTION_LABEL[a]}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <Btn
+            variant="primary"
+            icon={<IconListCheck size={16} />}
+            disabled={visibleSelected.length === 0 || busy || loading}
+            onClick={() => void batch()}
+          >
+            批量操作（{visibleSelected.length}）
+          </Btn>
+        </>
+      }
+      filters={
+        <>
+          <ManagementTabs
+            label="评论状态"
+            value={status}
+            options={TABS}
+            disabled={busy}
+            onChange={(next) => {
+              if (busyRef.current) return;
+              setSelected([]);
+              setStatus(next);
+            }}
+          />
+          <ManagementSearch
+            label="搜索评论"
+            value={query}
+            onChange={setQuery}
+            placeholder="搜索作者、内容或文章"
+            disabled={busy}
+          />
+        </>
+      }
     >
       <ErrorText message={error} />
       {loading ? (
@@ -150,7 +186,9 @@ export function CommentsPage() {
               disabled={busy}
               checked={visibleSelected.length === visibleComments.length && visibleComments.length > 0}
               onChange={toggleAll}
-            >全选</Checkbox>
+            >
+              全选
+            </Checkbox>
           </ListItem>
           {visibleComments.map((c) => (
             <ListItem key={c.id} className="flex flex-col gap-3 md:flex-row md:items-start">
@@ -168,17 +206,23 @@ export function CommentsPage() {
                     <ManagementItemMeta className="min-w-0 max-w-full [overflow-wrap:anywhere]">
                       评论于「{c.post_title}」
                     </ManagementItemMeta>
-                    <ManagementItemMeta>
-                      {new Date(c.created_at).toLocaleString('zh-CN')}
-                    </ManagementItemMeta>
+                    <ManagementItemMeta>{new Date(c.created_at).toLocaleString('zh-CN')}</ManagementItemMeta>
                   </div>
-                  <p className="mt-1 whitespace-pre-wrap break-words text-sm text-neutral-700 [overflow-wrap:anywhere]">{c.content}</p>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-sm text-neutral-700 [overflow-wrap:anywhere]">
+                    {c.content}
+                  </p>
                 </div>
               </div>
               <ManagementRowActions className="pl-7 md:pl-0">
                 {c.status === 'pending' && (
                   <>
-                    <Btn size="sm" variant="primary" icon={<IconCheck size={16} />} disabled={busy} onClick={() => void act(c.id, 'approve')}>
+                    <Btn
+                      size="sm"
+                      variant="primary"
+                      icon={<IconCheck size={16} />}
+                      disabled={busy}
+                      onClick={() => void act(c.id, 'approve')}
+                    >
                       通过
                     </Btn>
                     <Btn size="sm" icon={<IconX size={16} />} disabled={busy} onClick={() => void act(c.id, 'reject')}>
@@ -187,7 +231,13 @@ export function CommentsPage() {
                   </>
                 )}
                 {c.status !== 'spam' && (
-                  <Btn size="sm" variant="danger" icon={<IconBan size={16} />} disabled={busy} onClick={() => void act(c.id, 'spam')}>
+                  <Btn
+                    size="sm"
+                    variant="danger"
+                    icon={<IconBan size={16} />}
+                    disabled={busy}
+                    onClick={() => void act(c.id, 'spam')}
+                  >
                     标记垃圾
                   </Btn>
                 )}

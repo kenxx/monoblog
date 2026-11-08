@@ -1,11 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { IconArrowBackUp, IconChevronLeft, IconChevronRight, IconPlus, IconRefresh, IconSend, IconTrash } from '@tabler/icons-react';
+import {
+  IconArrowBackUp,
+  IconChevronLeft,
+  IconChevronRight,
+  IconPlus,
+  IconRefresh,
+  IconSend,
+  IconTrash,
+} from '@tabler/icons-react';
 import { adminApi } from '../api/client';
 import type { PostDto } from '../api/client';
-import { articlePublicationMessages, useWebsitePublication, type PublicationAction } from '../lib/useWebsitePublication';
+import {
+  articlePublicationMessages,
+  useWebsitePublication,
+  type PublicationAction,
+} from '../lib/useWebsitePublication';
 import { Btn, EmptyState, ErrorText, List, ListItem, buttonClassName } from '../components/ui';
-import { ManagementPage, ManagementTabs, ManagementSearch, ManagementItemTitle, ManagementItemMeta, ManagementRowActions } from '../components/ManagementPage';
+import {
+  ManagementPage,
+  ManagementTabs,
+  ManagementSearch,
+  ManagementItemTitle,
+  ManagementItemMeta,
+  ManagementRowActions,
+} from '../components/ManagementPage';
 
 const PAGE_SIZE = 20;
 const STATUS_TABS = [
@@ -33,7 +52,9 @@ export function ArticleListPage() {
 
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; };
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -74,7 +95,9 @@ export function ArticleListPage() {
   useEffect(() => {
     setPosts([]);
     void load();
-    return () => { ++requests.current; };
+    return () => {
+      ++requests.current;
+    };
   }, [load]);
 
   async function changeContent(action: PublicationAction, change: () => Promise<unknown>, updateWebsite = true) {
@@ -99,12 +122,17 @@ export function ArticleListPage() {
   async function remove(p: PostDto) {
     if (busyRef.current) return;
     if (!window.confirm(`确定删除「${p.title}」吗？删除后不可恢复，其评论也会一并删除。`)) return;
-    await changeContent('deleted', () => adminApi.deletePost(p.id), p.status === 'published' || pendingPublication !== null);
+    await changeContent(
+      'deleted',
+      () => adminApi.deletePost(p.id),
+      p.status === 'published' || pendingPublication !== null,
+    );
   }
 
   async function togglePublish(p: PostDto) {
-    await changeContent(p.status === 'published' ? 'withdrawn' : 'published', () => p.status === 'published'
-      ? adminApi.unpublishPost(p.id) : adminApi.publishPost(p.id));
+    await changeContent(p.status === 'published' ? 'withdrawn' : 'published', () =>
+      p.status === 'published' ? adminApi.unpublishPost(p.id) : adminApi.publishPost(p.id),
+    );
   }
 
   async function retryWebsite() {
@@ -122,21 +150,45 @@ export function ArticleListPage() {
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
-    <ManagementPage title="文章" count={total} description="写作、发布与管理文章。"
-      actions={<Link to="/articles/new" className={buttonClassName('primary')}>
-        <IconPlus size={16} aria-hidden="true" />新建文章
-      </Link>}
-      filters={<>
-        <ManagementTabs label="文章状态" value={status} options={STATUS_TABS} disabled={busy}
-          onChange={(value) => { setStatus(value); setPage(0); }} />
-        <ManagementSearch label="搜索文章" value={q} disabled={busy} onChange={setQ}
-          placeholder="搜索标题或正文" />
-      </>}>
+    <ManagementPage
+      title="文章"
+      count={total}
+      description="写作、发布与管理文章。"
+      actions={
+        <Link to="/articles/new" className={buttonClassName('primary')}>
+          <IconPlus size={16} aria-hidden="true" />
+          新建文章
+        </Link>
+      }
+      filters={
+        <>
+          <ManagementTabs
+            label="文章状态"
+            value={status}
+            options={STATUS_TABS}
+            disabled={busy}
+            onChange={(value) => {
+              setStatus(value);
+              setPage(0);
+            }}
+          />
+          <ManagementSearch label="搜索文章" value={q} disabled={busy} onChange={setQ} placeholder="搜索标题或正文" />
+        </>
+      }
+    >
       <ErrorText message={error} />
       <ErrorText message={actionError || publication.error} />
-      {notice && <p role="status" className="text-sm text-green-700">{notice}</p>}
+      {notice && (
+        <p role="status" className="text-sm text-green-700">
+          {notice}
+        </p>
+      )}
       {pendingPublication && !busy && (
-        <div><Btn variant="primary" icon={<IconRefresh size={16} />} onClick={() => void retryWebsite()}>重试网站更新</Btn></div>
+        <div>
+          <Btn variant="primary" icon={<IconRefresh size={16} />} onClick={() => void retryWebsite()}>
+            重试网站更新
+          </Btn>
+        </div>
       )}
       {loading ? (
         <p className="py-8 text-center text-sm text-neutral-500">加载中…</p>
@@ -145,7 +197,10 @@ export function ArticleListPage() {
       ) : (
         <List>
           {posts.map((p) => (
-            <ListItem key={p.id} className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <ListItem
+              key={p.id}
+              className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between"
+            >
               <div className="min-w-0 w-full flex-1">
                 <Link to={`/articles/${p.id}`} className="block hover:underline">
                   <ManagementItemTitle>{p.title || '（无标题）'}</ManagementItemTitle>
@@ -159,19 +214,29 @@ export function ArticleListPage() {
               <div className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto sm:justify-end">
                 <span
                   className={`shrink-0 rounded px-2 py-0.5 text-xs ${
-                    p.status === 'published'
-                      ? 'bg-green-100 text-green-700'
-                      : 'bg-neutral-100 text-neutral-600'
+                    p.status === 'published' ? 'bg-green-100 text-green-700' : 'bg-neutral-100 text-neutral-600'
                   }`}
                 >
                   {p.status === 'published' ? '内容已发布' : '草稿'}
                 </span>
                 <ManagementRowActions>
-                  <Btn size="sm" variant="ghost" icon={p.status === 'published' ? <IconArrowBackUp size={16} /> : <IconSend size={16} />}
-                    disabled={busy} onClick={() => void togglePublish(p)} title={p.status === 'published' ? '撤回为草稿' : '直接发布'}>
+                  <Btn
+                    size="sm"
+                    variant="ghost"
+                    icon={p.status === 'published' ? <IconArrowBackUp size={16} /> : <IconSend size={16} />}
+                    disabled={busy}
+                    onClick={() => void togglePublish(p)}
+                    title={p.status === 'published' ? '撤回为草稿' : '直接发布'}
+                  >
                     {p.status === 'published' ? '撤回' : '发布'}
                   </Btn>
-                  <Btn size="sm" variant="danger" icon={<IconTrash size={16} />} disabled={busy} onClick={() => void remove(p)}>
+                  <Btn
+                    size="sm"
+                    variant="danger"
+                    icon={<IconTrash size={16} />}
+                    disabled={busy}
+                    onClick={() => void remove(p)}
+                  >
                     删除
                   </Btn>
                 </ManagementRowActions>
@@ -189,7 +254,11 @@ export function ArticleListPage() {
           <span className="text-neutral-500">
             {page + 1} / {pageCount}
           </span>
-          <Btn icon={<IconChevronRight size={16} />} disabled={busy || page + 1 >= pageCount} onClick={() => setPage((p) => p + 1)}>
+          <Btn
+            icon={<IconChevronRight size={16} />}
+            disabled={busy || page + 1 >= pageCount}
+            onClick={() => setPage((p) => p + 1)}
+          >
             下一页
           </Btn>
         </div>

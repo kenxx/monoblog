@@ -1,47 +1,86 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SiteContent, ContentPost } from '../src/lib/content.js';
-import { articleImageHref, DEFAULT_ARTICLE_GALLERY_NAME, DEFAULT_ARTICLE_GALLERY_DESCRIPTION } from '../src/lib/article-images.js';
+import {
+  articleImageHref,
+  DEFAULT_ARTICLE_GALLERY_NAME,
+  DEFAULT_ARTICLE_GALLERY_DESCRIPTION,
+} from '../src/lib/article-images.js';
 import { JSDOM } from 'jsdom';
 import { collectArticleImages } from './article-images.js';
 import { planSite, type BuildOptions } from './site.js';
 
 const post: ContentPost = {
-  id: 1, slug: 'travel', title: '旅行', summary: '固定摘要', category: null, tags: [],
+  id: 1,
+  slug: 'travel',
+  title: '旅行',
+  summary: '固定摘要',
+  category: null,
+  tags: [],
   contentMd: '![山](/uploads/media/mountain.jpg)\n\n![水](/uploads/media/lake.jpg)',
-  coverUrl: '/uploads/media/mountain.jpg', commentsEnabled: false,
-  publishedAt: '2026-10-02T00:00:00Z', updatedAt: '2026-10-03T00:00:00Z',
+  coverUrl: '/uploads/media/mountain.jpg',
+  commentsEnabled: false,
+  publishedAt: '2026-10-02T00:00:00Z',
+  updatedAt: '2026-10-03T00:00:00Z',
 };
 const content: SiteContent = {
-  version: 2, generatedAt: '2026-10-04T00:00:00Z',
-  site: { title: 'Blog', subtitle: '', cdnUrl: '', postsPerPage: 10, commentsDefault: false,
-    articleGalleryEnabled: true },
-  posts: [post], pages: [], albums: [], categories: [], tags: [],
+  version: 2,
+  generatedAt: '2026-10-04T00:00:00Z',
+  site: {
+    title: 'Blog',
+    subtitle: '',
+    cdnUrl: '',
+    postsPerPage: 10,
+    commentsDefault: false,
+    articleGalleryEnabled: true,
+  },
+  posts: [post],
+  pages: [],
+  albums: [],
+  categories: [],
+  tags: [],
 };
 const options: BuildOptions = {
-  baseUrl: 'https://blog.example.com', apiBase: '',
-  assets: { styles: ['/assets/site.css'], comments: '/assets/comments.js',
-    tableSort: '/assets/table.js', codeTools: '/assets/code.js' },
+  baseUrl: 'https://blog.example.com',
+  apiBase: '',
+  assets: {
+    styles: ['/assets/site.css'],
+    comments: '/assets/comments.js',
+    tableSort: '/assets/table.js',
+    codeTools: '/assets/code.js',
+  },
 };
 function changed(before: SiteContent, after: SiteContent): string[] {
   const previous = new Map(planSite(before, options).map((page) => [page.relPath, JSON.stringify(page.input)]));
-  return planSite(after, options).filter((page) => previous.get(page.relPath) !== JSON.stringify(page.input))
-    .map((page) => page.relPath).sort();
+  return planSite(after, options)
+    .filter((page) => previous.get(page.relPath) !== JSON.stringify(page.input))
+    .map((page) => page.relPath)
+    .sort();
 }
 
 describe('文章相册页面计划和缓存依赖', () => {
-  it.each(['articleGalleryName', 'articleGalleryDescription'] as const)
-  ('元信息更新只使实际读取该字段的文章相册页面和入口失效：%s', async (key) => {
-    const after = structuredClone(content);
-    after.site[key] = key === 'articleGalleryName' ? '旅行影像' : '文章中的风景';
-    const imagePaths = collectArticleImages(content.posts).map((image) => `${articleImageHref(image).slice(1)}index.html`);
-    expect(changed(content, after)).toEqual(['albums/index.html', 'article-images/index.html',
-      ...(key === 'articleGalleryName' ? imagePaths : [])].sort());
-    const grid = await planSite(after, options).find((page) => page.relPath === 'article-images/index.html')!.render();
-    const dom = new JSDOM(grid.html).window.document;
-    expect(dom.querySelector('title')?.textContent).toBe(`${after.site.articleGalleryName ?? DEFAULT_ARTICLE_GALLERY_NAME} · Blog`);
-    expect(dom.querySelector('meta[name="description"]')?.getAttribute('content'))
-      .toBe(after.site.articleGalleryDescription ?? DEFAULT_ARTICLE_GALLERY_DESCRIPTION);
-  });
+  it.each(['articleGalleryName', 'articleGalleryDescription'] as const)(
+    '元信息更新只使实际读取该字段的文章相册页面和入口失效：%s',
+    async (key) => {
+      const after = structuredClone(content);
+      after.site[key] = key === 'articleGalleryName' ? '旅行影像' : '文章中的风景';
+      const imagePaths = collectArticleImages(content.posts).map(
+        (image) => `${articleImageHref(image).slice(1)}index.html`,
+      );
+      expect(changed(content, after)).toEqual(
+        ['albums/index.html', 'article-images/index.html', ...(key === 'articleGalleryName' ? imagePaths : [])].sort(),
+      );
+      const grid = await planSite(after, options)
+        .find((page) => page.relPath === 'article-images/index.html')!
+        .render();
+      const dom = new JSDOM(grid.html).window.document;
+      expect(dom.querySelector('title')?.textContent).toBe(
+        `${after.site.articleGalleryName ?? DEFAULT_ARTICLE_GALLERY_NAME} · Blog`,
+      );
+      expect(dom.querySelector('meta[name="description"]')?.getAttribute('content')).toBe(
+        after.site.articleGalleryDescription ?? DEFAULT_ARTICLE_GALLERY_DESCRIPTION,
+      );
+    },
+  );
 
   it('相册说明只影响缺少图片说明的大图meta，已有图片说明保持缓存', async () => {
     const before = structuredClone(content);
@@ -50,13 +89,17 @@ describe('文章相册页面计划和缓存依赖', () => {
     const images = collectArticleImages(before.posts);
     const after = structuredClone(before);
     after.site.articleGalleryDescription = '新相册说明';
-    expect(changed(before, after)).toEqual(['albums/index.html', 'article-images/index.html',
-      `${articleImageHref(images[0]).slice(1)}index.html`].sort());
+    expect(changed(before, after)).toEqual(
+      ['albums/index.html', 'article-images/index.html', `${articleImageHref(images[0]).slice(1)}index.html`].sort(),
+    );
     for (const image of images) {
-      const plan = planSite(after, options).find((page) => page.relPath === `${articleImageHref(image).slice(1)}index.html`)!;
+      const plan = planSite(after, options).find(
+        (page) => page.relPath === `${articleImageHref(image).slice(1)}index.html`,
+      )!;
       const dom = new JSDOM((await plan.render()).html).window.document;
-      expect(dom.querySelector('meta[name="description"]')?.getAttribute('content'))
-        .toBe(image.alt || after.site.articleGalleryDescription);
+      expect(dom.querySelector('meta[name="description"]')?.getAttribute('content')).toBe(
+        image.alt || after.site.articleGalleryDescription,
+      );
     }
   });
 
@@ -79,8 +122,9 @@ describe('文章相册页面计划和缓存依赖', () => {
     defaults.site.articleGalleryDescription = DEFAULT_ARTICLE_GALLERY_DESCRIPTION;
     expect(changed(content, defaults)).toEqual([]);
     const before = structuredClone(content);
-    before.albums = [{ id: 9, slug: 'manual', name: '手动相册', description: '原说明',
-      coverUrl: null, photoCount: 0, photos: [] }];
+    before.albums = [
+      { id: 9, slug: 'manual', name: '手动相册', description: '原说明', coverUrl: null, photoCount: 0, photos: [] },
+    ];
     const after = structuredClone(before);
     after.albums[0].description = '新说明';
     expect(changed(before, after)).toEqual(['albums/index.html', 'albums/manual/index.html']);
@@ -95,7 +139,9 @@ describe('文章相册页面计划和缓存依赖', () => {
       expect(dom.querySelector('title')?.textContent).toContain(after.site.articleGalleryName);
       if (plan.relPath === 'article-images/index.html') {
         expect(dom.querySelector('main')?.textContent).toContain(after.site.articleGalleryDescription);
-        expect(dom.querySelector('meta[name="description"]')?.getAttribute('content')).toBe(after.site.articleGalleryDescription);
+        expect(dom.querySelector('meta[name="description"]')?.getAttribute('content')).toBe(
+          after.site.articleGalleryDescription,
+        );
       }
       expect(dom.querySelectorAll('script, [onerror]')).toHaveLength(0);
     }
@@ -104,8 +150,17 @@ describe('文章相册页面计划和缓存依赖', () => {
     const hidden = structuredClone(content);
     if (mode === 'missing') delete hidden.site.articleGalleryEnabled;
     else hidden.site.articleGalleryEnabled = false;
-    hidden.albums = [{ id: 7, slug: 'manual', name: '手动相册', description: '',
-      coverUrl: '/uploads/manual.png', photoCount: 0, photos: [] }];
+    hidden.albums = [
+      {
+        id: 7,
+        slug: 'manual',
+        name: '手动相册',
+        description: '',
+        coverUrl: '/uploads/manual.png',
+        photoCount: 0,
+        photos: [],
+      },
+    ];
     const plans = planSite(hidden, options);
     expect(plans.some((page) => page.relPath.startsWith('article-images/'))).toBe(false);
     const entry = await plans.find((page) => page.relPath === 'albums/index.html')!.render();
@@ -122,10 +177,12 @@ describe('文章相册页面计划和缓存依赖', () => {
     const hidden = structuredClone(content);
     hidden.site.articleGalleryEnabled = false;
     expect(changed(content, hidden)).toEqual(['albums/index.html', 'sitemap.xml']);
-    const imagePaths = collectArticleImages(content.posts).map((image) => `${articleImageHref(image).slice(1)}index.html`);
-    expect(changed(hidden, content)).toEqual([
-      'albums/index.html', 'article-images/index.html', ...imagePaths, 'sitemap.xml',
-    ].sort());
+    const imagePaths = collectArticleImages(content.posts).map(
+      (image) => `${articleImageHref(image).slice(1)}index.html`,
+    );
+    expect(changed(hidden, content)).toEqual(
+      ['albums/index.html', 'article-images/index.html', ...imagePaths, 'sitemap.xml'].sort(),
+    );
     const legacy = structuredClone(hidden);
     delete legacy.site.articleGalleryEnabled;
     expect(changed(hidden, legacy)).toEqual([]);
@@ -144,7 +201,9 @@ describe('文章相册页面计划和缓存依赖', () => {
     expect(grid.html).toContain('href="/posts/travel/"');
     expect(entry.html).toContain('2 张 · 来自文章');
     for (const image of images) {
-      const detail = await plans.find((page) => page.relPath === `${articleImageHref(image).slice(1)}index.html`)!.render();
+      const detail = await plans
+        .find((page) => page.relPath === `${articleImageHref(image).slice(1)}index.html`)!
+        .render();
       expect(detail.html).toContain('阅读原文');
       expect(detail.html).toContain('href="/posts/travel/"');
       expect(detail.html).not.toContain('<script');
@@ -199,11 +258,21 @@ describe('文章相册页面计划和缓存依赖', () => {
   it('撤回后不保留图片详情页，自定义导航页图片不进入文章相册', async () => {
     const after = structuredClone(content);
     after.posts = [];
-    after.pages = [{ id: 2, slug: 'about', title: '关于', summary: '', navOrder: 1,
-      contentMd: '![导航图片](/uploads/media/private.jpg)', updatedAt: post.updatedAt }];
+    after.pages = [
+      {
+        id: 2,
+        slug: 'about',
+        title: '关于',
+        summary: '',
+        navOrder: 1,
+        contentMd: '![导航图片](/uploads/media/private.jpg)',
+        updatedAt: post.updatedAt,
+      },
+    ];
     const plans = planSite(after, options);
-    expect(plans.filter((page) => page.relPath.startsWith('article-images/')).map((page) => page.relPath))
-      .toEqual(['article-images/index.html']);
+    expect(plans.filter((page) => page.relPath.startsWith('article-images/')).map((page) => page.relPath)).toEqual([
+      'article-images/index.html',
+    ]);
     const grid = await plans.find((page) => page.relPath === 'article-images/index.html')!.render();
     expect(grid.html).toContain('还没有图片');
     expect(grid.html).not.toContain('/uploads/media/private.jpg');

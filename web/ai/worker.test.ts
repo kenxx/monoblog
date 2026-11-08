@@ -12,25 +12,44 @@ describe('预编译 AI worker 的进程协议', () => {
   const directory = mkdtempSync(join(tmpdir(), 'monoblog-ai-worker-'));
   const services: Awaited<ReturnType<typeof mockProvider>>[] = [];
   beforeAll(async () => {
-    await build({ configFile: fileURLToPath(new URL('../vite.ai.config.ts', import.meta.url)),
-      logLevel: 'silent', build: { outDir: directory } });
+    await build({
+      configFile: fileURLToPath(new URL('../vite.ai.config.ts', import.meta.url)),
+      logLevel: 'silent',
+      build: { outDir: directory },
+    });
   });
-  afterEach(async () => { await Promise.all(services.splice(0).map((service) => service.close())); });
+  afterEach(async () => {
+    await Promise.all(services.splice(0).map((service) => service.close()));
+  });
   afterAll(() => rmSync(directory, { recursive: true, force: true }));
 
   function worker(input: string) {
     const child = spawn(process.execPath, [join(directory, 'worker.mjs')], {
-      stdio: ['pipe', 'pipe', 'pipe'], env: { PATH: process.env.PATH },
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { PATH: process.env.PATH },
     });
     let stdout = '';
     let stderr = '';
-    child.stdout.setEncoding('utf8').on('data', (value: string) => { stdout += value; });
-    child.stderr.setEncoding('utf8').on('data', (value: string) => { stderr += value; });
+    child.stdout.setEncoding('utf8').on('data', (value: string) => {
+      stdout += value;
+    });
+    child.stderr.setEncoding('utf8').on('data', (value: string) => {
+      stderr += value;
+    });
     child.stdin.end(input);
     const completion = new Promise<{ stdout: string; stderr: string; code: number | null }>((resolve, reject) => {
-      const timeout = setTimeout(() => { child.kill('SIGKILL'); reject(new Error('worker 未及时退出')); }, 5000);
-      child.once('error', (error) => { clearTimeout(timeout); reject(error); });
-      child.once('close', (code) => { clearTimeout(timeout); resolve({ stdout, stderr, code }); });
+      const timeout = setTimeout(() => {
+        child.kill('SIGKILL');
+        reject(new Error('worker 未及时退出'));
+      }, 5000);
+      child.once('error', (error) => {
+        clearTimeout(timeout);
+        reject(error);
+      });
+      child.once('close', (code) => {
+        clearTimeout(timeout);
+        resolve({ stdout, stderr, code });
+      });
     });
     return { child, completion };
   }
@@ -39,7 +58,15 @@ describe('预编译 AI worker 的进程协议', () => {
     const lines = stderr.trim().split('\n');
     expect(lines.length).toBeLessThanOrEqual(2);
     for (const line of lines) expect(Buffer.byteLength(line)).toBeLessThanOrEqual(1024);
-    for (const secret of ['private-fixture-key', 'fixture-model', '127.0.0.1', 'provider secret', '进程标题', '进程回复', '待润色']) {
+    for (const secret of [
+      'private-fixture-key',
+      'fixture-model',
+      '127.0.0.1',
+      'provider secret',
+      '进程标题',
+      '进程回复',
+      '待润色',
+    ]) {
       expect(stderr).not.toContain(secret);
     }
     return lines.map((line) => JSON.parse(line));
@@ -52,8 +79,18 @@ describe('预编译 AI worker 的进程协议', () => {
     expect(process.child.spawnargs).not.toContain('private-fixture-key');
     const result = await process.completion;
     expect(JSON.parse(result.stdout)).toEqual({ action: 'title', text: '进程标题' });
-    expect(telemetry(result.stderr)).toEqual([{ event: 'usage', input_tokens: 10, output_tokens: 10,
-      total_tokens: 20, cached_input_tokens: 0, reasoning_tokens: 0, tool_calls: 0, finish_reason: 'stop' }]);
+    expect(telemetry(result.stderr)).toEqual([
+      {
+        event: 'usage',
+        input_tokens: 10,
+        output_tokens: 10,
+        total_tokens: 20,
+        cached_input_tokens: 0,
+        reasoning_tokens: 0,
+        tool_calls: 0,
+        finish_reason: 'stop',
+      },
+    ]);
     expect(result.code).toBe(0);
   });
 
@@ -82,20 +119,32 @@ describe('预编译 AI worker 的进程协议', () => {
       expect(result.stdout).not.toContain('private-fixture-key');
       expect(telemetry(result.stderr)).toEqual([{ event: 'error', kind: 'authentication', upstream_status: 401 }]);
     }
-    const invalid = await mockProvider((_request, response) => completion(response, 'private-fixture-key provider secret'));
+    const invalid = await mockProvider((_request, response) =>
+      completion(response, 'private-fixture-key provider secret'),
+    );
     services.push(invalid);
     const result = await worker(JSON.stringify(envelope(invalid.baseUrl, 'generate'))).completion;
     expect(JSON.parse(result.stdout)).toEqual({ error: safeAiError });
     expect(telemetry(result.stderr)).toEqual([
-      { event: 'usage', input_tokens: 10, output_tokens: 10, total_tokens: 20, cached_input_tokens: 0,
-        reasoning_tokens: 0, tool_calls: 0, finish_reason: 'stop' },
+      {
+        event: 'usage',
+        input_tokens: 10,
+        output_tokens: 10,
+        total_tokens: 20,
+        cached_input_tokens: 0,
+        reasoning_tokens: 0,
+        tool_calls: 0,
+        finish_reason: 'stop',
+      },
       { event: 'error', kind: 'output_validation' },
     ]);
   });
 
   it('SIGTERM 取消正在等待的模型请求并结束 worker', async () => {
     let started: () => void = () => undefined;
-    const requestStarted = new Promise<void>((resolve) => { started = resolve; });
+    const requestStarted = new Promise<void>((resolve) => {
+      started = resolve;
+    });
     const service = await mockProvider(() => started());
     services.push(service);
     const process = worker(JSON.stringify(envelope(service.baseUrl, 'generate')));

@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { loadAssets } from './assets.js';
 
 const temporary: string[] = [];
-afterEach(() => { for (const dir of temporary.splice(0)) rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => {
+  for (const dir of temporary.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
 
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'monoblog-assets-'));
@@ -20,7 +22,7 @@ function fixture() {
     '_shared.js': { file: 'assets/shared-fixed.js', css: ['assets/shared-fixed.css'] },
   };
   for (const entry of Object.values(manifest)) {
-    for (const file of [entry.file, ...entry.css ?? []]) writeFileSync(join(dir, file), 'built');
+    for (const file of [entry.file, ...(entry.css ?? [])]) writeFileSync(join(dir, file), 'built');
   }
   const save = () => writeFileSync(join(dir, '.vite/manifest.json'), JSON.stringify(manifest));
   save();

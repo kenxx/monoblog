@@ -2,15 +2,19 @@ import { tool } from 'ai';
 import { z } from 'zod';
 
 const maxSearchBytes = 512 * 1024;
-const resultSchema = z.object({
-  results: z.array(z.object({ title: z.string(), url: z.string(), content: z.string().optional() }).passthrough()),
-}).passthrough();
+const resultSchema = z
+  .object({
+    results: z.array(z.object({ title: z.string(), url: z.string(), content: z.string().optional() }).passthrough()),
+  })
+  .passthrough();
 
 function publicLink(value: string): string | undefined {
   try {
     const url = new URL(value);
     if (['http:', 'https:'].includes(url.protocol) && !url.username && !url.password) return url.href.slice(0, 2048);
-  } catch { /* 不合法的搜索结果链接不会发送给模型。 */ }
+  } catch {
+    /* 不合法的搜索结果链接不会发送给模型。 */
+  }
 }
 
 async function boundedJson(response: Response): Promise<unknown> {
@@ -54,13 +58,20 @@ export function searchTools(baseUrl: string, signal: AbortSignal) {
           const endpoint = new URL(url);
           endpoint.searchParams.set('q', query);
           endpoint.searchParams.set('format', 'json');
-          const response = await fetch(endpoint, { signal: controller.signal, redirect: 'error',
-            headers: { Accept: 'application/json' } });
+          const response = await fetch(endpoint, {
+            signal: controller.signal,
+            redirect: 'error',
+            headers: { Accept: 'application/json' },
+          });
           const data = resultSchema.parse(await boundedJson(response));
-          const results = data.results.flatMap((result) => {
-            const link = publicLink(result.url);
-            return link ? [{ title: result.title.slice(0, 300), url: link, content: (result.content ?? '').slice(0, 2000) }] : [];
-          }).slice(0, 5);
+          const results = data.results
+            .flatMap((result) => {
+              const link = publicLink(result.url);
+              return link
+                ? [{ title: result.title.slice(0, 300), url: link, content: (result.content ?? '').slice(0, 2000) }]
+                : [];
+            })
+            .slice(0, 5);
           return { results };
         } catch {
           return { results: [], error: '搜索服务暂时不可用，请稍后重试。' };

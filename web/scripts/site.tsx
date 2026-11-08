@@ -10,10 +10,7 @@
  */
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { SiteAssets } from './assets.js';
-import type {
-  ContentPost,
-  SiteContent,
-} from '../src/lib/content.js';
+import type { ContentPost, SiteContent } from '../src/lib/content.js';
 import { validateContent } from '../src/lib/content.js';
 import { renderMarkdownFull, type RenderedMarkdown } from '../src/lib/markdown.js';
 import { AlbumIndexPage, AlbumPage, PhotoPage } from '../src/pages/AlbumPages.js';
@@ -55,11 +52,7 @@ export interface PlannedPage {
 }
 
 function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function escapeXml(s: string): string {
@@ -79,15 +72,9 @@ function shell(opts: {
   body: string;
   scripts?: string[];
 }): string {
-  const desc = opts.description
-    ? `\n<meta name="description" content="${escapeHtml(opts.description)}">`
-    : '';
-  const scripts = (opts.scripts ?? [])
-    .map((s) => `<script type="module" src="${escapeHtml(s)}"></script>`)
-    .join('\n');
-  const styles = opts.styles
-    .map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`)
-    .join('\n');
+  const desc = opts.description ? `\n<meta name="description" content="${escapeHtml(opts.description)}">` : '';
+  const scripts = (opts.scripts ?? []).map((s) => `<script type="module" src="${escapeHtml(s)}"></script>`).join('\n');
+  const styles = opts.styles.map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`).join('\n');
   const scriptBlock = scripts ? `\n${scripts}` : '';
   return `<!doctype html>
 <html lang="zh-CN">
@@ -107,9 +94,7 @@ ${opts.body}
 
 /** 按发布时间倒序；publishedAt 为空的沉底。 */
 export function sortPosts(posts: ContentPost[]): ContentPost[] {
-  return [...posts].sort((a, b) =>
-    (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''),
-  );
+  return [...posts].sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''));
 }
 
 function scriptsFor(r: RenderedMarkdown, assets: SiteAssets, extra: string[] = []): string[] {
@@ -215,8 +200,14 @@ export function planSite(
 ): PlannedPage[] {
   validateContent(content);
   const base = new URL(opts.baseUrl);
-  if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password ||
-      base.search || base.hash || base.pathname.replace(/\//g, '')) {
+  if (
+    !['http:', 'https:'].includes(base.protocol) ||
+    base.username ||
+    base.password ||
+    base.search ||
+    base.hash ||
+    base.pathname.replace(/\//g, '')
+  ) {
     throw new Error('BUILD_SITE_URL must be an HTTP(S) origin without credentials, path, query or fragment');
   }
   opts = { ...opts, baseUrl: base.href.replace(/\/+$/, '') };
@@ -227,7 +218,8 @@ export function planSite(
   const articleImages = site.articleGalleryEnabled === true ? collectArticleImages(posts) : [];
   const shared = {
     site: { title: site.title, subtitle: site.subtitle },
-    nav: [...navPages].sort((a, b) => a.navOrder - b.navOrder)
+    nav: [...navPages]
+      .sort((a, b) => a.navOrder - b.navOrder)
       .map(({ id, slug, title, navOrder }) => ({ id, slug, title, navOrder })),
     assets: opts.assets,
   };
@@ -244,8 +236,14 @@ export function planSite(
       render: async () => {
         const result = await render();
         return {
-          html: shell({ title, siteTitle: site.title, styles: opts.assets.styles,
-            description: result.description, body: result.body, scripts: result.scripts }),
+          html: shell({
+            title,
+            siteTitle: site.title,
+            styles: opts.assets.styles,
+            description: result.description,
+            body: result.body,
+            scripts: result.scripts,
+          }),
           warnings: result.warnings ?? [],
         };
       },
@@ -258,122 +256,224 @@ export function planSite(
   const totalPages = Math.max(1, Math.ceil(posts.length / perPage));
   for (let i = 1; i <= totalPages; i++) {
     const slice = posts.slice((i - 1) * perPage, i * perPage);
-    add(i === 1 ? 'index.html' : `page/${i}/index.html`,
+    add(
+      i === 1 ? 'index.html' : `page/${i}/index.html`,
       i === 1 ? site.title : `${site.title} · 第 ${i} 页`,
-      { page: i, totalPages, posts: slice.map((p) => ({ ...postLine(p),
-        summary: p.summary, categoryName: p.category?.name ?? null })) },
+      {
+        page: i,
+        totalPages,
+        posts: slice.map((p) => ({ ...postLine(p), summary: p.summary, categoryName: p.category?.name ?? null })),
+      },
       async () => ({
-        body: renderToStaticMarkup(<HomePage site={site} navPages={navPages} posts={slice} page={i} totalPages={totalPages} />),
+        body: renderToStaticMarkup(
+          <HomePage site={site} navPages={navPages} posts={slice} page={i} totalPages={totalPages} />,
+        ),
         description: site.subtitle || undefined,
-      }));
+      }),
+    );
   }
 
   for (const p of posts) {
-    add(`posts/${p.slug}/index.html`, `${p.title} · ${site.title}`,
-      { ...postLine(p), summary: p.summary, contentMd: p.contentMd, coverUrl: p.coverUrl ?? null,
+    add(
+      `posts/${p.slug}/index.html`,
+      `${p.title} · ${site.title}`,
+      {
+        ...postLine(p),
+        summary: p.summary,
+        contentMd: p.contentMd,
+        coverUrl: p.coverUrl ?? null,
         category: p.category ? { name: p.category.name, slug: p.category.slug } : null,
         tags: p.tags.map(({ name, slug }) => ({ name, slug })),
-        commentsEnabled: p.commentsEnabled, apiBase: p.commentsEnabled ? opts.apiBase : null },
+        commentsEnabled: p.commentsEnabled,
+        apiBase: p.commentsEnabled ? opts.apiBase : null,
+      },
       async () => {
         const r = await markdown(p.contentMd);
         return {
-          body: renderToStaticMarkup(<PostPage site={site} navPages={navPages} post={p} rendered={r} apiBase={opts.apiBase} />),
+          body: renderToStaticMarkup(
+            <PostPage site={site} navPages={navPages} post={p} rendered={r} apiBase={opts.apiBase} />,
+          ),
           description: p.summary || undefined,
           scripts: scriptsFor(r, opts.assets, p.commentsEnabled ? [opts.assets.comments] : []),
           warnings: r.warnings.map((w) => `[posts/${p.slug}] ${w}`),
         };
-      });
+      },
+    );
   }
 
   const tagCounts = new Map<string, number>();
-  for (const p of posts)
-    for (const t of p.tags) tagCounts.set(t.slug, (tagCounts.get(t.slug) ?? 0) + 1);
-  add('tags/index.html', `标签 · ${site.title}`,
+  for (const p of posts) for (const t of p.tags) tagCounts.set(t.slug, (tagCounts.get(t.slug) ?? 0) + 1);
+  add(
+    'tags/index.html',
+    `标签 · ${site.title}`,
     content.tags.map(({ slug, name }) => ({ slug, name, count: tagCounts.get(slug) ?? 0 })),
-    async () => ({ body: renderToStaticMarkup(<TagIndexPage site={site} navPages={navPages} tags={content.tags} counts={tagCounts} />) }));
+    async () => ({
+      body: renderToStaticMarkup(
+        <TagIndexPage site={site} navPages={navPages} tags={content.tags} counts={tagCounts} />,
+      ),
+    }),
+  );
   for (const t of content.tags) {
     const ps = posts.filter((p) => p.tags.some((x) => x.slug === t.slug));
-    add(`tags/${t.slug}/index.html`, `${t.name} · ${site.title}`,
+    add(
+      `tags/${t.slug}/index.html`,
+      `${t.name} · ${site.title}`,
       { tag: { slug: t.slug, name: t.name }, posts: ps.map(postLine) },
-      async () => ({ body: renderToStaticMarkup(<TagPage site={site} navPages={navPages} tag={t} posts={ps} />) }));
+      async () => ({ body: renderToStaticMarkup(<TagPage site={site} navPages={navPages} tag={t} posts={ps} />) }),
+    );
   }
 
   const catCounts = new Map<string, number>();
-  for (const p of posts)
-    if (p.category) catCounts.set(p.category.slug, (catCounts.get(p.category.slug) ?? 0) + 1);
-  add('categories/index.html', `分类 · ${site.title}`,
-    content.categories.map(({ slug, name, description }) => ({ slug, name, description, count: catCounts.get(slug) ?? 0 })),
-    async () => ({ body: renderToStaticMarkup(<CategoryIndexPage site={site} navPages={navPages} categories={content.categories} counts={catCounts} />) }));
+  for (const p of posts) if (p.category) catCounts.set(p.category.slug, (catCounts.get(p.category.slug) ?? 0) + 1);
+  add(
+    'categories/index.html',
+    `分类 · ${site.title}`,
+    content.categories.map(({ slug, name, description }) => ({
+      slug,
+      name,
+      description,
+      count: catCounts.get(slug) ?? 0,
+    })),
+    async () => ({
+      body: renderToStaticMarkup(
+        <CategoryIndexPage site={site} navPages={navPages} categories={content.categories} counts={catCounts} />,
+      ),
+    }),
+  );
   for (const c of content.categories) {
     const ps = posts.filter((p) => p.category?.slug === c.slug);
-    add(`categories/${c.slug}/index.html`, `${c.name} · ${site.title}`,
+    add(
+      `categories/${c.slug}/index.html`,
+      `${c.name} · ${site.title}`,
       { category: { slug: c.slug, name: c.name, description: c.description }, posts: ps.map(postLine) },
-      async () => ({ body: renderToStaticMarkup(<CategoryPage site={site} navPages={navPages} category={c} posts={ps} />) }));
+      async () => ({
+        body: renderToStaticMarkup(<CategoryPage site={site} navPages={navPages} category={c} posts={ps} />),
+      }),
+    );
   }
 
-  add('archive/index.html', `归档 · ${site.title}`,
+  add(
+    'archive/index.html',
+    `归档 · ${site.title}`,
     posts.map((p) => ({ ...postLine(p), fallbackYearMonth: p.publishedAt ? null : p.updatedAt.slice(0, 7) })),
-    async () => ({ body: renderToStaticMarkup(<ArchivePage site={site} navPages={navPages} posts={posts} />) }));
+    async () => ({ body: renderToStaticMarkup(<ArchivePage site={site} navPages={navPages} posts={posts} />) }),
+  );
 
   for (const pg of content.pages) {
-    add(`pages/${pg.slug}/index.html`, `${pg.title} · ${site.title}`,
+    add(
+      `pages/${pg.slug}/index.html`,
+      `${pg.title} · ${site.title}`,
       { slug: pg.slug, title: pg.title, summary: pg.summary, contentMd: pg.contentMd },
       async () => {
         const r = await markdown(pg.contentMd);
         return {
           body: renderToStaticMarkup(<CustomPage site={site} navPages={navPages} page={pg} rendered={r} />),
-          description: pg.summary || undefined, scripts: scriptsFor(r, opts.assets),
+          description: pg.summary || undefined,
+          scripts: scriptsFor(r, opts.assets),
           warnings: r.warnings.map((w) => `[pages/${pg.slug}] ${w}`),
         };
-      });
+      },
+    );
   }
 
   const articleAlbum = { count: articleImages.length, coverUrl: articleImages[0]?.url ?? null };
   const gallery = articleGalleryInfo(site);
-  add('albums/index.html', `相册 · ${site.title}`,
-    { albums: content.albums.map((a) => ({ slug: a.slug, name: a.name, description: a.description,
-      photoCount: a.photoCount, cover: a.coverUrl || a.photos[0]?.thumbUrl || a.photos[0]?.url || null })),
-      articleAlbum, gallery: articleImages.length > 0 ? gallery : null },
-    async () => ({ body: renderToStaticMarkup(<AlbumIndexPage site={site} navPages={navPages}
-      albums={content.albums} articleImages={articleAlbum} />) }));
+  add(
+    'albums/index.html',
+    `相册 · ${site.title}`,
+    {
+      albums: content.albums.map((a) => ({
+        slug: a.slug,
+        name: a.name,
+        description: a.description,
+        photoCount: a.photoCount,
+        cover: a.coverUrl || a.photos[0]?.thumbUrl || a.photos[0]?.url || null,
+      })),
+      articleAlbum,
+      gallery: articleImages.length > 0 ? gallery : null,
+    },
+    async () => ({
+      body: renderToStaticMarkup(
+        <AlbumIndexPage site={site} navPages={navPages} albums={content.albums} articleImages={articleAlbum} />,
+      ),
+    }),
+  );
   if (site.articleGalleryEnabled === true) {
-    add('article-images/index.html', `${gallery.name} · ${site.title}`, { gallery, images: articleImages },
-      async () => ({ body: renderToStaticMarkup(<ArticleImageIndexPage site={site} navPages={navPages} images={articleImages} />),
-        description: gallery.description || undefined }));
+    add(
+      'article-images/index.html',
+      `${gallery.name} · ${site.title}`,
+      { gallery, images: articleImages },
+      async () => ({
+        body: renderToStaticMarkup(<ArticleImageIndexPage site={site} navPages={navPages} images={articleImages} />),
+        description: gallery.description || undefined,
+      }),
+    );
     articleImages.forEach((image, index) => {
       const prev = articleImages[index - 1] ?? null;
       const next = articleImages[index + 1] ?? null;
-      add(`${articleImageHref(image).slice(1)}index.html`, `${image.alt || image.postTitle} · ${gallery.name} · ${site.title}`,
-        { galleryName: gallery.name, description: image.alt || gallery.description || null, image,
-          prev: prev ? articleImageHref(prev) : null, next: next ? articleImageHref(next) : null },
-        async () => ({ body: renderToStaticMarkup(<ArticleImagePage site={site} navPages={navPages}
-          image={image} prev={prev} next={next} />), description: image.alt || gallery.description || undefined }));
+      add(
+        `${articleImageHref(image).slice(1)}index.html`,
+        `${image.alt || image.postTitle} · ${gallery.name} · ${site.title}`,
+        {
+          galleryName: gallery.name,
+          description: image.alt || gallery.description || null,
+          image,
+          prev: prev ? articleImageHref(prev) : null,
+          next: next ? articleImageHref(next) : null,
+        },
+        async () => ({
+          body: renderToStaticMarkup(
+            <ArticleImagePage site={site} navPages={navPages} image={image} prev={prev} next={next} />,
+          ),
+          description: image.alt || gallery.description || undefined,
+        }),
+      );
     });
   }
   for (const a of content.albums) {
     const photos = [...a.photos].sort((x, y) => x.sortOrder - y.sortOrder || x.id - y.id);
-    add(`albums/${a.slug}/index.html`, `${a.name} · ${site.title}`,
-      { slug: a.slug, name: a.name, description: a.description,
-        photos: photos.map(albumGridPhoto) },
-      async () => ({ body: renderToStaticMarkup(<AlbumPage site={site} navPages={navPages} album={a} />), description: a.description || undefined }));
+    add(
+      `albums/${a.slug}/index.html`,
+      `${a.name} · ${site.title}`,
+      { slug: a.slug, name: a.name, description: a.description, photos: photos.map(albumGridPhoto) },
+      async () => ({
+        body: renderToStaticMarkup(<AlbumPage site={site} navPages={navPages} album={a} />),
+        description: a.description || undefined,
+      }),
+    );
     photos.forEach((ph, i) => {
       const prev = i > 0 ? photos[i - 1] : null;
       const next = i < photos.length - 1 ? photos[i + 1] : null;
-      add(`albums/${a.slug}/${ph.id}/index.html`, `${ph.caption || `照片 ${ph.id}`} · ${a.name} · ${site.title}`,
-        { album: { slug: a.slug, name: a.name }, photo: albumDetailPhoto(ph),
-          prev: prev?.id ?? null, next: next?.id ?? null },
-        async () => ({ body: renderToStaticMarkup(<PhotoPage site={site} navPages={navPages} album={a} photo={ph} prev={prev} next={next} />) }));
+      add(
+        `albums/${a.slug}/${ph.id}/index.html`,
+        `${ph.caption || `照片 ${ph.id}`} · ${a.name} · ${site.title}`,
+        {
+          album: { slug: a.slug, name: a.name },
+          photo: albumDetailPhoto(ph),
+          prev: prev?.id ?? null,
+          next: next?.id ?? null,
+        },
+        async () => ({
+          body: renderToStaticMarkup(
+            <PhotoPage site={site} navPages={navPages} album={a} photo={ph} prev={prev} next={next} />,
+          ),
+        }),
+      );
     });
   }
 
   // generatedAt 只在 RSS 内容真正变化时参与渲染；缓存命中保留原 lastBuildDate。
-  plans.push({ relPath: 'feed.xml', input: {
-    site: { title: site.title, subtitle: site.subtitle }, baseUrl: opts.baseUrl,
-    posts: posts.slice(0, 20).map((p) => ({ ...postLine(p), summary: p.summary })),
-  }, render: async () => ({ html: buildFeed(content, opts.baseUrl), warnings: [] }) });
+  plans.push({
+    relPath: 'feed.xml',
+    input: {
+      site: { title: site.title, subtitle: site.subtitle },
+      baseUrl: opts.baseUrl,
+      posts: posts.slice(0, 20).map((p) => ({ ...postLine(p), summary: p.summary })),
+    },
+    render: async () => ({ html: buildFeed(content, opts.baseUrl), warnings: [] }),
+  });
   const urls = sitemapUrls(content, opts.baseUrl, articleImages);
-  plans.push({ relPath: 'sitemap.xml', input: urls,
-    render: async () => ({ html: buildSitemap(urls), warnings: [] }) });
+  plans.push({ relPath: 'sitemap.xml', input: urls, render: async () => ({ html: buildSitemap(urls), warnings: [] }) });
   return plans;
 }
 

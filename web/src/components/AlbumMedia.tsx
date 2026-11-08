@@ -6,13 +6,20 @@ export function AlbumMediaBadge({ media }: { media: AlbumMediaSource }) {
   const kind = albumMediaType(media);
   if (kind === 'image') return null;
   const duration = albumMediaDuration(media.durationMs);
-  return <span className="absolute bottom-2 left-2 rounded bg-black/75 px-2 py-1 text-xs font-medium text-white">
-    {kind === 'live_photo' ? 'LIVE' : '▶ 视频'}{duration && ` · ${duration}`}
-  </span>;
+  return (
+    <span className="absolute bottom-2 left-2 rounded bg-black/75 px-2 py-1 text-xs font-medium text-white">
+      {kind === 'live_photo' ? 'LIVE' : '▶ 视频'}
+      {duration && ` · ${duration}`}
+    </span>
+  );
 }
 
 /** 原生播放器无需公开站客户端脚本；始终等待用户操作后才播放。 */
-export function AlbumMedia({ media, alt, className = '' }: {
+export function AlbumMedia({
+  media,
+  alt,
+  className = '',
+}: {
   media: AlbumMediaSource;
   alt: string;
   className?: string;
@@ -22,13 +29,24 @@ export function AlbumMedia({ media, alt, className = '' }: {
   if (kind === 'image' || !media.videoUrl) {
     return <img src={media.url} alt={alt} className={mediaClass} />;
   }
-  return <div>
-    <video src={media.videoUrl} poster={media.url} controls playsInline preload="metadata"
-      muted={kind === 'live_photo'} loop={kind === 'live_photo'}
-      aria-label={kind === 'live_photo' ? `播放实况：${alt}` : `播放视频：${alt}`}
-      className={mediaClass}>
-      您的浏览器无法播放此视频，请下载原件查看。
-    </video>
-    {kind === 'live_photo' && <p className="mt-2 text-center text-xs text-neutral-500">LIVE · 点击播放器的播放按钮查看实况</p>}
-  </div>;
+  return (
+    <div>
+      <video
+        src={media.videoUrl}
+        poster={media.url}
+        controls
+        playsInline
+        preload="metadata"
+        muted={kind === 'live_photo'}
+        loop={kind === 'live_photo'}
+        aria-label={kind === 'live_photo' ? `播放实况：${alt}` : `播放视频：${alt}`}
+        className={mediaClass}
+      >
+        您的浏览器无法播放此视频，请下载原件查看。
+      </video>
+      {kind === 'live_photo' && (
+        <p className="mt-2 text-center text-xs text-neutral-500">LIVE · 点击播放器的播放按钮查看实况</p>
+      )}
+    </div>
+  );
 }

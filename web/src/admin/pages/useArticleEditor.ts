@@ -7,7 +7,11 @@ import { readMetadata, writeMetadata } from '../../lib/markdown-metadata';
 import { syncArticleMetadata, type ArticleForm } from '../lib/article-form';
 import { resolveArticleTaxonomy } from '../lib/article-taxonomy';
 import { useArticleDraft } from '../lib/useArticleDraft';
-import { articlePublicationMessages, useWebsitePublication, type PublicationAction } from '../lib/useWebsitePublication';
+import {
+  articlePublicationMessages,
+  useWebsitePublication,
+  type PublicationAction,
+} from '../lib/useWebsitePublication';
 
 /** 提交草稿、切换文章状态与发布网站；草稿编辑由独立 model 管理。 */
 export function useArticleEditor(id: string | undefined) {
@@ -19,23 +23,46 @@ export function useArticleEditor(id: string | undefined) {
   const [deleted, setDeleted] = useState(false);
   const savingRef = useRef(false);
   const deletedRef = useRef(false);
-  const initialNotice = useRef((() => {
-    const message = (location.state as { editorNotice?: unknown } | null)?.editorNotice;
-    return typeof message === 'string' ? message : '';
-  })());
+  const initialNotice = useRef(
+    (() => {
+      const message = (location.state as { editorNotice?: unknown } | null)?.editorNotice;
+      return typeof message === 'string' ? message : '';
+    })(),
+  );
   const dirtyStatus = useRef<() => boolean>(() => false);
-  const publication = useWebsitePublication<PublicationAction>({
-    ...articlePublicationMessages,
-    success: (action) => action === 'published'
-      ? dirtyStatus.current() ? '保存的版本已发布到网站，还有未保存的修改。' : '已发布到网站'
-      : action === 'withdrawn' ? '已从网站撤回，内容保留为草稿' : '已从网站删除',
-    failure: (action) => action === 'deleted' ? '内容已删除，网站更新失败，请重试。' : '内容已保存，网站发布失败，请重试。',
-  }, initialNotice.current);
+  const publication = useWebsitePublication<PublicationAction>(
+    {
+      ...articlePublicationMessages,
+      success: (action) =>
+        action === 'published'
+          ? dirtyStatus.current()
+            ? '保存的版本已发布到网站，还有未保存的修改。'
+            : '已发布到网站'
+          : action === 'withdrawn'
+            ? '已从网站撤回，内容保留为草稿'
+            : '已从网站删除',
+      failure: (action) =>
+        action === 'deleted' ? '内容已删除，网站更新失败，请重试。' : '内容已保存，网站发布失败，请重试。',
+    },
+    initialNotice.current,
+  );
   const { notice, setNotice, error: publishError, pending: pendingPublication, publish: publishWebsite } = publication;
   const { internal, ...draft } = useArticleDraft(id, { deletedRef, savingRef, setNotice, setSaveError });
   const { form, categories, allTags, savedId, slugLocked, status } = draft;
-  const { setForm, setCategories, setAllTags, setSavedId, setSlugLocked, setSlugTouched, setStatus,
-    setDirty, dirtyRef, revision, slugTouchedRef, mounted } = internal;
+  const {
+    setForm,
+    setCategories,
+    setAllTags,
+    setSavedId,
+    setSlugLocked,
+    setSlugTouched,
+    setStatus,
+    setDirty,
+    dirtyRef,
+    revision,
+    slugTouchedRef,
+    mounted,
+  } = internal;
   dirtyStatus.current = () => dirtyRef.current;
   useEffect(() => {
     if ((location.state as { editorNotice?: unknown } | null)?.editorNotice) {
@@ -43,11 +70,19 @@ export function useArticleEditor(id: string | undefined) {
     }
   }, [location, navigate]);
 
-  function buildInput(targetStatus: PostStatus, resolved: ArticleForm, resolvedCategories: CategoryDto[], resolvedTags: TagDto[]) {
+  function buildInput(
+    targetStatus: PostStatus,
+    resolved: ArticleForm,
+    resolvedCategories: CategoryDto[],
+    resolvedTags: TagDto[],
+  ) {
     return {
       title: resolved.title.trim(),
-      slug: slugTouchedRef.current ? resolved.slug.trim() || undefined
-        : savedId == null ? undefined : (hasChinese(resolved.title) ? resolved.title.trim() : asciiSlug(resolved.title)) || undefined,
+      slug: slugTouchedRef.current
+        ? resolved.slug.trim() || undefined
+        : savedId == null
+          ? undefined
+          : (hasChinese(resolved.title) ? resolved.title.trim() : asciiSlug(resolved.title)) || undefined,
       content_md: syncArticleMetadata(resolved, resolvedCategories, resolvedTags),
       cover_url: resolved.coverUrl.trim() || null,
       summary: resolved.summary.trim(),
@@ -76,8 +111,11 @@ export function useArticleEditor(id: string | undefined) {
       return null;
     }
     const requestedSlug = form.slug.trim().toLowerCase();
-    if (requestedSlug && !hasChinese(requestedSlug) &&
-        (requestedSlug.length > 200 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(requestedSlug))) {
+    if (
+      requestedSlug &&
+      !hasChinese(requestedSlug) &&
+      (requestedSlug.length > 200 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(requestedSlug))
+    ) {
       setSaveError('slug 只能包含小写英文字母、数字和单个连字符，长度不超过 200');
       return null;
     }
@@ -92,9 +130,8 @@ export function useArticleEditor(id: string | undefined) {
       setCategories(resolved.categories);
       setAllTags(resolved.tags);
       const input = buildInput(targetStatus, resolved.form, resolved.categories, resolved.tags);
-      let post: PostDto = savedId == null
-        ? await adminApi.createPost(input)
-        : await adminApi.updatePost(savedId, input);
+      let post: PostDto =
+        savedId == null ? await adminApi.createPost(input) : await adminApi.updatePost(savedId, input);
       if (mounted.current) setSavedId(post.id);
       // 首次自动 slug 可能含碰撞后缀，把服务端确定的链接同时写回 metadata。
       const canonical = writeMetadata(input.content_md, { slug: post.slug });
@@ -103,23 +140,38 @@ export function useArticleEditor(id: string | undefined) {
         setSlugTouched(true);
         setSlugLocked(post.published_at != null);
         setStatus(post.status);
-        setForm((current) => revision.current === savedRevision
-          ? { ...resolved.form, slug: post.slug, content: canonical }
-          : { ...current, slug: post.slug, content: readMetadata(current.content).error
-            ? current.content : writeMetadata(current.content, { slug: post.slug }) });
+        setForm((current) =>
+          revision.current === savedRevision
+            ? { ...resolved.form, slug: post.slug, content: canonical }
+            : {
+                ...current,
+                slug: post.slug,
+                content: readMetadata(current.content).error
+                  ? current.content
+                  : writeMetadata(current.content, { slug: post.slug }),
+              },
+        );
       }
       if (canonical !== input.content_md) post = await adminApi.updatePost(post.id, { content_md: canonical });
       const wasPublished = status === 'published' || post.status === 'published';
       // PUT 不负责切换发布状态，使用专门的状态接口。
       if (post.status !== targetStatus) {
-        post = targetStatus === 'published'
-          ? await adminApi.publishPost(post.id) : await adminApi.unpublishPost(post.id);
+        post =
+          targetStatus === 'published' ? await adminApi.publishPost(post.id) : await adminApi.unpublishPost(post.id);
       }
       if (mounted.current) {
         setForm((current) => {
-          const content = readMetadata(current.content).error ? current.content : writeMetadata(current.content, { slug: post.slug });
-          return { ...current, slug: post.slug, content,
-            ...(revision.current === savedRevision ? { categoryId: resolved.form.categoryId, tagIds: resolved.form.tagIds } : {}) };
+          const content = readMetadata(current.content).error
+            ? current.content
+            : writeMetadata(current.content, { slug: post.slug });
+          return {
+            ...current,
+            slug: post.slug,
+            content,
+            ...(revision.current === savedRevision
+              ? { categoryId: resolved.form.categoryId, tagIds: resolved.form.tagIds }
+              : {}),
+          };
         });
         setSlugTouched(true);
         slugTouchedRef.current = true;
@@ -165,8 +217,8 @@ export function useArticleEditor(id: string | undefined) {
         setDirty(false);
         setDeleted(true);
       }
-      const message = status === 'published' || pendingPublication !== null
-        ? await publishWebsite('deleted') : '内容已删除';
+      const message =
+        status === 'published' || pendingPublication !== null ? await publishWebsite('deleted') : '内容已删除';
       if (mounted.current && message) navigate('/articles');
     } catch (error) {
       if (mounted.current) setSaveError(error instanceof Error ? error.message : '删除失败');
@@ -195,7 +247,16 @@ export function useArticleEditor(id: string | undefined) {
   }
 
   return {
-    ...draft, saving, saveError, notice, publishError, pendingPublication, deleted,
-    saveDraft: () => save('draft'), publish: () => save('published'), remove, retryWebsite,
+    ...draft,
+    saving,
+    saveError,
+    notice,
+    publishError,
+    pendingPublication,
+    deleted,
+    saveDraft: () => save('draft'),
+    publish: () => save('published'),
+    remove,
+    retryWebsite,
   };
 }

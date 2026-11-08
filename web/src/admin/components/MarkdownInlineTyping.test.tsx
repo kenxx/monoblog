@@ -12,18 +12,35 @@ beforeEach(() => {
   document.body.innerHTML = '<div id="root"></div>';
   root = createRoot(document.getElementById('root')!);
   Object.defineProperty(Range.prototype, 'getClientRects', { configurable: true, value: () => [] });
-  Object.defineProperty(Range.prototype, 'getBoundingClientRect', { configurable: true, value: () => new DOMRect(20, 20, 1, 20) });
+  Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => new DOMRect(20, 20, 1, 20),
+  });
   vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
 });
-afterEach(async () => { await act(() => root.unmount()); vi.restoreAllMocks(); });
+afterEach(async () => {
+  await act(() => root.unmount());
+  vi.restoreAllMocks();
+});
 function Controlled({ initial = '', disabled = false }: { initial?: string; disabled?: boolean }) {
   const [value, setValue] = useState(initial);
-  return <><MarkdownEditor value={value} onChange={setValue} disabled={disabled} /><output>{value}</output></>;
+  return (
+    <>
+      <MarkdownEditor value={value} onChange={setValue} disabled={disabled} />
+      <output>{value}</output>
+    </>
+  );
 }
-function editor() { return document.querySelector<HTMLElement>('[aria-label="所见即所得正文"]')!; }
-function output() { return document.querySelector('output')!.textContent!; }
+function editor() {
+  return document.querySelector<HTMLElement>('[aria-label="所见即所得正文"]')!;
+}
+function output() {
+  return document.querySelector('output')!.textContent!;
+}
 function button(label: string) {
-  return [...document.querySelectorAll<HTMLButtonElement>('button')].find((item) => item.getAttribute('aria-label') === label || item.textContent === label)!;
+  return [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+    (item) => item.getAttribute('aria-label') === label || item.textContent === label,
+  )!;
 }
 async function mount(initial = '') {
   await act(() => root.render(<Controlled initial={initial} />));
@@ -34,7 +51,13 @@ async function mount(initial = '') {
 async function input(text: string, isComposing = false) {
   await act(async () => {
     const target = editor();
-    const before = new InputEvent('beforeinput', { inputType: 'insertText', data: text, isComposing, bubbles: true, cancelable: true });
+    const before = new InputEvent('beforeinput', {
+      inputType: 'insertText',
+      data: text,
+      isComposing,
+      bubbles: true,
+      cancelable: true,
+    });
     target.dispatchEvent(before);
     if (!before.defaultPrevented) {
       const selection = window.getSelection()!;
@@ -42,31 +65,48 @@ async function input(text: string, isComposing = false) {
       range.deleteContents();
       const node = document.createTextNode(text);
       range.insertNode(node);
-      range.setStartAfter(node); range.collapse(true);
-      selection.removeAllRanges(); selection.addRange(range);
-      target.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: text, isComposing, bubbles: true }));
+      range.setStartAfter(node);
+      range.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      target.dispatchEvent(
+        new InputEvent('input', { inputType: 'insertText', data: text, isComposing, bubbles: true }),
+      );
       document.dispatchEvent(new Event('selectionchange'));
     }
     await new Promise((resolve) => setTimeout(resolve, 25));
   });
 }
-async function type(text: string) { for (const char of text) await input(char); }
+async function type(text: string) {
+  for (const char of text) await input(char);
+}
 async function paste(text: string) {
   await act(() => {
     const event = new Event('paste', { bubbles: true, cancelable: true });
-    Object.defineProperty(event, 'clipboardData', { value: { files: [], getData: (format: string) => format === 'text/plain' ? text : '' } });
+    Object.defineProperty(event, 'clipboardData', {
+      value: { files: [], getData: (format: string) => (format === 'text/plain' ? text : '') },
+    });
     editor().dispatchEvent(event);
   });
 }
-async function click(label: string) { await act(() => button(label).click()); }
+async function click(label: string) {
+  await act(() => button(label).click());
+}
 
 describe('所见即所得的行内空格确认', () => {
   const shortcuts = [
-    ['*text*', 'em', 'text'], ['_text_', 'em', 'text'],
-    ['**text**', 'strong', 'text'], ['__text__', 'strong', 'text'],
+    ['*text*', 'em', 'text'],
+    ['_text_', 'em', 'text'],
+    ['**text**', 'strong', 'text'],
+    ['__text__', 'strong', 'text'],
     ['***text***', 'strong em,em strong', 'text'],
-    ['~~text~~', 'del', 'text'], ['~text~', 'del', 'text'], ['-text-', 'del', 'text'], ['--text--', 'del', 'text'],
-    ['==text==', 'mark', 'text'], ['`two words`', 'code', 'two words'], ['``a`b``', 'code', 'a`b'],
+    ['~~text~~', 'del', 'text'],
+    ['~text~', 'del', 'text'],
+    ['-text-', 'del', 'text'],
+    ['--text--', 'del', 'text'],
+    ['==text==', 'mark', 'text'],
+    ['`two words`', 'code', 'two words'],
+    ['``a`b``', 'code', 'a`b'],
     ['[text](/post/)', 'a[href="/post/"]', 'text'],
     ['<https://example.com>', 'a[href="https://example.com"]', 'https://example.com'],
     ['<writer@example.com>', 'a[href="mailto:writer@example.com"]', 'writer@example.com'],
@@ -75,29 +115,32 @@ describe('所见即所得的行内空格确认', () => {
     ['<color=red>text</color>', '[data-editor-color="red"]', 'text'],
   ] as const;
 
-  it.each(shortcuts.flatMap(([expression, selector, text]) =>
-    [' ', '\u00a0'].map((space) => ({ expression, selector, text, space }))))(
-    '$expression 使用确认空格 $space，后续普通字与模式往返保持正确', async ({ expression, selector, text, space }) => {
-      await mount(); await type(expression);
-      expect(editor().querySelector(selector)).toBeNull();
-      expect(editor().textContent).toBe(expression);
-      await type(space);
-      const formatted = editor().querySelector(selector);
-      expect(formatted).not.toBeNull();
-      if (text !== null) expect(formatted!.textContent).toBe(text);
-      const content = formatted!.textContent;
-      await type('plain');
-      expect(editor().querySelector(selector)!.textContent).toBe(content);
-      const tail = editor().querySelector('p')!.lastChild!;
-      expect(tail.nodeType).toBe(Node.TEXT_NODE);
-      expect(tail.textContent).toBe(space + 'plain');
-      const saved = output();
-      await click('源码');
-      expect(document.querySelector<HTMLTextAreaElement>('[aria-label="Markdown 源码"]')!.value).toBe(saved);
-      await click('所见即所得');
-      expect(editor().querySelector(selector)).not.toBeNull();
-      expect(output()).toBe(saved);
-    });
+  it.each(
+    shortcuts.flatMap(([expression, selector, text]) =>
+      [' ', '\u00a0'].map((space) => ({ expression, selector, text, space })),
+    ),
+  )('$expression 使用确认空格 $space，后续普通字与模式往返保持正确', async ({ expression, selector, text, space }) => {
+    await mount();
+    await type(expression);
+    expect(editor().querySelector(selector)).toBeNull();
+    expect(editor().textContent).toBe(expression);
+    await type(space);
+    const formatted = editor().querySelector(selector);
+    expect(formatted).not.toBeNull();
+    if (text !== null) expect(formatted!.textContent).toBe(text);
+    const content = formatted!.textContent;
+    await type('plain');
+    expect(editor().querySelector(selector)!.textContent).toBe(content);
+    const tail = editor().querySelector('p')!.lastChild!;
+    expect(tail.nodeType).toBe(Node.TEXT_NODE);
+    expect(tail.textContent).toBe(space + 'plain');
+    const saved = output();
+    await click('源码');
+    expect(document.querySelector<HTMLTextAreaElement>('[aria-label="Markdown 源码"]')!.value).toBe(saved);
+    await click('所见即所得');
+    expect(editor().querySelector(selector)).not.toBeNull();
+    expect(output()).toBe(saved);
+  });
 
   it('逐字输入用户示例，无需回车就显示代码、斜体、单横线删除线，后续普通字不延续格式', async () => {
     await mount();
@@ -144,8 +187,12 @@ describe('所见即所得的行内空格确认', () => {
     await mount('before  after');
     await act(() => {
       const text = editor().querySelector('p')!.firstChild!;
-      const range = document.createRange(); range.setStart(text, 7); range.collapse(true);
-      const selection = window.getSelection()!; selection.removeAllRanges(); selection.addRange(range);
+      const range = document.createRange();
+      range.setStart(text, 7);
+      range.collapse(true);
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
       document.dispatchEvent(new Event('selectionchange'));
     });
     await type('*middle* ');
@@ -156,22 +203,32 @@ describe('所见即所得的行内空格确认', () => {
   });
 
   it.each([
-    ['*format*', 'em'], ['**format**', 'strong'], ['~~format~~', 'del'],
-    ['==format==', 'mark'], ['`format`', 'code'],
+    ['*format*', 'em'],
+    ['**format**', 'strong'],
+    ['~~format~~', 'del'],
+    ['==format==', 'mark'],
+    ['`format`', 'code'],
     ['<color=red>format</color>', '[data-editor-color="red"]'],
     ['[format](/post/)', 'a'],
   ])('%s 转换后将光标放回格式末尾，右箭头退出后继续普通输入', async (expression, selector) => {
-    await mount(); await type(expression + ' ');
+    await mount();
+    await type(expression + ' ');
     await act(async () => {
       const formatted = editor().querySelector(selector)!;
       const text = formatted.lastChild!;
-      const range = document.createRange(); range.setStart(text, text.textContent!.length); range.collapse(true);
-      const selection = window.getSelection()!; selection.removeAllRanges(); selection.addRange(range);
+      const range = document.createRange();
+      range.setStart(text, text.textContent!.length);
+      range.collapse(true);
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
       document.dispatchEvent(new Event('selectionchange'));
       await new Promise((resolve) => setTimeout(resolve, 25));
     });
     const saved = output();
-    await act(() => editor().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })));
+    await act(() =>
+      editor().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })),
+    );
     expect(output()).toBe(saved);
     await type('plain');
     expect(editor().querySelector(selector)?.textContent).toBe('format');
@@ -179,7 +236,6 @@ describe('所见即所得的行内空格确认', () => {
     expect(editor().querySelector('p')!.lastChild!.nodeType).toBe(Node.TEXT_NODE);
     expect(editor().querySelector('p')!.lastChild!.textContent).toBe('plain ');
   });
-
 
   it('撤销只撤销转换并恢复完整符号，重做恢复格式，回车正常换行', async () => {
     await mount();
@@ -190,7 +246,9 @@ describe('所见即所得的行内空格确认', () => {
     expect(editor().querySelector('code')).toBeNull();
     await click('重做');
     expect(editor().querySelector('code')?.textContent).toBe('code');
-    await act(() => editor().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+    await act(() =>
+      editor().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })),
+    );
     expect(editor().querySelectorAll('p')).toHaveLength(2);
     await type('plain');
     expect(editor().querySelector('p:last-child')?.textContent).toBe('plain');
@@ -230,7 +288,6 @@ describe('所见即所得的行内空格确认', () => {
     expect(editor().querySelector('em,del')).toBeNull();
     expect(editor().querySelectorAll('code')).toHaveLength(1);
   });
-
 
   it('支持下划线别名、嵌套粗斜体、高亮、标准删除线和多反引号代码', async () => {
     await mount();
@@ -280,7 +337,9 @@ describe('所见即所得的行内空格确认', () => {
     await mount();
     await type('$a*b*c$ ``*literal* `tick` ==raw== -raw- $a+b$ [link](/a/) <color=red>literal</color>`` ');
     expect(output()).toContain('$a*b*c$');
-    expect(editor().querySelector('code')?.textContent).toBe('*literal* `tick` ==raw== -raw- $a+b$ [link](/a/) <color=red>literal</color>');
+    expect(editor().querySelector('code')?.textContent).toBe(
+      '*literal* `tick` ==raw== -raw- $a+b$ [link](/a/) <color=red>literal</color>',
+    );
     expect(editor().querySelector('em,strong,mark,del,a,[data-editor-color]')).toBeNull();
     expect(editor().querySelectorAll('.editor-math')).toHaveLength(1);
   });
@@ -323,7 +382,6 @@ describe('所见即所得的行内空格确认', () => {
     expect(editor().querySelector('a,img,.editor-math,[data-editor-color],em')).toBeNull();
   });
 
-
   it.each([' ', '\u00a0'])('完整 *xxx* 保留符号，输入确认空格 %s 后变斜体并保留光标后的空格', async (space) => {
     await mount();
     await type('*xxx*');
@@ -342,8 +400,12 @@ describe('所见即所得的行内空格确认', () => {
     await act(() => editor().dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true })));
     const text = editor().querySelector('p')!.firstChild!;
     await act(() => {
-      const range = document.createRange(); range.setStart(text, text.textContent!.length); range.collapse(true);
-      const selection = window.getSelection()!; selection.removeAllRanges(); selection.addRange(range);
+      const range = document.createRange();
+      range.setStart(text, text.textContent!.length);
+      range.collapse(true);
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
       document.dispatchEvent(new Event('selectionchange'));
     });
     await type(' ');
@@ -351,14 +413,22 @@ describe('所见即所得的行内空格确认', () => {
     expect(editor().textContent).toBe('*literal* ');
   });
 
-  it.each([['# ', 'h1'], ['- ', 'ul'], ['1. ', 'ol'], ['> ', 'blockquote'], ['```rust ', 'pre']])(
-    '块级 %s 仍由回车确认，空格保持普通输入', async (literal, selector) => {
-      await mount(); await type(literal);
-      expect(editor().querySelector(selector)).toBeNull();
-      expect(editor().textContent).toBe(literal);
-      await act(() => editor().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
-      expect(editor().querySelector(selector)).not.toBeNull();
-    });
+  it.each([
+    ['# ', 'h1'],
+    ['- ', 'ul'],
+    ['1. ', 'ol'],
+    ['> ', 'blockquote'],
+    ['```rust ', 'pre'],
+  ])('块级 %s 仍由回车确认，空格保持普通输入', async (literal, selector) => {
+    await mount();
+    await type(literal);
+    expect(editor().querySelector(selector)).toBeNull();
+    expect(editor().textContent).toBe(literal);
+    await act(() =>
+      editor().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })),
+    );
+    expect(editor().querySelector(selector)).not.toBeNull();
+  });
 
   it('转义、单词、日期和 URL 中的横线不被误认成删除线', async () => {
     await mount();

@@ -22,6 +22,7 @@ const parser = unified()
   .use(rehypeStringify, { allowDangerousHtml: true });
 
 // HTML 解析会将 NUL 替换为 U+FFFD，该替代字符也不能成为图片地址。
+// oxlint-disable-next-line no-control-regex -- 图片地址必须拒绝控制字符，避免浏览器规范化绕过过滤。
 const INVALID_URL_CHARACTERS = /[\\\u0000-\u001f\u007f-\u009f\ufffd]/;
 const NON_IMAGE_CONTEXT = 'pre, code, svg, script, style, template, textarea, noscript';
 

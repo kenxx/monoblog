@@ -36,7 +36,15 @@ export function useVisualEditor(options: Options) {
   const [initial] = useState(() => new MarkdownDocument(readMetadata(options.value).body));
   const codec = useRef(initial);
   const bodyRef = useRef(readMetadata(options.value).body);
-  const pending = useRef(new Set<{ bookmark: SelectionBookmark; node?: EditorNode; pos?: number; invalid?: boolean; range?: { from: number; to: number } }>());
+  const pending = useRef(
+    new Set<{
+      bookmark: SelectionBookmark;
+      node?: EditorNode;
+      pos?: number;
+      invalid?: boolean;
+      range?: { from: number; to: number };
+    }>(),
+  );
   const [revision, setRevision] = useState(0);
   function plugins() {
     return [quickInputPlugin(() => current.current.active !== false), ...editorPlugins()];
@@ -62,7 +70,12 @@ export function useVisualEditor(options: Options) {
       view.dispatch(tr.scrollIntoView());
       view.focus();
     };
-    if (current.current.onRequestMath) current.current.onRequestMath({ latex: node?.attrs.latex || '', display: node?.type.name === 'math_block', onSubmit: submit });
+    if (current.current.onRequestMath)
+      current.current.onRequestMath({
+        latex: node?.attrs.latex || '',
+        display: node?.type.name === 'math_block',
+        onSubmit: submit,
+      });
     else {
       const latex = window.prompt('输入 LaTeX 公式', node?.attrs.latex || '');
       if (latex !== null) submit(latex);
@@ -76,33 +89,49 @@ export function useVisualEditor(options: Options) {
     const view = new EditorView(mount, {
       state: EditorState.create({ schema, doc: codec.current.doc, plugins: plugins() }),
       editable: () => !current.current.disabled && !readMetadata(current.current.valueRef.current).error,
-      attributes: { role: 'textbox', 'aria-label': '所见即所得正文', 'aria-multiline': 'true', class: 'ProseMirror editor-document' },
+      attributes: {
+        role: 'textbox',
+        'aria-label': '所见即所得正文',
+        'aria-multiline': 'true',
+        class: 'ProseMirror editor-document',
+      },
       nodeViews: editorNodeViews((node, pos) => requestMath(node, pos)),
       clipboardTextSerializer: clipboardText,
       clipboardTextParser: (text, context, _plain, currentView) => {
         const marks = currentView.state.storedMarks ?? context.marks();
         // Plain paste follows the explicit typing mode, including an empty
         // mark set after a completed shortcut. Rich HTML keeps its own marks.
-        const paragraphs = text.split(/(?:\r\n?|\n)+/).map((body) =>
-          schema.nodes.paragraph.create(null, body ? schema.text(body, marks) : null));
+        const paragraphs = text
+          .split(/(?:\r\n?|\n)+/)
+          .map((body) => schema.nodes.paragraph.create(null, body ? schema.text(body, marks) : null));
         return new Slice(Fragment.from(paragraphs), 1, 1);
       },
       handlePaste: (_view, event) => {
         const files = event.clipboardData?.files;
         if (view.editable && files && Array.from(files).some((file) => file.type.startsWith('image/'))) {
-          current.current.upload(files); return true;
+          current.current.upload(files);
+          return true;
         }
         return false;
       },
-      handleDOMEvents: { drop: (_view, event) => {
-        // The surrounding React upload handler owns file drops. Do not also paste
-        // browser-supplied HTML or a temporary local image into the document.
-        if (event.dataTransfer?.files.length) { event.preventDefault(); return true; }
-        return false;
-      }, click: (_view, event) => {
-        if ((event.target as HTMLElement).closest('a')) { event.preventDefault(); return true; }
-        return false;
-      } },
+      handleDOMEvents: {
+        drop: (_view, event) => {
+          // The surrounding React upload handler owns file drops. Do not also paste
+          // browser-supplied HTML or a temporary local image into the document.
+          if (event.dataTransfer?.files.length) {
+            event.preventDefault();
+            return true;
+          }
+          return false;
+        },
+        click: (_view, event) => {
+          if ((event.target as HTMLElement).closest('a')) {
+            event.preventDefault();
+            return true;
+          }
+          return false;
+        },
+      },
       dispatchTransaction(tr) {
         const applied = view.state.applyTransaction(tr);
         for (const transaction of applied.transactions) {
@@ -114,9 +143,7 @@ export function useVisualEditor(options: Options) {
                 map.forEach((start, end) => {
                   // Editing the captured text invalidates its replacement. A
                   // collapsed insertion point can still follow adjacent edits.
-                  ticket.invalid ||= end > start
-                    ? start < to && end > from
-                    : start > from && start < to;
+                  ticket.invalid ||= end > start ? start < to && end > from : start > from && start < to;
                 });
                 ticket.range = { from: map.map(from, 1), to: map.map(to, from === to ? 1 : -1) };
               }
@@ -140,7 +167,11 @@ export function useVisualEditor(options: Options) {
       },
     });
     viewRef.current = view;
-    return () => { pending.current.clear(); viewRef.current = null; view.destroy(); };
+    return () => {
+      pending.current.clear();
+      viewRef.current = null;
+      view.destroy();
+    };
     // The editor lifetime is independent of changing controlled value/callbacks.
   }, []);
 
@@ -156,8 +187,12 @@ export function useVisualEditor(options: Options) {
       view.updateState(EditorState.create({ schema, doc: codec.current.doc, plugins: plugins() }));
       setRevision((n) => n + 1);
     }
-    view.setProps({ editable: () => !current.current.disabled && !readMetadata(current.current.valueRef.current).error });
-    view.dom.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input,textarea').forEach((input) => { input.disabled = !view.editable; });
+    view.setProps({
+      editable: () => !current.current.disabled && !readMetadata(current.current.valueRef.current).error,
+    });
+    view.dom.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input,textarea').forEach((input) => {
+      input.disabled = !view.editable;
+    });
   }, [options.value, options.disabled, options.active]);
 
   function run(action: EditorAction) {
@@ -176,7 +211,8 @@ export function useVisualEditor(options: Options) {
       else tr.removeMark(from, to, type);
     } else if (empty) tr.addStoredMark(type.create(attrs));
     else tr.addMark(from, to, type.create(attrs));
-    view.dispatch(tr); view.focus();
+    view.dispatch(tr);
+    view.focus();
   }
   function image(url: string, alt = '图片') {
     const view = viewRef.current;
@@ -197,8 +233,10 @@ export function useVisualEditor(options: Options) {
         const captured = ticket.bookmark.resolve(view.state.doc);
         // Text bookmarks associate both ends to the right. Keep the captured
         // replacement's end to the left of newly typed adjacent text instead.
-        const selection = captured instanceof TextSelection
-          ? TextSelection.create(view.state.doc, ticket.range.from, ticket.range.to) : captured;
+        const selection =
+          captured instanceof TextSelection
+            ? TextSelection.create(view.state.doc, ticket.range.from, ticket.range.to)
+            : captured;
         const tr = view.state.tr.setSelection(selection);
         view.dispatch(tr.replaceSelectionWith(schema.nodes.image.create({ src: url, alt })).scrollIntoView());
         ticket.bookmark = view.state.selection.getBookmark();
@@ -207,7 +245,10 @@ export function useVisualEditor(options: Options) {
         view.focus();
         return true;
       },
-      cancel: () => { ticket.invalid = true; pending.current.delete(ticket); },
+      cancel: () => {
+        ticket.invalid = true;
+        pending.current.delete(ticket);
+      },
     };
   }
   function beginInput(): InputActions | null {
@@ -225,7 +266,10 @@ export function useVisualEditor(options: Options) {
       link: (url) => submit(() => mark('link', url)),
       color: (color) => submit(() => mark('color', color)),
       image: (url, alt) => submit(() => image(url, alt)),
-      cancel: () => { ticket.invalid = true; pending.current.delete(ticket); },
+      cancel: () => {
+        ticket.invalid = true;
+        pending.current.delete(ticket);
+      },
     };
   }
   function selectEnd() {

@@ -52,8 +52,13 @@ export function PostPage({
             </span>
           )}
         </div>
-        {post.coverUrl && <img src={post.coverUrl} alt={`${post.title}的封面`}
-          className="mt-6 max-h-[70vh] w-full rounded-lg object-contain" />}
+        {post.coverUrl && (
+          <img
+            src={post.coverUrl}
+            alt={`${post.title}的封面`}
+            className="mt-6 max-h-[70vh] w-full rounded-lg object-contain"
+          />
+        )}
         <TableOfContents headings={rendered.toc} label="文章目录" />
         <div
           className="prose prose-neutral mt-6 max-w-none dark:prose-invert"

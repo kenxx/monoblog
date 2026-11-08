@@ -7,21 +7,45 @@ import type { PhotoDto } from '../api/client';
 import type { AlbumMediaResult } from '../lib/album-media';
 import { AlbumDetailPage } from './AlbumDetail';
 
-const mocks = vi.hoisted(() => ({ listAlbums: vi.fn(), listPhotos: vi.fn(), addPhoto: vi.fn(), updatePhoto: vi.fn(), upload: vi.fn() }));
-vi.mock('../api/client', async (original) => ({ ...await original<typeof import('../api/client')>(), adminApi: mocks }));
-vi.mock('../lib/album-media', async (original) => ({ ...await original<typeof import('../lib/album-media')>(), uploadAlbumMedia: mocks.upload }));
+const mocks = vi.hoisted(() => ({
+  listAlbums: vi.fn(),
+  listPhotos: vi.fn(),
+  addPhoto: vi.fn(),
+  updatePhoto: vi.fn(),
+  upload: vi.fn(),
+}));
+vi.mock('../api/client', async (original) => ({
+  ...(await original<typeof import('../api/client')>()),
+  adminApi: mocks,
+}));
+vi.mock('../lib/album-media', async (original) => ({
+  ...(await original<typeof import('../lib/album-media')>()),
+  uploadAlbumMedia: mocks.upload,
+}));
 let root: ReturnType<typeof createRoot>;
 let photos: PhotoDto[];
-const photo = (id: number, kind: 'image' | 'video' | 'live_photo' = 'image') => ({
-  id, album_id: 1, s3_key: `orig-${id}`, url: `/uploads/${id}.webp`, thumb_url: `/uploads/${id}-thumb.webp`,
-  caption: `影像 ${id}`, taken_at: null, sort_order: id, created_at: '', media_type: kind,
-  original_url: `/uploads/${id}.${kind === 'video' ? 'mov' : 'heic'}`,
-  video_url: kind === 'image' ? '' : `/uploads/${id}.mp4`,
-  motion_original_url: kind === 'live_photo' ? `/uploads/${id}-motion.mov` : '', duration_ms: kind === 'image' ? null : 3000,
-} satisfies PhotoDto);
+const photo = (id: number, kind: 'image' | 'video' | 'live_photo' = 'image') =>
+  ({
+    id,
+    album_id: 1,
+    s3_key: `orig-${id}`,
+    url: `/uploads/${id}.webp`,
+    thumb_url: `/uploads/${id}-thumb.webp`,
+    caption: `影像 ${id}`,
+    taken_at: null,
+    sort_order: id,
+    created_at: '',
+    media_type: kind,
+    original_url: `/uploads/${id}.${kind === 'video' ? 'mov' : 'heic'}`,
+    video_url: kind === 'image' ? '' : `/uploads/${id}.mp4`,
+    motion_original_url: kind === 'live_photo' ? `/uploads/${id}-motion.mov` : '',
+    duration_ms: kind === 'image' ? null : 3000,
+  }) satisfies PhotoDto;
 const result = (kind: 'image' | 'video' | 'live_photo'): AlbumMediaResult => ({
-  original: { key: 'original', url: '/uploads/original' }, large: { key: 'poster', url: '/uploads/poster.webp' },
-  thumb: { key: 'thumb', url: '/uploads/thumb.webp' }, mediaType: kind,
+  original: { key: 'original', url: '/uploads/original' },
+  large: { key: 'poster', url: '/uploads/poster.webp' },
+  thumb: { key: 'thumb', url: '/uploads/thumb.webp' },
+  mediaType: kind,
   ...(kind !== 'image' ? { video: { key: 'play', url: '/uploads/play.mp4' }, durationMs: 3200 } : {}),
   ...(kind === 'live_photo' ? { motionOriginal: { key: 'motion', url: '/uploads/motion.mov' } } : {}),
 });
@@ -33,14 +57,21 @@ beforeEach(() => {
   photos = [];
   mocks.listAlbums.mockResolvedValue({ albums: [{ id: 1, name: '旅行', slug: 'trip', description: '' }] });
   mocks.listPhotos.mockImplementation(async () => ({ photos: [...photos] }));
-  mocks.addPhoto.mockImplementation(async (_id, input) => { const p = { ...photo(photos.length + 1), ...input }; photos.push(p); return p; });
+  mocks.addPhoto.mockImplementation(async (_id, input) => {
+    const p = { ...photo(photos.length + 1), ...input };
+    photos.push(p);
+    return p;
+  });
   mocks.updatePhoto.mockImplementation(async (id, input) => {
     const current = photos.find((item) => item.id === id)!;
     Object.assign(current, input);
     return current;
   });
 });
-afterEach(async () => { await act(() => root.unmount()); vi.restoreAllMocks(); });
+afterEach(async () => {
+  await act(() => root.unmount());
+  vi.restoreAllMocks();
+});
 async function render() {
   const router = createMemoryRouter([{ path: '/:id', element: <AlbumDetailPage /> }], { initialEntries: ['/1'] });
   await act(() => root.render(<RouterProvider router={router} />));
@@ -51,19 +82,24 @@ async function files(list: File[]) {
   await act(() => input.dispatchEvent(new Event('change', { bubbles: true })));
 }
 async function click(label: string) {
-  const button = [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => !b.closest('[hidden]') &&
-    (b.textContent === label || b.getAttribute('aria-label') === label))!;
+  const button = [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+    (b) => !b.closest('[hidden]') && (b.textContent === label || b.getAttribute('aria-label') === label),
+  )!;
   await act(() => button.click());
 }
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;
-  const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail; });
+  const promise = new Promise<T>((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
   return { promise, resolve, reject };
 }
 async function fill(label: string, value: string) {
-  const control = document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`) ??
-    [...document.querySelectorAll('label')].find((item) => item.textContent === label)?.control as HTMLInputElement;
+  const control =
+    document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`) ??
+    ([...document.querySelectorAll('label')].find((item) => item.textContent === label)?.control as HTMLInputElement);
   await act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(control, value);
     control.dispatchEvent(new Event('input', { bubbles: true }));
@@ -74,14 +110,31 @@ describe('相册媒体导入与大图', () => {
   it('同名HEIC与MOV组成一条实况，孤立MOV作为视频，并登记独立原件与播放源', async () => {
     mocks.upload.mockResolvedValueOnce(result('live_photo')).mockResolvedValueOnce(result('video'));
     await render();
-    await files([new File(['image'], 'IMG_1.HEIC'), new File(['motion'], 'IMG_1.MOV'), new File(['video'], 'trip.MOV')]);
+    await files([
+      new File(['image'], 'IMG_1.HEIC'),
+      new File(['motion'], 'IMG_1.MOV'),
+      new File(['video'], 'trip.MOV'),
+    ]);
     expect(mocks.upload).toHaveBeenCalledTimes(2);
-    expect(mocks.upload.mock.calls[0][1]).toEqual(expect.objectContaining({ kind: 'live_photo', name: 'IMG_1.HEIC + IMG_1.MOV' }));
+    expect(mocks.upload.mock.calls[0][1]).toEqual(
+      expect.objectContaining({ kind: 'live_photo', name: 'IMG_1.HEIC + IMG_1.MOV' }),
+    );
     expect(mocks.upload.mock.calls[1][1]).toEqual(expect.objectContaining({ kind: 'video', name: 'trip.MOV' }));
-    expect(mocks.addPhoto.mock.calls[0]).toEqual([1, expect.objectContaining({ media_type: 'live_photo',
-      url: '/uploads/poster.webp', thumb_url: '/uploads/thumb.webp', original_url: '/uploads/original',
-      video_url: '/uploads/play.mp4', motion_original_url: '/uploads/motion.mov', duration_ms: 3200 })]);
-    expect(mocks.addPhoto.mock.calls[1][1]).toEqual(expect.objectContaining({ media_type: 'video', motion_original_url: '' }));
+    expect(mocks.addPhoto.mock.calls[0]).toEqual([
+      1,
+      expect.objectContaining({
+        media_type: 'live_photo',
+        url: '/uploads/poster.webp',
+        thumb_url: '/uploads/thumb.webp',
+        original_url: '/uploads/original',
+        video_url: '/uploads/play.mp4',
+        motion_original_url: '/uploads/motion.mov',
+        duration_ms: 3200,
+      }),
+    ]);
+    expect(mocks.addPhoto.mock.calls[1][1]).toEqual(
+      expect.objectContaining({ media_type: 'video', motion_original_url: '' }),
+    );
     expect(document.querySelectorAll('img')).toHaveLength(2);
     expect(document.querySelector('video')).toBeNull();
     expect(document.body.textContent).toContain('实况照片 0:03');
@@ -103,7 +156,9 @@ describe('相册媒体导入与大图', () => {
     await files(selection);
     await files(selection);
     expect(mocks.upload).toHaveBeenCalledTimes(1);
-    expect([...document.querySelectorAll('button')].find((b) => b.textContent === '上传照片或视频')!.disabled).toBe(true);
+    expect([...document.querySelectorAll('button')].find((b) => b.textContent === '上传照片或视频')!.disabled).toBe(
+      true,
+    );
     await act(() => pending.resolve(result('video')));
     expect(mocks.addPhoto).toHaveBeenCalledTimes(1);
     expect(document.querySelector('img')).not.toBeNull();
@@ -142,8 +197,9 @@ describe('相册媒体导入与大图', () => {
     await click('播放实况');
     expect(play).toHaveBeenCalledOnce();
     expect(document.body.textContent).toContain('暂停实况');
-    expect([...document.querySelectorAll<HTMLAnchorElement>('a[download]')].map((a) => a.getAttribute('href')))
-      .toEqual(['/uploads/1.heic', '/uploads/1-motion.mov']);
+    expect([...document.querySelectorAll<HTMLAnchorElement>('a[download]')].map((a) => a.getAttribute('href'))).toEqual(
+      ['/uploads/1.heic', '/uploads/1-motion.mov'],
+    );
   });
 
   it('从列表编辑说明和拍摄时间，清除拍摄时间后显示创建时间', async () => {
@@ -156,7 +212,9 @@ describe('相册媒体导入与大图', () => {
     expect(mocks.updatePhoto).toHaveBeenCalledExactlyOnceWith(1, { caption: '湖边散步', taken_at: null });
     expect(document.querySelector('ul[aria-label="相册照片列表"]')!.textContent).toContain('创建时间');
     expect(document.querySelector('ul[aria-label="相册照片列表"]')!.textContent).toContain('湖边散步');
-    expect([...document.querySelectorAll('[role="dialog"]')].filter((item) => !item.closest('[hidden]'))).toHaveLength(0);
+    expect([...document.querySelectorAll('[role="dialog"]')].filter((item) => !item.closest('[hidden]'))).toHaveLength(
+      0,
+    );
   });
 
   it('照片保存失败保留输入，等待时防重复和关闭，再次保存可以重试', async () => {
@@ -171,13 +229,18 @@ describe('相册媒体导入与大图', () => {
     await click('保存');
     await click('关闭弹窗');
     expect(mocks.updatePhoto).toHaveBeenCalledTimes(1);
-    expect([...document.querySelectorAll('[role="dialog"]')].filter((item) => !item.closest('[hidden]'))).toHaveLength(1);
+    expect([...document.querySelectorAll('[role="dialog"]')].filter((item) => !item.closest('[hidden]'))).toHaveLength(
+      1,
+    );
     await act(() => pending.reject(new Error('暂时不能保存')));
     expect(document.body.textContent).toContain('暂时不能保存');
     expect(document.querySelector<HTMLInputElement>('input[type="datetime-local"]')!.value).toBe('2026-09-20T10:30');
     await click('保存');
     expect(mocks.updatePhoto).toHaveBeenCalledTimes(2);
-    expect(mocks.updatePhoto).toHaveBeenLastCalledWith(1, { caption: '新的说明', taken_at: new Date('2026-09-20T10:30').toISOString() });
+    expect(mocks.updatePhoto).toHaveBeenLastCalledWith(1, {
+      caption: '新的说明',
+      taken_at: new Date('2026-09-20T10:30').toISOString(),
+    });
   });
 
   it('只修改说明保留拍摄时间的秒和毫秒，刷新失败仍显示已保存内容并可单独重试加载', async () => {

@@ -14,6 +14,7 @@ import { indentSource, markdownImage, sourceAction } from './editor/source';
 import { Button, Textarea } from './ui';
 import { SourceHistory } from './editor/source-history';
 import type { SourceSnapshot } from './editor/source-history';
+import { SourceRequests } from './editor/source-requests';
 import type { ImageUploadTarget } from './editor/upload-target';
 import 'prosemirror-view/style/prosemirror.css';
 import './editor/editor.css';
@@ -38,17 +39,15 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   const sourceHistory = useRef(new SourceHistory());
   const beforeInput = useRef<SourceSnapshot | null>(null);
   const [, refreshHistory] = useState(0);
-  const sourceRequests = useRef(new Set<{ start: number; end: number; invalid: boolean }>());
+  const sourceRequests = useRef(new SourceRequests());
   const uploadTargets = useRef(new Set<ImageUploadTarget>());
   if (valueRef.current !== value) {
     sourceHistory.current.external(valueRef.current, value);
     const previous = readMetadata(valueRef.current);
     const next = readMetadata(value);
-    if (!previous.error && !next.error && previous.body === next.body) mapSourceRequests(valueRef.current, value);
-    else {
-      for (const request of sourceRequests.current) request.invalid = true;
-      sourceRequests.current.clear();
-    }
+    if (!previous.error && !next.error && previous.body === next.body)
+      sourceRequests.current.map(valueRef.current, value);
+    else sourceRequests.current.cancel();
   }
   valueRef.current = value;
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -63,25 +62,13 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   const [dragOver, setDragOver] = useState(false);
   const metadata = readMetadata(value);
 
-  function mapSourceRequests(old: string, next: string) {
-    let prefix = 0;
-    while (prefix < old.length && prefix < next.length && old[prefix] === next[prefix]) prefix++;
-    let suffix = 0;
-    while (suffix < old.length - prefix && suffix < next.length - prefix && old[old.length - 1 - suffix] === next[next.length - 1 - suffix]) suffix++;
-    const oldEnd = old.length - suffix;
-    const delta = next.length - old.length;
-    for (const request of sourceRequests.current) {
-      const collapsed = request.start === request.end;
-      if ((request.end > prefix && request.start < oldEnd)
-        || (oldEnd === prefix && prefix > request.start && prefix < request.end)) request.invalid = true;
-      if (request.start >= oldEnd) request.start += delta;
-      if (request.end > oldEnd || request.end === oldEnd && (collapsed || oldEnd > prefix)) request.end += delta;
-    }
-  }
-
   function snapshot(): SourceSnapshot {
     const length = valueRef.current.length;
-    return { value: valueRef.current, start: Math.min(length, taRef.current?.selectionStart ?? length), end: Math.min(length, taRef.current?.selectionEnd ?? length) };
+    return {
+      value: valueRef.current,
+      start: Math.min(length, taRef.current?.selectionStart ?? length),
+      end: Math.min(length, taRef.current?.selectionEnd ?? length),
+    };
   }
 
   function emit(next: string, selection?: { start: number; end: number }, typing = false, record = true) {
@@ -90,28 +77,45 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
       if (modeRef.current === 'visual') sourceHistory.current.clear();
       else {
         const previous = typing && beforeInput.current?.value === valueRef.current ? beforeInput.current : snapshot();
-        sourceHistory.current.record(previous, { value: next, start: selection?.start ?? next.length, end: selection?.end ?? next.length }, typing);
+        sourceHistory.current.record(
+          previous,
+          { value: next, start: selection?.start ?? next.length, end: selection?.end ?? next.length },
+          typing,
+        );
       }
       refreshHistory((revision) => revision + 1);
     }
     beforeInput.current = null;
-    mapSourceRequests(valueRef.current, next);
+    sourceRequests.current.map(valueRef.current, next);
     valueRef.current = next;
     latest.current.onChange(next);
   }
 
-  const visual = useVisualEditor({ value, disabled, active: mode === 'visual', valueRef, emit, onRequestMath: props.onRequestMath, upload: (files) => { void uploadFiles(files); } });
+  const visual = useVisualEditor({
+    value,
+    disabled,
+    active: mode === 'visual',
+    valueRef,
+    emit,
+    onRequestMath: props.onRequestMath,
+    upload: (files) => {
+      void uploadFiles(files);
+    },
+  });
 
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
       for (const target of uploadTargets.current) target.cancel();
-      uploadTargets.current.clear(); sourceRequests.current.clear();
+      uploadTargets.current.clear();
+      sourceRequests.current.cancel();
       latest.current.onUploadingChange?.(false);
     };
   }, []);
-  useEffect(() => { props.onUploadingChange?.(uploading > 0); }, [uploading, props.onUploadingChange]);
+  useEffect(() => {
+    props.onUploadingChange?.(uploading > 0);
+  }, [uploading, props.onUploadingChange]);
   useEffect(() => {
     if (disabled) for (const target of uploadTargets.current) target.cancel();
   }, [disabled]);
@@ -120,10 +124,21 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     if (mode !== 'split') return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      renderMarkdown(value).then((next) => { if (!cancelled) { setHtml(next); setPreviewError(''); } })
-        .catch(() => { if (!cancelled) setPreviewError('预览渲染失败'); });
+      renderMarkdown(value)
+        .then((next) => {
+          if (!cancelled) {
+            setHtml(next);
+            setPreviewError('');
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setPreviewError('预览渲染失败');
+        });
     }, 250);
-    return () => { cancelled = true; clearTimeout(timer); };
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [value, mode]);
 
   function applySource(next: SourceSnapshot, record = true) {
@@ -131,19 +146,26 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     requestAnimationFrame(() => {
       if (!mounted.current || latest.current.disabled) return;
       const ta = taRef.current;
-      ta?.focus(); ta?.setSelectionRange(next.start, next.end);
+      ta?.focus();
+      ta?.setSelectionRange(next.start, next.end);
     });
   }
 
   function sourceSelection() {
     const current = valueRef.current;
     const header = readMetadata(current);
-    if (header.error) { setUploadError('请先修复元数据，再使用正文工具'); return null; }
+    if (header.error) {
+      setUploadError('请先修复元数据，再使用正文工具');
+      return null;
+    }
     const ta = taRef.current;
     let start = ta?.selectionStart ?? current.length;
     let end = ta?.selectionEnd ?? current.length;
     if (start === end && start < header.prefix.length) start = end = header.prefix.length;
-    else if (start < header.prefix.length) { setUploadError('请选择元数据之后的正文，再应用格式'); return null; }
+    else if (start < header.prefix.length) {
+      setUploadError('请选择元数据之后的正文，再应用格式');
+      return null;
+    }
     return { start, end };
   }
 
@@ -154,7 +176,11 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     const middle = text || current.slice(start, end);
     const inserted = before + middle + after;
     const cursor = start + inserted.length;
-    applySource({ value: current.slice(0, start) + inserted + current.slice(end), start: text ? cursor : start + before.length, end: text ? cursor : start + before.length + middle.length });
+    applySource({
+      value: current.slice(0, start) + inserted + current.slice(end),
+      start: text ? cursor : start + before.length,
+      end: text ? cursor : start + before.length + middle.length,
+    });
   }
 
   function run(action: EditorAction) {
@@ -163,7 +189,10 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
       if (action === 'undo' || action === 'redo') {
         if (latest.current.disabled) return;
         const next = sourceHistory.current[action](snapshot());
-        if (next) { applySource(next, false); refreshHistory((revision) => revision + 1); }
+        if (next) {
+          applySource(next, false);
+          refreshHistory((revision) => revision + 1);
+        }
         return;
       }
       const selection = sourceSelection();
@@ -174,30 +203,33 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   }
 
   function requestMath() {
-    if (modeRef.current === 'visual') { visual.requestMath(); return; }
+    if (modeRef.current === 'visual') {
+      visual.requestMath();
+      return;
+    }
     const selection = sourceSelection();
     if (!selection) return;
-    for (const old of sourceRequests.current) old.invalid = true;
-    sourceRequests.current.clear();
-    const request = { ...selection, invalid: false };
-    sourceRequests.current.add(request);
+    sourceRequests.current.cancel();
+    const request = sourceRequests.current.capture(selection);
     const onSubmit = (latex: string, display = false) => {
-      sourceRequests.current.delete(request);
+      sourceRequests.current.release(request);
       if (!latex.trim() || request.invalid) return;
       insertSource(latex, display ? '\n$$\n' : '$', display ? '\n$$\n' : '$', request);
     };
     if (latest.current.onRequestMath) latest.current.onRequestMath({ latex: '', display: false, onSubmit });
-    else { const latex = window.prompt('输入 LaTeX 公式', ''); if (latex !== null) onSubmit(latex); }
+    else {
+      const latex = window.prompt('输入 LaTeX 公式', '');
+      if (latex !== null) onSubmit(latex);
+    }
   }
 
   function beginInput(): InputActions | null {
     if (modeRef.current === 'visual') return visual.beginInput();
     const selection = sourceSelection();
     if (!selection) return null;
-    const request = { ...selection, invalid: false };
-    sourceRequests.current.add(request);
+    const request = sourceRequests.current.capture(selection);
     function submit(text: string, before = '', after = '') {
-      sourceRequests.current.delete(request);
+      sourceRequests.current.release(request);
       if (!request.invalid) insertSource(text, before, after, request);
     }
     return {
@@ -212,27 +244,32 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
         else submit(selected.replace(/^<color=[^>]+>([\s\S]*)<\/color>$/, '$1'));
       },
       image: (url, alt) => submit(markdownImage(url, alt)),
-      cancel: () => { request.invalid = true; sourceRequests.current.delete(request); },
+      cancel: () => {
+        request.invalid = true;
+        sourceRequests.current.release(request);
+      },
     };
   }
 
   function beginSourceUpload(): ImageUploadTarget | null {
     const selection = sourceSelection();
     if (!selection) return null;
-    const request = { ...selection, invalid: false };
-    sourceRequests.current.add(request);
+    const request = sourceRequests.current.capture(selection);
     return {
       insert: (url, alt) => {
         if (request.invalid || !mounted.current || latest.current.disabled) return false;
-        sourceRequests.current.delete(request);
+        sourceRequests.current.release(request);
         const text = markdownImage(url, alt);
         insertSource(text, '', '', request);
         request.start += text.length;
         request.end = request.start;
-        sourceRequests.current.add(request);
+        sourceRequests.current.retain(request);
         return true;
       },
-      cancel: () => { request.invalid = true; sourceRequests.current.delete(request); },
+      cancel: () => {
+        request.invalid = true;
+        sourceRequests.current.release(request);
+      },
     };
   }
 
@@ -250,7 +287,8 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     const target = modeRef.current === 'visual' ? visual.beginUpload() : beginSourceUpload();
     if (!target) return;
     uploadTargets.current.add(target);
-    setUploadError(''); setUploading((count) => count + images.length);
+    setUploadError('');
+    setUploading((count) => count + images.length);
     try {
       for (const file of images) {
         const result = await uploadPostImage(file);
@@ -264,62 +302,177 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     } catch (error) {
       if (mounted.current) setUploadError(error instanceof Error ? error.message : '图片上传失败');
     } finally {
-      target.cancel(); uploadTargets.current.delete(target);
+      target.cancel();
+      uploadTargets.current.delete(target);
       if (mounted.current) setUploading((count) => Math.max(0, count - images.length));
     }
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     beforeInput.current = snapshot();
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.key.toLowerCase() === 'z' || event.key.toLowerCase() === 'y')) {
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      (event.key.toLowerCase() === 'z' || event.key.toLowerCase() === 'y')
+    ) {
       event.preventDefault();
       run(event.key.toLowerCase() === 'y' || event.shiftKey ? 'redo' : 'undo');
       return;
     }
     if (event.key !== 'Tab') return;
     event.preventDefault();
-    applySource(indentSource(valueRef.current, event.currentTarget.selectionStart, event.currentTarget.selectionEnd, event.shiftKey));
+    applySource(
+      indentSource(
+        valueRef.current,
+        event.currentTarget.selectionStart,
+        event.currentTarget.selectionEnd,
+        event.shiftKey,
+      ),
+    );
   }
   function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
     const files = event.clipboardData?.files;
-    if (!disabled && files && Array.from(files).some((file) => file.type.startsWith('image/'))) { event.preventDefault(); void uploadFiles(files); }
+    if (!disabled && files && Array.from(files).some((file) => file.type.startsWith('image/'))) {
+      event.preventDefault();
+      void uploadFiles(files);
+    }
   }
   function onDrop(event: DragEvent<HTMLDivElement>) {
     setDragOver(false);
     const files = event.dataTransfer?.files;
-    if (files?.length) { event.preventDefault(); if (!disabled) void uploadFiles(files); }
+    if (files?.length) {
+      event.preventDefault();
+      if (!disabled) void uploadFiles(files);
+    }
   }
 
   const chars = metadata.body.replace(/\s/g, '').length;
   const visualMode = mode === 'visual' && !metadata.error;
   const toolDisabled = disabled || (mode === 'visual' && !!metadata.error);
-  const modes = [{ mode: 'visual' as const, label: '所见即所得', icon: IconEye }, { mode: 'source' as const, label: '源码', icon: IconCode }, { mode: 'split' as const, label: '双栏', icon: IconColumns }];
+  const modes = [
+    { mode: 'visual' as const, label: '所见即所得', icon: IconEye },
+    { mode: 'source' as const, label: '源码', icon: IconCode },
+    { mode: 'split' as const, label: '双栏', icon: IconColumns },
+  ];
 
-  return <div>
-    <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500">
-      <div className="inline-flex rounded-lg border border-neutral-200 bg-neutral-50 p-0.5" role="group" aria-label="编辑模式">
-        {modes.map(({ mode: target, label, icon: Glyph }) => <Button key={target} size="sm" disabled={disabled} variant={mode === target ? 'secondary' : 'ghost'} icon={<Glyph size={15} />} aria-pressed={mode === target} onClick={() => changeMode(target)} className={mode === target ? 'shadow-sm' : ''}>{label}</Button>)}
+  return (
+    <div>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500">
+        <div
+          className="inline-flex rounded-lg border border-neutral-200 bg-neutral-50 p-0.5"
+          role="group"
+          aria-label="编辑模式"
+        >
+          {modes.map(({ mode: target, label, icon: Glyph }) => (
+            <Button
+              key={target}
+              size="sm"
+              disabled={disabled}
+              variant={mode === target ? 'secondary' : 'ghost'}
+              icon={<Glyph size={15} />}
+              aria-pressed={mode === target}
+              onClick={() => changeMode(target)}
+              className={mode === target ? 'shadow-sm' : ''}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+        <span>
+          {chars} 字 · 预计阅读 {Math.max(1, Math.round(chars / 400))} 分钟
+        </span>
       </div>
-      <span>{chars} 字 · 预计阅读 {Math.max(1, Math.round(chars / 400))} 分钟</span>
+      {mode === 'visual' && metadataEditor && <div className="mb-3">{metadataEditor}</div>}
+      {metadata.error && (
+        <p role="alert" className="mb-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          {metadata.error}。原文已保留，请在源码中修复元数据。
+        </p>
+      )}
+      <div
+        className={`editor-surface relative overflow-hidden rounded-xl border bg-white ${dragOver ? 'border-neutral-900 ring-2 ring-neutral-200' : 'border-neutral-300'}`}
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes('Files')) return;
+          event.preventDefault();
+          if (!disabled) setDragOver(true);
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={onDrop}
+      >
+        <Toolbar
+          disabled={toolDisabled}
+          state={visualMode ? visual.viewRef.current?.state : undefined}
+          view={visualMode ? visual.viewRef.current : null}
+          run={run}
+          canUndo={visualMode ? undefined : sourceHistory.current.canUndo}
+          canRedo={visualMode ? undefined : sourceHistory.current.canRedo}
+          math={requestMath}
+          beginInput={beginInput}
+          upload={(files) => {
+            void uploadFiles(files);
+          }}
+          action={props.headerAction}
+        />
+        <div
+          ref={visual.mountRef}
+          hidden={!visualMode}
+          aria-hidden={!visualMode}
+          className={disabled ? 'opacity-60' : ''}
+        />
+        {!visualMode && (
+          <div className={mode === 'split' ? 'editor-source-split' : ''}>
+            <div className="min-w-0">
+              <Textarea
+                ref={taRef}
+                aria-label="Markdown 源码"
+                value={value}
+                disabled={disabled}
+                onBeforeInput={() => {
+                  beforeInput.current = snapshot();
+                }}
+                onChange={(event) =>
+                  emit(event.target.value, { start: event.target.selectionStart, end: event.target.selectionEnd }, true)
+                }
+                onKeyDown={onKeyDown}
+                onPaste={onPaste}
+                spellCheck={false}
+                placeholder="在这里写作…"
+                className="editor-source h-[480px] rounded-none border-0 bg-transparent p-4 font-mono text-sm leading-6 focus:ring-0 disabled:opacity-60"
+              />
+            </div>
+            {mode === 'split' && (
+              <div className="max-h-[480px] overflow-y-auto p-5">
+                <div className="mb-3 text-xs text-neutral-400">实时预览</div>
+                {previewError ? (
+                  <p role="alert" className="text-sm text-red-600">
+                    {previewError}
+                  </p>
+                ) : (
+                  <div className="prose prose-neutral max-w-none text-sm" dangerouslySetInnerHTML={{ __html: html }} />
+                )}
+              </div>
+            )}
+          </div>
+        )}
+        {dragOver && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-neutral-900/5 text-sm font-medium">
+            松开以上传图片
+          </div>
+        )}
+      </div>
+      <div className="mt-2 flex min-h-5 items-center justify-between gap-2 text-xs text-neutral-500">
+        <span>
+          {visualMode ? '段落起始 / 选择块样式 · 行内语法按空格确认 · 块简写按 Enter 转换' : '源码支持 Tab 缩进'} ·
+          图片可粘贴或拖入
+        </span>
+        <span aria-live="polite">
+          {uploading > 0 && `正在上传图片（${uploading}）…`}
+          {uploadError && (
+            <span role="alert" className="text-red-600">
+              {uploadError}
+            </span>
+          )}
+        </span>
+      </div>
     </div>
-    {mode === 'visual' && metadataEditor && <div className="mb-3">{metadataEditor}</div>}
-    {metadata.error && <p role="alert" className="mb-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{metadata.error}。原文已保留，请在源码中修复元数据。</p>}
-    <div className={`editor-surface relative overflow-hidden rounded-xl border bg-white ${dragOver ? 'border-neutral-900 ring-2 ring-neutral-200' : 'border-neutral-300'}`}
-      onDragOver={(event) => { if (!event.dataTransfer.types.includes('Files')) return; event.preventDefault(); if (!disabled) setDragOver(true); }}
-      onDragLeave={() => setDragOver(false)} onDrop={onDrop}>
-      <Toolbar disabled={toolDisabled} state={visualMode ? visual.viewRef.current?.state : undefined} view={visualMode ? visual.viewRef.current : null} run={run}
-        canUndo={visualMode ? undefined : sourceHistory.current.canUndo} canRedo={visualMode ? undefined : sourceHistory.current.canRedo}
-        math={requestMath} beginInput={beginInput} upload={(files) => { void uploadFiles(files); }} action={props.headerAction} />
-      <div ref={visual.mountRef} hidden={!visualMode} aria-hidden={!visualMode} className={disabled ? 'opacity-60' : ''} />
-      {!visualMode && <div className={mode === 'split' ? 'editor-source-split' : ''}>
-        <div className="min-w-0"><Textarea ref={taRef} aria-label="Markdown 源码" value={value} disabled={disabled} onBeforeInput={() => { beforeInput.current = snapshot(); }} onChange={(event) => emit(event.target.value, { start: event.target.selectionStart, end: event.target.selectionEnd }, true)} onKeyDown={onKeyDown} onPaste={onPaste} spellCheck={false} placeholder="在这里写作…" className="editor-source h-[480px] rounded-none border-0 bg-transparent p-4 font-mono text-sm leading-6 focus:ring-0 disabled:opacity-60" /></div>
-        {mode === 'split' && <div className="max-h-[480px] overflow-y-auto p-5">
-          <div className="mb-3 text-xs text-neutral-400">实时预览</div>
-          {previewError ? <p role="alert" className="text-sm text-red-600">{previewError}</p> : <div className="prose prose-neutral max-w-none text-sm" dangerouslySetInnerHTML={{ __html: html }} />}
-        </div>}
-      </div>}
-      {dragOver && <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-neutral-900/5 text-sm font-medium">松开以上传图片</div>}
-    </div>
-    <div className="mt-2 flex min-h-5 items-center justify-between gap-2 text-xs text-neutral-500"><span>{visualMode ? '段落起始 / 选择块样式 · 行内语法按空格确认 · 块简写按 Enter 转换' : '源码支持 Tab 缩进'} · 图片可粘贴或拖入</span><span aria-live="polite">{uploading > 0 && `正在上传图片（${uploading}）…`}{uploadError && <span role="alert" className="text-red-600">{uploadError}</span>}</span></div>
-  </div>;
+  );
 }

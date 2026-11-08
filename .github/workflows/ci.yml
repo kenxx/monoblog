@@ -35,9 +35,11 @@ jobs:
       - name: Install frontend dependencies
         working-directory: web
         run: pnpm install --frozen-lockfile
-      - name: Frontend types, tests and code compilation
+      - name: Frontend lint, format, types, tests and code compilation
         working-directory: web
         run: |
+          pnpm lint
+          pnpm format:check
           pnpm typecheck
           pnpm test
           pnpm build

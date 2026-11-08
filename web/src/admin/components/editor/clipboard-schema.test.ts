@@ -24,7 +24,12 @@ function parse(html: string) {
 describe('editor clipboard DOM contract', () => {
   it('allows ordinary email autolinks without enabling query headers or other schemes', () => {
     expect(displayUrl('mailto:writer@example.com')).toBe('mailto:writer@example.com');
-    for (const url of ['mailto:writer@example.com?subject=x', 'mailto:writer%0a@example.com', 'javascript:alert(1)', 'data:text/html,test']) {
+    for (const url of [
+      'mailto:writer@example.com?subject=x',
+      'mailto:writer%0a@example.com',
+      'javascript:alert(1)',
+      'data:text/html,test',
+    ]) {
       expect(displayUrl(url)).toBe('');
     }
     const original = new MarkdownDocument('<writer@example.com>');
@@ -57,8 +62,9 @@ describe('editor clipboard DOM contract', () => {
   });
 
   it('keeps task checkboxes, Mermaid language/meta and every column alignment', () => {
-    const source = '- [x] finished\n- [ ] waiting\n- normal\n\n```mermaid title="flow"\ngraph TD; A-->B;\n```\n\n'
-      + '| Left | Center | Right | Default |\n| :--- | :---: | ---: | --- |\n| a | b | c | d |';
+    const source =
+      '- [x] finished\n- [ ] waiting\n- normal\n\n```mermaid title="flow"\ngraph TD; A-->B;\n```\n\n' +
+      '| Left | Center | Right | Default |\n| :--- | :---: | ---: | --- |\n| a | b | c | d |';
     const original = new MarkdownDocument(source);
     const pasted = roundtrip(original.doc).doc;
     expect(pasted.toJSON()).toEqual(original.doc.toJSON());
@@ -69,22 +75,31 @@ describe('editor clipboard DOM contract', () => {
     expect(new MarkdownDocument(saved).doc.toJSON()).toEqual(original.doc.toJSON());
   });
 
-  it.each(['red', '#f00', '#aabbccdd', 'rgb(10, 20, 30)', 'rgba(10, 20, 30, 0.5)'])('keeps the normalized color %s together with other marks', (color) => {
-    const source = `<color=${color}>**bold** and ==highlight==</color>`;
-    const original = new MarkdownDocument(source);
-    const pasted = roundtrip(original.doc).doc;
-    expect(pasted.toJSON()).toEqual(original.doc.toJSON());
-    expect(new MarkdownDocument('').serialize(pasted)).toContain(`<color=${color}>`);
-  });
+  it.each(['red', '#f00', '#aabbccdd', 'rgb(10, 20, 30)', 'rgba(10, 20, 30, 0.5)'])(
+    'keeps the normalized color %s together with other marks',
+    (color) => {
+      const source = `<color=${color}>**bold** and ==highlight==</color>`;
+      const original = new MarkdownDocument(source);
+      const pasted = roundtrip(original.doc).doc;
+      expect(pasted.toJSON()).toEqual(original.doc.toJSON());
+      expect(new MarkdownDocument('').serialize(pasted)).toContain(`<color=${color}>`);
+    },
+  );
 
   it('encodes arbitrary formula and raw attributes as inert data and text', () => {
     const latex = '\\text{"quoted" & <img src=x onerror=alert(1)>}\n\\frac{a}{b}';
     const source = '<script>alert("source")</script>\n<&"quoted" />';
     const original = schema.nodes.doc.create(null, [
-      schema.nodes.paragraph.create(null, [schema.nodes.inline_math.create({ latex }), schema.nodes.raw_inline.create({ source })]),
+      schema.nodes.paragraph.create(null, [
+        schema.nodes.inline_math.create({ latex }),
+        schema.nodes.raw_inline.create({ source }),
+      ]),
       schema.nodes.math_block.create({ latex }),
       schema.nodes.raw_block.create({ source, kind: 'custom "kind"' }),
-      schema.nodes.code_block.create({ language: 'custom', meta: 'title="quoted" & <unsafe>' }, schema.text('a\n  b\n')),
+      schema.nodes.code_block.create(
+        { language: 'custom', meta: 'title="quoted" & <unsafe>' },
+        schema.text('a\n  b\n'),
+      ),
     ]);
     const pasted = roundtrip(original);
     expect(pasted.doc.toJSON()).toEqual(original.toJSON());
@@ -92,10 +107,12 @@ describe('editor clipboard DOM contract', () => {
   });
 
   it('retains ordinary external HTML formatting, code language, alignment and task state', () => {
-    const pasted = parse('<p><strong>bold</strong> <span style="color:red">red</span> <code>inline</code></p>'
-      + '<pre><code class="language-javascript">const x = 1;\n</code></pre>'
-      + '<ul><li><input type="checkbox" checked>done</li><li>ordinary</li></ul>'
-      + '<table><tr><th align="center">head</th></tr><tr><td style="text-align:right">cell</td></tr></table>');
+    const pasted = parse(
+      '<p><strong>bold</strong> <span style="color:red">red</span> <code>inline</code></p>' +
+        '<pre><code class="language-javascript">const x = 1;\n</code></pre>' +
+        '<ul><li><input type="checkbox" checked>done</li><li>ordinary</li></ul>' +
+        '<table><tr><th align="center">head</th></tr><tr><td style="text-align:right">cell</td></tr></table>',
+    );
     expect(pasted.child(0).firstChild?.marks[0].type.name).toBe('strong');
     expect(pasted.child(0).child(2).marks[0].attrs.color).toBe('red');
     expect(pasted.child(1).attrs.language).toBe('javascript');
@@ -107,10 +124,12 @@ describe('editor clipboard DOM contract', () => {
   });
 
   it('ignores invalid custom color/alignment attributes and incomplete math markers', () => {
-    const pasted = parse('<p><span data-editor-color="red; background:url(/private)">text</span>'
-      + '<span data-editor-node="inline_math">ordinary</span></p>'
-      + '<ul><li data-checked="invalid">item</li></ul>'
-      + '<table><tr><td data-editor-align="left;background:red">cell</td></tr></table>');
+    const pasted = parse(
+      '<p><span data-editor-color="red; background:url(/private)">text</span>' +
+        '<span data-editor-node="inline_math">ordinary</span></p>' +
+        '<ul><li data-checked="invalid">item</li></ul>' +
+        '<table><tr><td data-editor-align="left;background:red">cell</td></tr></table>',
+    );
     expect(pasted.firstChild?.firstChild?.marks).toEqual([]);
     expect(pasted.firstChild?.textContent).toBe('textordinary');
     expect(pasted.child(1).firstChild?.attrs.checked).toBeNull();
@@ -119,7 +138,9 @@ describe('editor clipboard DOM contract', () => {
   });
 
   it('does not mistake a nested task checkbox for its ordinary parent list item', () => {
-    const pasted = parse('<ul><li><p>ordinary parent</p><ul><li><input type="checkbox" checked>nested task</li></ul></li></ul>');
+    const pasted = parse(
+      '<ul><li><p>ordinary parent</p><ul><li><input type="checkbox" checked>nested task</li></ul></li></ul>',
+    );
     expect(pasted.firstChild?.firstChild?.attrs.checked).toBeNull();
     expect(pasted.firstChild?.firstChild?.lastChild?.firstChild?.attrs.checked).toBe(true);
     const source = '- ordinary parent\n  - [x] nested task';
@@ -129,9 +150,13 @@ describe('editor clipboard DOM contract', () => {
 
   it('keeps original unsafe link/image source while leaving their displayed URL inert', () => {
     const link = schema.marks.link.create({ href: 'javascript:alert(1)', title: 'author source' });
-    const original = schema.nodes.doc.create(null, schema.nodes.paragraph.create(null, [
-      schema.text('link', [link]), schema.nodes.image.create({ src: 'data:text/html,<script>x</script>', alt: 'image' }),
-    ]));
+    const original = schema.nodes.doc.create(
+      null,
+      schema.nodes.paragraph.create(null, [
+        schema.text('link', [link]),
+        schema.nodes.image.create({ src: 'data:text/html,<script>x</script>', alt: 'image' }),
+      ]),
+    );
     const pasted = roundtrip(original);
     expect(pasted.doc.toJSON()).toEqual(original.toJSON());
     expect(pasted.dom.querySelector('a')?.getAttribute('href')).toBeNull();
@@ -144,7 +169,8 @@ describe('editor clipboard DOM contract', () => {
   it('uses the browser clipboard HTML path and also includes LaTeX/raw source in the plain-text fallback', () => {
     const original = new MarkdownDocument('before $x^2$ after\n\n$$\ny=z\n$$\n\n<custom>raw</custom>');
     const from = new EditorView(document.createElement('div'), {
-      state: EditorState.create({ schema, doc: original.doc }), clipboardTextSerializer: clipboardText,
+      state: EditorState.create({ schema, doc: original.doc }),
+      clipboardTextSerializer: clipboardText,
     });
     const into = new EditorView(document.createElement('div'), { state: EditorState.create({ schema }) });
     try {
@@ -153,10 +179,15 @@ describe('editor clipboard DOM contract', () => {
       expect(copied.text).toContain('$$\ny=z\n$$');
       expect(copied.text).toContain('<custom>raw</custom>');
       const event = new Event('paste', { bubbles: true, cancelable: true });
-      Object.defineProperty(event, 'clipboardData', { value: { getData: (type: string) => type === 'text/html' ? copied.dom.innerHTML : copied.text } });
+      Object.defineProperty(event, 'clipboardData', {
+        value: { getData: (type: string) => (type === 'text/html' ? copied.dom.innerHTML : copied.text) },
+      });
       into.dom.dispatchEvent(event);
       expect(into.state.doc.toJSON()).toEqual(original.doc.toJSON());
       expect(new MarkdownDocument('').serialize(into.state.doc)).toContain('$x^2$');
-    } finally { from.destroy(); into.destroy(); }
+    } finally {
+      from.destroy();
+      into.destroy();
+    }
   });
 });

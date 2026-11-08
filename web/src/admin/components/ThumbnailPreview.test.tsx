@@ -17,20 +17,30 @@ afterEach(async () => {
   await act(() => root.unmount());
   vi.restoreAllMocks();
 });
-async function render(element: ReactNode = preview()) { await act(() => root.render(element)); }
-function preview(disabled = false) {
-  return <ThumbnailPreview src="/uploads/static-poster.webp" alt="湖边" disabled={disabled}>
-    <button onClick={view}>查看完整媒体</button>
-  </ThumbnailPreview>;
+async function render(element: ReactNode = preview()) {
+  await act(() => root.render(element));
 }
-function trigger() { return document.querySelector<HTMLButtonElement>('#root button')!; }
-function popup() { return document.querySelector<HTMLElement>('[data-thumbnail-preview]'); }
+function preview(disabled = false) {
+  return (
+    <ThumbnailPreview src="/uploads/static-poster.webp" alt="湖边" disabled={disabled}>
+      <button onClick={view}>查看完整媒体</button>
+    </ThumbnailPreview>
+  );
+}
+function trigger() {
+  return document.querySelector<HTMLButtonElement>('#root button')!;
+}
+function popup() {
+  return document.querySelector<HTMLElement>('[data-thumbnail-preview]');
+}
 function pointer(type: string, pointerType = 'mouse', relatedTarget: EventTarget | null = null) {
   const event = new MouseEvent(type, { bubbles: true, relatedTarget });
   Object.defineProperty(event, 'pointerType', { value: pointerType });
   return event;
 }
-async function hover() { await act(() => trigger().dispatchEvent(pointer('pointerover'))); }
+async function hover() {
+  await act(() => trigger().dispatchEvent(pointer('pointerover')));
+}
 
 describe('静态缩略图预览', () => {
   it('悬停显示独立静态图片 portal，不受列表裁切，也不播放视频或触发查看', async () => {
@@ -52,7 +62,10 @@ describe('静态缩略图预览', () => {
     expect(document.activeElement).toBe(trigger());
     await act(() => trigger().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     expect(popup()).toBeNull();
-    await act(() => { trigger().blur(); trigger().focus(); });
+    await act(() => {
+      trigger().blur();
+      trigger().focus();
+    });
     expect(popup()).not.toBeNull();
     await act(() => trigger().click());
     expect(popup()).toBeNull();
@@ -74,9 +87,17 @@ describe('静态缩略图预览', () => {
   it('屏幕边缘的预览保持在视口内，滚动或锚点离开视口后收起', async () => {
     await render();
     const anchor = trigger().parentElement!;
-    const bounds = { x: window.innerWidth - 80, y: window.innerHeight - 56,
-      left: window.innerWidth - 80, right: window.innerWidth, top: window.innerHeight - 56,
-      bottom: window.innerHeight, width: 80, height: 56, toJSON() {} };
+    const bounds = {
+      x: window.innerWidth - 80,
+      y: window.innerHeight - 56,
+      left: window.innerWidth - 80,
+      right: window.innerWidth,
+      top: window.innerHeight - 56,
+      bottom: window.innerHeight,
+      width: 80,
+      height: 56,
+      toJSON() {},
+    };
     const measure = vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue(bounds);
     await hover();
     const style = popup()!.style;

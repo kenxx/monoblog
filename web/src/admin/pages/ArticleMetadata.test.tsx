@@ -8,25 +8,67 @@ import type { CategoryDto, PostDto, PostInput, PostPatch, TagDto } from '../api/
 import { readMetadata, writeMetadata } from '../../lib/markdown-metadata';
 import { ArticleEditPage } from './ArticleEdit';
 
-const mocks = vi.hoisted(() => ({ getPost: vi.fn(), createPost: vi.fn(), updatePost: vi.fn(),
-  publishPost: vi.fn(), unpublishPost: vi.fn(), triggerBuild: vi.fn(), previewSlug: vi.fn(),
-  listCategories: vi.fn(), createCategory: vi.fn(), listTags: vi.fn(), createTag: vi.fn(), getSettings: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  getPost: vi.fn(),
+  createPost: vi.fn(),
+  updatePost: vi.fn(),
+  publishPost: vi.fn(),
+  unpublishPost: vi.fn(),
+  triggerBuild: vi.fn(),
+  previewSlug: vi.fn(),
+  listCategories: vi.fn(),
+  createCategory: vi.fn(),
+  listTags: vi.fn(),
+  createTag: vi.fn(),
+  getSettings: vi.fn(),
+}));
 vi.mock('../api/client', async (original) => {
   const actual = await original<typeof import('../api/client')>();
   return { ...actual, adminApi: { ...actual.adminApi, ...mocks } };
 });
 vi.mock('../components/MarkdownEditor', () => ({
-  MarkdownEditor: ({ value, onChange, disabled, metadataEditor }: {
-    value: string; onChange: (value: string) => void; disabled: boolean; metadataEditor: ReactNode;
-  }) => <div>{metadataEditor}<textarea aria-label="Source" value={value} disabled={disabled}
-    onChange={(event) => onChange(event.target.value)} /></div>,
+  MarkdownEditor: ({
+    value,
+    onChange,
+    disabled,
+    metadataEditor,
+  }: {
+    value: string;
+    onChange: (value: string) => void;
+    disabled: boolean;
+    metadataEditor: ReactNode;
+  }) => (
+    <div>
+      {metadataEditor}
+      <textarea
+        aria-label="Source"
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  ),
 }));
 
 const date = '2026-10-04T00:00:00Z';
 const body = '\n正文  \n\n```text\n保留代码\n```\n';
-const basePost: PostDto = { id: 31, title: 'Original', slug: 'original', summary: '', cover_url: null,
-  content_md: body, category_id: null, tags: [], status: 'draft', published_at: null,
-  created_at: date, updated_at: date, is_page: false, nav_order: 0, comments_enabled: false };
+const basePost: PostDto = {
+  id: 31,
+  title: 'Original',
+  slug: 'original',
+  summary: '',
+  cover_url: null,
+  content_md: body,
+  category_id: null,
+  tags: [],
+  status: 'draft',
+  published_at: null,
+  created_at: date,
+  updated_at: date,
+  is_page: false,
+  nav_order: 0,
+  comments_enabled: false,
+};
 let stored: PostDto;
 let categories: CategoryDto[];
 let tags: TagDto[];
@@ -34,9 +76,11 @@ let canonicalSlug: string | undefined;
 let root: ReturnType<typeof createRoot>;
 
 function saveInput(input: PostInput | PostPatch, create = false): PostDto {
-  stored = { ...stored, ...input,
-    slug: create ? canonicalSlug ?? input.slug ?? 'generated-slug' : input.slug ?? stored.slug,
-    status: create ? input.status ?? 'draft' : stored.status,
+  stored = {
+    ...stored,
+    ...input,
+    slug: create ? (canonicalSlug ?? input.slug ?? 'generated-slug') : (input.slug ?? stored.slug),
+    status: create ? (input.status ?? 'draft') : stored.status,
     tags: input.tags?.map((id) => tags.find((tag) => tag.id === id)!).filter(Boolean) ?? stored.tags,
   };
   if (stored.status === 'published') stored.published_at ??= date;
@@ -54,36 +98,57 @@ beforeEach(() => {
   mocks.getPost.mockImplementation(async () => structuredClone(stored));
   mocks.createPost.mockImplementation(async (input: PostInput) => saveInput(input, true));
   mocks.updatePost.mockImplementation(async (_id: number, input: PostPatch) => saveInput(input));
-  mocks.publishPost.mockImplementation(async () => { stored.status = 'published'; stored.published_at ??= date; return structuredClone(stored); });
-  mocks.unpublishPost.mockImplementation(async () => { stored.status = 'draft'; return structuredClone(stored); });
+  mocks.publishPost.mockImplementation(async () => {
+    stored.status = 'published';
+    stored.published_at ??= date;
+    return structuredClone(stored);
+  });
+  mocks.unpublishPost.mockImplementation(async () => {
+    stored.status = 'draft';
+    return structuredClone(stored);
+  });
   mocks.triggerBuild.mockResolvedValue({ ok: true });
-  mocks.previewSlug.mockImplementation(async (text: string) => ({ slug: text === '我的链接' ? 'wo-de-lian-jie' : 'zhong-wen-biao-ti' }));
+  mocks.previewSlug.mockImplementation(async (text: string) => ({
+    slug: text === '我的链接' ? 'wo-de-lian-jie' : 'zhong-wen-biao-ti',
+  }));
   mocks.listCategories.mockImplementation(async () => ({ categories: structuredClone(categories) }));
   mocks.listTags.mockImplementation(async () => ({ tags: structuredClone(tags) }));
   mocks.getSettings.mockResolvedValue({ comments_default: '0' });
   mocks.createCategory.mockImplementation(async ({ name }: { name: string }) => {
     const category = { id: 12, name, slug: 'new-category', description: '', sort_order: 0 };
-    categories.push(category); return category;
+    categories.push(category);
+    return category;
   });
   mocks.createTag.mockImplementation(async ({ name }: { name: string }) => {
     const tag = { id: tags.length + 20, name, slug: `tag-${tags.length + 20}` };
-    tags.push(tag); return tag;
+    tags.push(tag);
+    return tag;
   });
 });
-afterEach(async () => { await act(() => root.unmount()); vi.restoreAllMocks(); });
+afterEach(async () => {
+  await act(() => root.unmount());
+  vi.restoreAllMocks();
+});
 
 async function render(path = '/articles/new') {
-  const router = createMemoryRouter([
-    { path: '/articles/new', element: <ArticleEditPage /> },
-    { path: '/articles/:id', element: <ArticleEditPage /> },
-    { path: '/articles', element: <p>文章列表</p> },
-  ], { initialEntries: [path] });
+  const router = createMemoryRouter(
+    [
+      { path: '/articles/new', element: <ArticleEditPage /> },
+      { path: '/articles/:id', element: <ArticleEditPage /> },
+      { path: '/articles', element: <p>文章列表</p> },
+    ],
+    { initialEntries: [path] },
+  );
   await act(() => root.render(<RouterProvider router={router} />));
   await act(() => document.querySelector<HTMLButtonElement>('[aria-label="打开文章设置"]')!.click());
   return router;
 }
-function source() { return document.querySelector<HTMLTextAreaElement>('[aria-label="Source"]')!; }
-function slug() { return document.querySelector<HTMLInputElement>('[placeholder="my-first-post"]')!; }
+function source() {
+  return document.querySelector<HTMLTextAreaElement>('[aria-label="Source"]')!;
+}
+function slug() {
+  return document.querySelector<HTMLInputElement>('[placeholder="my-first-post"]')!;
+}
 async function change(selector: string, value: string) {
   const input = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)!;
   const prototype = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -94,12 +159,23 @@ async function change(selector: string, value: string) {
 }
 async function selectCategory(name: string) {
   await act(() => document.querySelector<HTMLButtonElement>('[role="combobox"]')!.click());
-  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((item) => item.textContent === name)!;
+  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+    (item) => item.textContent === name,
+  )!;
   await act(() => option.click());
 }
 async function editSource(metadata: Record<string, unknown>) {
-  await change('[aria-label="Source"]', writeMetadata(body, { title: 'Source title', slug: 'source-path',
-    summary: '摘要一\n摘要二', cover: '/uploads/source.png', custom: { preserve: ['a', 'b'] }, ...metadata }));
+  await change(
+    '[aria-label="Source"]',
+    writeMetadata(body, {
+      title: 'Source title',
+      slug: 'source-path',
+      summary: '摘要一\n摘要二',
+      cover: '/uploads/source.png',
+      custom: { preserve: ['a', 'b'] },
+      ...metadata,
+    }),
+  );
 }
 async function click(label: string) {
   const button = [...document.querySelectorAll('button')].find((node) => node.textContent === label)!;
@@ -108,7 +184,9 @@ async function click(label: string) {
 }
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => { resolve = done; });
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
   return { promise, resolve };
 }
 
@@ -116,28 +194,43 @@ describe('文章 metadata 编辑与保存集成', () => {
   it('源码更新全部表单，两个信息入口编辑后未知字段与正文不变', async () => {
     await render();
     await editSource({ category: '#notes', tags: ['Rust'] });
-    expect([...document.querySelectorAll<HTMLInputElement>('[placeholder="文章标题"]')].map((node) => node.value))
-      .toEqual(['Source title', 'Source title']);
+    expect(
+      [...document.querySelectorAll<HTMLInputElement>('[placeholder="文章标题"]')].map((node) => node.value),
+    ).toEqual(['Source title', 'Source title']);
     expect(slug().value).toBe('source-path');
     expect(document.querySelector('[role="combobox"]')?.textContent).toContain('随笔');
     await change('aside [placeholder="文章标题"]', 'Form title');
-    expect([...document.querySelectorAll<HTMLInputElement>('[placeholder="文章标题"]')].map((node) => node.value))
-      .toEqual(['Form title', 'Form title']);
+    expect(
+      [...document.querySelectorAll<HTMLInputElement>('[placeholder="文章标题"]')].map((node) => node.value),
+    ).toEqual(['Form title', 'Form title']);
     await change('[placeholder="文章摘要，支持多行"]', '表单摘要\n第二行');
     await change('[placeholder="图片地址，或在下方上传"]', '/uploads/changed.png');
     await selectCategory('未分类');
     expect(readMetadata(source().value).metadata?.category).toBe('');
     await selectCategory('随笔');
-    expect(readMetadata(source().value)).toMatchObject({ body, metadata: {
-      title: 'Form title', slug: 'source-path', summary: '表单摘要\n第二行', cover: '/uploads/changed.png',
-      category: '#notes', tags: ['Rust'], custom: { preserve: ['a', 'b'] },
-    } });
+    expect(readMetadata(source().value)).toMatchObject({
+      body,
+      metadata: {
+        title: 'Form title',
+        slug: 'source-path',
+        summary: '表单摘要\n第二行',
+        cover: '/uploads/changed.png',
+        category: '#notes',
+        tags: ['Rust'],
+        custom: { preserve: ['a', 'b'] },
+      },
+    });
   });
 
   it('源码中的中文标题自动预览，中文 slug 失焦后规范并写回 metadata', async () => {
     await render();
     await change('[aria-label="Source"]', writeMetadata(body, { title: '中文标题', custom: 'keep' }));
-    await act(async () => { await vi.waitFor(() => expect(mocks.previewSlug).toHaveBeenCalledWith('中文标题'), { timeout: 1500, interval: 20 }); });
+    await act(async () => {
+      await vi.waitFor(() => expect(mocks.previewSlug).toHaveBeenCalledWith('中文标题'), {
+        timeout: 1500,
+        interval: 20,
+      });
+    });
     expect(slug().value).toBe('zhong-wen-biao-ti');
     expect(mocks.previewSlug).toHaveBeenCalledWith('中文标题');
     expect(readMetadata(source().value).metadata?.slug).toBe('zhong-wen-biao-ti');
@@ -169,12 +262,19 @@ describe('文章 metadata 编辑与保存集成', () => {
     expect(router.state.location.pathname).toBe('/articles/31');
     expect(mocks.createCategory).toHaveBeenCalledExactlyOnceWith({ name: '新分类' });
     expect(mocks.createTag).toHaveBeenCalledExactlyOnceWith({ name: '新标签' });
-    expect(mocks.createPost).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ category_id: 12, tags: [21, 9] }));
+    expect(mocks.createPost).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ category_id: 12, tags: [21, 9] }),
+    );
     expect(stored.category_id).toBe(12);
     expect(stored.tags?.map((tag) => tag.id)).toEqual([21, 9]);
-    expect(readMetadata(stored.content_md)).toMatchObject({ body, metadata: {
-      category: '#new-category', tags: ['新标签', 'Rust'], custom: { preserve: ['a', 'b'] },
-    } });
+    expect(readMetadata(stored.content_md)).toMatchObject({
+      body,
+      metadata: {
+        category: '#new-category',
+        tags: ['新标签', 'Rust'],
+        custom: { preserve: ['a', 'b'] },
+      },
+    });
     expect(readMetadata(source().value).metadata?.category).toBe('#new-category');
   });
 
@@ -217,9 +317,14 @@ describe('文章 metadata 编辑与保存集成', () => {
     await click('保存草稿');
     expect(mocks.createCategory).toHaveBeenCalledExactlyOnceWith({ name: '主动新分类' });
     expect(stored.category_id).toBe(12);
-    expect(readMetadata(stored.content_md)).toMatchObject({ body, metadata: {
-      category: '#new-category', title: 'Edited', custom: 'keep',
-    } });
+    expect(readMetadata(stored.content_md)).toMatchObject({
+      body,
+      metadata: {
+        category: '#new-category',
+        title: 'Edited',
+        custom: 'keep',
+      },
+    });
   });
 
   it('只改正文和标题后分类列表迟到，仅校准分类并保留最新内容', async () => {
@@ -234,9 +339,14 @@ describe('文章 metadata 编辑与保存集成', () => {
     await change('[aria-label="Source"]', edited);
     await act(() => initial.resolve({ categories }));
     expect(document.querySelector('[role="combobox"]')?.textContent).toContain('随笔');
-    expect(readMetadata(source().value)).toMatchObject({ body: editedBody, metadata: {
-      category: '#notes', title: 'Edited', custom: 'updated',
-    } });
+    expect(readMetadata(source().value)).toMatchObject({
+      body: editedBody,
+      metadata: {
+        category: '#notes',
+        title: 'Edited',
+        custom: 'updated',
+      },
+    });
     await click('保存草稿');
     expect(mocks.createCategory).not.toHaveBeenCalled();
     expect(stored.category_id).toBe(7);
@@ -265,7 +375,10 @@ describe('文章 metadata 编辑与保存集成', () => {
     await click('发布');
     expect(mocks.createPost).toHaveBeenCalledOnce();
     expect(mocks.updatePost).toHaveBeenCalledExactlyOnceWith(31, { content_md: expect.any(String) });
-    expect(readMetadata(stored.content_md)).toMatchObject({ body, metadata: { slug: 'source-path-2', custom: { preserve: ['a', 'b'] } } });
+    expect(readMetadata(stored.content_md)).toMatchObject({
+      body,
+      metadata: { slug: 'source-path-2', custom: { preserve: ['a', 'b'] } },
+    });
     expect(slug().value).toBe('source-path-2');
     expect(slug().readOnly).toBe(true);
     await act(() => publication.resolve({ ok: true }));
@@ -287,7 +400,10 @@ describe('文章 metadata 编辑与保存集成', () => {
     await click('发布');
     expect(mocks.createPost).toHaveBeenCalledOnce();
     expect(mocks.updatePost).toHaveBeenCalledTimes(2);
-    expect(mocks.updatePost.mock.calls[1]).toEqual([31, expect.objectContaining({ slug: 'source-path-2', status: 'published' })]);
+    expect(mocks.updatePost.mock.calls[1]).toEqual([
+      31,
+      expect.objectContaining({ slug: 'source-path-2', status: 'published' }),
+    ]);
     expect(readMetadata(stored.content_md).metadata?.slug).toBe('source-path-2');
     expect(stored.published_at).toBe(date);
     expect(slug().readOnly).toBe(true);

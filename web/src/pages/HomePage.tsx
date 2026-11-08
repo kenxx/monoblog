@@ -15,9 +15,7 @@ function PostItem({ post }: { post: ContentPost }) {
         <time dateTime={post.publishedAt ?? ''}>{formatDate(post.publishedAt)}</time>
         {post.category && <span> · {post.category.name}</span>}
       </div>
-      {post.summary && (
-        <p className="mt-1 text-neutral-600 dark:text-neutral-400">{post.summary}</p>
-      )}
+      {post.summary && <p className="mt-1 text-neutral-600 dark:text-neutral-400">{post.summary}</p>}
     </li>
   );
 }
@@ -63,10 +61,7 @@ export function HomePage({
             {page} / {totalPages}
           </span>
           {page < totalPages ? (
-            <a
-              href={`/page/${page + 1}/`}
-              className="text-sky-700 hover:underline dark:text-sky-400"
-            >
+            <a href={`/page/${page + 1}/`} className="text-sky-700 hover:underline dark:text-sky-400">
               下一页 →
             </a>
           ) : (

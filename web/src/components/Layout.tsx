@@ -10,15 +10,7 @@ import type { ContentPage, SiteInfo } from '../lib/content';
  * 默认无客户端 JS；含表格 / 代码块 / 评论区的页面由 site.tsx 在
  * <head> 内单独注入渐进增强脚本（见 scripts/site.tsx）。
  */
-export function Layout({
-  site,
-  navPages,
-  children,
-}: {
-  site: SiteInfo;
-  navPages: ContentPage[];
-  children: ReactNode;
-}) {
+export function Layout({ site, navPages, children }: { site: SiteInfo; navPages: ContentPage[]; children: ReactNode }) {
   const ordered = [...navPages].sort((a, b) => a.navOrder - b.navOrder);
   return (
     <div className="min-h-screen bg-white font-sans text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100">
@@ -28,26 +20,16 @@ export function Layout({
             <a href="/" className="text-xl font-bold tracking-tight">
               {site.title}
             </a>
-            {site.subtitle && (
-              <span className="text-sm text-neutral-500 dark:text-neutral-400">
-                {site.subtitle}
-              </span>
-            )}
+            {site.subtitle && <span className="text-sm text-neutral-500 dark:text-neutral-400">{site.subtitle}</span>}
           </div>
           <nav className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="站点导航">
             <a href="/" className="text-neutral-600 hover:underline dark:text-neutral-300">
               首页
             </a>
-            <a
-              href="/archive/"
-              className="text-neutral-600 hover:underline dark:text-neutral-300"
-            >
+            <a href="/archive/" className="text-neutral-600 hover:underline dark:text-neutral-300">
               归档
             </a>
-            <a
-              href="/albums/"
-              className="text-neutral-600 hover:underline dark:text-neutral-300"
-            >
+            <a href="/albums/" className="text-neutral-600 hover:underline dark:text-neutral-300">
               相册
             </a>
             {ordered.map((p) => (
@@ -59,10 +41,7 @@ export function Layout({
                 {p.title}
               </a>
             ))}
-            <a
-              href="/feed.xml"
-              className="text-neutral-600 hover:underline dark:text-neutral-300"
-            >
+            <a href="/feed.xml" className="text-neutral-600 hover:underline dark:text-neutral-300">
               RSS
             </a>
           </nav>
@@ -70,9 +49,7 @@ export function Layout({
       </header>
       <main className="mx-auto max-w-3xl px-4 py-8">{children}</main>
       <footer className="border-t border-neutral-200 dark:border-neutral-800">
-        <div className="mx-auto max-w-3xl px-4 py-6 text-sm text-neutral-500">
-          {site.title} · 静态站点
-        </div>
+        <div className="mx-auto max-w-3xl px-4 py-6 text-sm text-neutral-500">{site.title} · 静态站点</div>
       </footer>
     </div>
   );

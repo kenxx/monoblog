@@ -5,15 +5,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsPage } from './Settings';
 
 const mocks = vi.hoisted(() => ({
-  getSettings: vi.fn(), saveSettings: vi.fn(), listBuilds: vi.fn(), triggerBuild: vi.fn(),
+  getSettings: vi.fn(),
+  saveSettings: vi.fn(),
+  listBuilds: vi.fn(),
+  triggerBuild: vi.fn(),
 }));
 vi.mock('../api/client', () => ({ adminApi: mocks }));
 vi.mock('./S3StorageSettings', () => ({ S3StorageSettings: () => <div data-storage-settings /> }));
 vi.mock('./AiSettings', () => ({ AiSettings: () => <div data-ai-settings /> }));
 
 const settings = {
-  site_title: '测试站点', site_subtitle: '站点副标题', comments_default: '1',
-  cdn_url: '', posts_per_page: '12',
+  site_title: '测试站点',
+  site_subtitle: '站点副标题',
+  comments_default: '1',
+  cdn_url: '',
+  posts_per_page: '12',
 };
 let root: ReturnType<typeof createRoot>;
 
@@ -45,8 +51,14 @@ async function click(label: string) {
 }
 function deferred<T>() {
   let resolve!: (value: T) => void, reject!: (error: unknown) => void;
-  return { promise: new Promise<T>((done, fail) => { resolve = done; reject = fail; }),
-    resolve: (value: T) => resolve(value), reject: (error: unknown) => reject(error) };
+  return {
+    promise: new Promise<T>((done, fail) => {
+      resolve = done;
+      reject = fail;
+    }),
+    resolve: (value: T) => resolve(value),
+    reject: (error: unknown) => reject(error),
+  };
 }
 
 describe('文章相册显示设置', () => {
@@ -118,8 +130,13 @@ describe('文章相册显示设置', () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(title, '新站点标题');
       title.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    const save = button('保存设置')!, build = button('更新网站')!;
-    await act(() => { save.click(); save.click(); build.click(); });
+    const save = button('保存设置')!,
+      build = button('更新网站')!;
+    await act(() => {
+      save.click();
+      save.click();
+      build.click();
+    });
     expect(mocks.saveSettings).toHaveBeenCalledTimes(1);
     expect(mocks.triggerBuild).not.toHaveBeenCalled();
     expect(build.disabled).toBe(true);
@@ -132,8 +149,13 @@ describe('文章相册显示设置', () => {
     const pending = deferred<unknown>();
     mocks.triggerBuild.mockReturnValueOnce(pending.promise);
     await render();
-    const save = button('保存设置')!, build = button('更新网站')!;
-    await act(() => { build.click(); build.click(); save.click(); });
+    const save = button('保存设置')!,
+      build = button('更新网站')!;
+    await act(() => {
+      build.click();
+      build.click();
+      save.click();
+    });
     expect(mocks.triggerBuild).toHaveBeenCalledTimes(1);
     expect(mocks.saveSettings).not.toHaveBeenCalled();
     expect(save.disabled).toBe(true);

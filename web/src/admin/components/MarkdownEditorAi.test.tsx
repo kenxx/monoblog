@@ -13,20 +13,35 @@ beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   document.body.innerHTML = '<div id="root"></div>';
   root = createRoot(document.getElementById('root')!);
-  action.mockReset(); change.mockReset();
+  action.mockReset();
+  change.mockReset();
   Object.defineProperty(Range.prototype, 'getClientRects', { configurable: true, value: () => [] });
-  Object.defineProperty(Range.prototype, 'getBoundingClientRect', { configurable: true, value: () => ({ left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 }) });
+  Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => ({ left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 }),
+  });
 });
-afterEach(async () => { await act(() => root.unmount()); });
+afterEach(async () => {
+  await act(() => root.unmount());
+});
 async function click(label: string) {
-  const button = [...document.querySelectorAll('button')].find((element) => element.getAttribute('aria-label') === label || element.textContent === label)!;
+  const button = [...document.querySelectorAll('button')].find(
+    (element) => element.getAttribute('aria-label') === label || element.textContent === label,
+  )!;
   await act(() => button.click());
 }
 
 describe('编辑区域的 AI 润色入口', () => {
   it('三个模式的 AI 按钮与公式等格式按钮属于同一工具栏，点击不改写正文', async () => {
-    await act(() => root.render(<MarkdownEditor value="原正文" onChange={change}
-      headerAction={<ArticleAiAction action="polish" onAction={action} disabled={false} />} />));
+    await act(() =>
+      root.render(
+        <MarkdownEditor
+          value="原正文"
+          onChange={change}
+          headerAction={<ArticleAiAction action="polish" onAction={action} disabled={false} />}
+        />,
+      ),
+    );
     for (const mode of ['所见即所得', '源码', '双栏']) {
       await click(mode);
       const button = document.querySelector<HTMLButtonElement>('[aria-label="AI 润色正文"]')!;
@@ -52,8 +67,16 @@ describe('编辑区域的 AI 润色入口', () => {
   });
 
   it('禁用状态下工具栏内的 AI 按钮不会触发润色或修改正文', async () => {
-    await act(() => root.render(<MarkdownEditor value="原正文" onChange={change} disabled
-      headerAction={<ArticleAiAction action="polish" onAction={action} disabled />} />));
+    await act(() =>
+      root.render(
+        <MarkdownEditor
+          value="原正文"
+          onChange={change}
+          disabled
+          headerAction={<ArticleAiAction action="polish" onAction={action} disabled />}
+        />,
+      ),
+    );
     const toolbar = document.querySelector<HTMLElement>('[role="toolbar"][aria-label="正文格式"]')!;
     const button = toolbar.querySelector<HTMLButtonElement>('[aria-label="AI 润色正文"]')!;
     expect(button.disabled).toBe(true);

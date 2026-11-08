@@ -11,29 +11,58 @@ let mounted = false;
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   document.body.innerHTML = '<div id="root"></div>';
-  root = createRoot(document.getElementById('root')!); mounted = true;
-  mocks.build.mockReset(); mocks.pending.mockReset();
+  root = createRoot(document.getElementById('root')!);
+  mounted = true;
+  mocks.build.mockReset();
+  mocks.pending.mockReset();
 });
-afterEach(async () => { if (mounted) await act(() => root.unmount()); });
+afterEach(async () => {
+  if (mounted) await act(() => root.unmount());
+});
 function Publisher() {
   const [dirty, setDirty] = useState(false);
-  const publication = useWebsitePublication({ progress: () => '发布中',
-    success: () => dirty ? '旧版本已上线，还有修改' : '已上线', failure: () => '更新失败' }, '', mocks.pending);
-  return <><button onClick={() => void publication.publish('article')}>发布</button>
-    <button onClick={() => void publication.retry()}>重试</button>
-    <button onClick={() => setDirty(true)}>修改</button>
-    <p>{publication.notice}</p><p>{publication.error}</p><p>{publication.pending}</p></>;
+  const publication = useWebsitePublication(
+    {
+      progress: () => '发布中',
+      success: () => (dirty ? '旧版本已上线，还有修改' : '已上线'),
+      failure: () => '更新失败',
+    },
+    '',
+    mocks.pending,
+  );
+  return (
+    <>
+      <button onClick={() => void publication.publish('article')}>发布</button>
+      <button onClick={() => void publication.retry()}>重试</button>
+      <button onClick={() => setDirty(true)}>修改</button>
+      <p>{publication.notice}</p>
+      <p>{publication.error}</p>
+      <p>{publication.pending}</p>
+    </>
+  );
 }
 async function click(label: string) {
-  await act(() => Array.from(document.querySelectorAll('button')).find((button) => button.textContent === label)!.click());
+  await act(() =>
+    Array.from(document.querySelectorAll('button'))
+      .find((button) => button.textContent === label)!
+      .click(),
+  );
 }
 describe('共用网站发布流程', () => {
   it('同一帧双击及发布中重试只启动一次，成功提示读取最新草稿状态', async () => {
     let finish!: (value: { ok: boolean }) => void;
-    mocks.build.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    mocks.build.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
     await act(() => root.render(<Publisher />));
     const button = document.querySelector<HTMLButtonElement>('button')!;
-    await act(() => { button.click(); button.click(); });
+    await act(() => {
+      button.click();
+      button.click();
+    });
     await click('重试');
     await click('修改');
     expect(mocks.build).toHaveBeenCalledTimes(1);
@@ -58,10 +87,16 @@ describe('共用网站发布流程', () => {
   });
   it('卸载后迟到结果不回写父组件的发布状态', async () => {
     let finish!: (value: { ok: boolean }) => void;
-    mocks.build.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    mocks.build.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
     await act(() => root.render(<Publisher />));
     await click('发布');
-    await act(() => root.unmount()); mounted = false;
+    await act(() => root.unmount());
+    mounted = false;
     await act(() => finish({ ok: true }));
     expect(mocks.pending.mock.calls).toEqual([[true]]);
   });

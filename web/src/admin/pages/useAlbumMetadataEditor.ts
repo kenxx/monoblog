@@ -27,7 +27,11 @@ export function useAlbumMetadataEditor({ onSaved }: { onSaved: () => void | Prom
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
-    return () => { alive.current = false; ++requests.current; session.current = null; };
+    return () => {
+      alive.current = false;
+      ++requests.current;
+      session.current = null;
+    };
   }, []);
 
   const loadPhotos = useCallback(async (current: EditSession) => {
@@ -51,8 +55,11 @@ export function useAlbumMetadataEditor({ onSaved }: { onSaved: () => void | Prom
   function open(album: EditableAlbum, knownPhotos?: PhotoDto[]) {
     if (savingRef.current) return;
     ++requests.current;
-    const current = { albumId: album.id, metadata: { name: album.name, description: album.description ?? '' },
-      coverPhotoId: album.cover_photo_id ?? null };
+    const current = {
+      albumId: album.id,
+      metadata: { name: album.name, description: album.description ?? '' },
+      coverPhotoId: album.cover_photo_id ?? null,
+    };
     session.current = current;
     setName(current.metadata.name);
     setDescription(current.metadata.description);
@@ -80,10 +87,16 @@ export function useAlbumMetadataEditor({ onSaved }: { onSaved: () => void | Prom
     const current = session.current;
     if (savingRef.current || !current) return;
     const metadata = { name: name.trim(), description: description.trim() };
-    if (!metadata.name) { setError('请输入相册名称'); return; }
+    if (!metadata.name) {
+      setError('请输入相册名称');
+      return;
+    }
     // 不接受加载失败或切换相册时留下的其他相册图片。
-    if (coverPhotoId !== current.coverPhotoId && coverPhotoId !== null &&
-      !photos.some((photo) => photo.id === coverPhotoId && photo.album_id === current.albumId)) {
+    if (
+      coverPhotoId !== current.coverPhotoId &&
+      coverPhotoId !== null &&
+      !photos.some((photo) => photo.id === coverPhotoId && photo.album_id === current.albumId)
+    ) {
       setError('请选择此相册中的封面图片');
       return;
     }
@@ -106,12 +119,21 @@ export function useAlbumMetadataEditor({ onSaved }: { onSaved: () => void | Prom
       if (!isCurrent()) return;
       stage = 'refresh';
       await onSaved();
-      if (isCurrent()) { session.current = null; ++requests.current; setIsOpen(false); }
+      if (isCurrent()) {
+        session.current = null;
+        ++requests.current;
+        setIsOpen(false);
+      }
     } catch (error) {
       if (isCurrent()) {
         const message = error instanceof Error ? error.message : '请重试';
-        setError(stage === 'cover' ? `封面保存失败：${message}` :
-          stage === 'refresh' ? `信息已保存，列表刷新失败：${message}` : message);
+        setError(
+          stage === 'cover'
+            ? `封面保存失败：${message}`
+            : stage === 'refresh'
+              ? `信息已保存，列表刷新失败：${message}`
+              : message,
+        );
       }
     } finally {
       savingRef.current = false;
@@ -119,6 +141,22 @@ export function useAlbumMetadataEditor({ onSaved }: { onSaved: () => void | Prom
     }
   }
 
-  return { isOpen, open, close, save, saving, error, name, setName, description, setDescription,
-    coverPhotoId, setCoverPhotoId, photos, photosLoading, photosError, reloadPhotos };
+  return {
+    isOpen,
+    open,
+    close,
+    save,
+    saving,
+    error,
+    name,
+    setName,
+    description,
+    setDescription,
+    coverPhotoId,
+    setCoverPhotoId,
+    photos,
+    photosLoading,
+    photosError,
+    reloadPhotos,
+  };
 }

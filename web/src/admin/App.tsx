@@ -1,12 +1,14 @@
-import {
-  Link,
-  Navigate,
-  Outlet,
-  RouterProvider,
-  createBrowserRouter,
-} from 'react-router';
+import { Link, Navigate, Outlet, RouterProvider, createBrowserRouter } from 'react-router';
 import { lazy, Suspense, type ReactNode } from 'react';
-import { IconArticle, IconExternalLink, IconLogout, IconMessageCircle, IconPhoto, IconSettings, IconTags } from '@tabler/icons-react';
+import {
+  IconArticle,
+  IconExternalLink,
+  IconLogout,
+  IconMessageCircle,
+  IconPhoto,
+  IconSettings,
+  IconTags,
+} from '@tabler/icons-react';
 import { AuthBridge, RequireAuth, useAuth, useLogout } from './lib/auth';
 import { NavigationGuardProvider } from './lib/navigation-guard';
 import { Btn, buttonClassName } from './components/ui';
@@ -19,7 +21,9 @@ const ArticleListPage = lazy(() => import('./pages/ArticleList').then((page) => 
 const ArticleEditPage = lazy(() => import('./pages/ArticleEdit').then((page) => ({ default: page.ArticleEditPage })));
 const ContentPage = lazy(() => import('./pages/Content').then((page) => ({ default: page.ContentPage })));
 const AlbumsPage = lazy(() => import('./pages/Albums').then((page) => ({ default: page.AlbumsPage })));
-const ArticleGalleryPage = lazy(() => import('./pages/ArticleGallery').then((page) => ({ default: page.ArticleGalleryPage })));
+const ArticleGalleryPage = lazy(() =>
+  import('./pages/ArticleGallery').then((page) => ({ default: page.ArticleGalleryPage })),
+);
 const AlbumDetailPage = lazy(() => import('./pages/AlbumDetail').then((page) => ({ default: page.AlbumDetailPage })));
 const CommentsPage = lazy(() => import('./pages/Comments').then((page) => ({ default: page.CommentsPage })));
 const SettingsPage = lazy(() => import('./pages/Settings').then((page) => ({ default: page.SettingsPage })));
@@ -33,7 +37,11 @@ const NAV: { to: string; label: string; icon: ReactNode }[] = [
 ];
 
 function guard(page: ReactNode) {
-  return <RequireAuth><Suspense fallback={<p className="text-sm text-neutral-500">正在加载…</p>}>{page}</Suspense></RequireAuth>;
+  return (
+    <RequireAuth>
+      <Suspense fallback={<p className="text-sm text-neutral-500">正在加载…</p>}>{page}</Suspense>
+    </RequireAuth>
+  );
 }
 
 function Layout() {
@@ -64,16 +72,23 @@ function Layout() {
           )}
           <div className="ml-auto flex flex-wrap items-center gap-1">
             <DisplayControls {...display} />
-            {status === 'authed' && <>
-              <a href="/" className={buttonClassName('ghost', 'sm')}>
-                <IconExternalLink size={16} aria-hidden="true" />查看前台
-              </a>
-              <Btn variant="ghost" size="sm" icon={<IconLogout size={16} />}
-                disabled={loggingOut} onClick={() => void logout()}
-              >
-                登出
-              </Btn>
-            </>}
+            {status === 'authed' && (
+              <>
+                <a href="/" className={buttonClassName('ghost', 'sm')}>
+                  <IconExternalLink size={16} aria-hidden="true" />
+                  查看前台
+                </a>
+                <Btn
+                  variant="ghost"
+                  size="sm"
+                  icon={<IconLogout size={16} />}
+                  disabled={loggingOut}
+                  onClick={() => void logout()}
+                >
+                  登出
+                </Btn>
+              </>
+            )}
           </div>
         </div>
       </nav>
@@ -86,27 +101,36 @@ function Layout() {
 
 const router = createBrowserRouter(
   [
-  {
-    element: (
-      <NavigationGuardProvider><AuthBridge>
-        <Layout />
-      </AuthBridge></NavigationGuardProvider>
-    ),
-    children: [
-      { path: '/login', element: <Suspense fallback={<p className="text-sm text-neutral-500">正在加载…</p>}><LoginPage /></Suspense> },
-      { path: '/', element: guard(<Navigate to="/articles" replace />) },
-      { path: '/articles', element: guard(<ArticleListPage />) },
-      { path: '/articles/new', element: guard(<ArticleEditPage />) },
-      { path: '/articles/:id', element: guard(<ArticleEditPage />) },
-      { path: '/content', element: guard(<ContentPage />) },
-      { path: '/albums', element: guard(<AlbumsPage />) },
-      { path: '/albums/article-images', element: guard(<ArticleGalleryPage />) },
-      { path: '/albums/:id', element: guard(<AlbumDetailPage />) },
-      { path: '/comments', element: guard(<CommentsPage />) },
-      { path: '/settings', element: guard(<SettingsPage />) },
-      { path: '*', element: guard(<Navigate to="/articles" replace />) },
-    ],
-  },
+    {
+      element: (
+        <NavigationGuardProvider>
+          <AuthBridge>
+            <Layout />
+          </AuthBridge>
+        </NavigationGuardProvider>
+      ),
+      children: [
+        {
+          path: '/login',
+          element: (
+            <Suspense fallback={<p className="text-sm text-neutral-500">正在加载…</p>}>
+              <LoginPage />
+            </Suspense>
+          ),
+        },
+        { path: '/', element: guard(<Navigate to="/articles" replace />) },
+        { path: '/articles', element: guard(<ArticleListPage />) },
+        { path: '/articles/new', element: guard(<ArticleEditPage />) },
+        { path: '/articles/:id', element: guard(<ArticleEditPage />) },
+        { path: '/content', element: guard(<ContentPage />) },
+        { path: '/albums', element: guard(<AlbumsPage />) },
+        { path: '/albums/article-images', element: guard(<ArticleGalleryPage />) },
+        { path: '/albums/:id', element: guard(<AlbumDetailPage />) },
+        { path: '/comments', element: guard(<CommentsPage />) },
+        { path: '/settings', element: guard(<SettingsPage />) },
+        { path: '*', element: guard(<Navigate to="/articles" replace />) },
+      ],
+    },
   ],
   // 后台由 Rust 服务托管在 /admin 下，basename 让刷新/深链正常工作
   { basename: '/admin' },

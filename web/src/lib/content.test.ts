@@ -73,9 +73,7 @@ describe('parseContent (v2)', () => {
     expect(c.albums[0].photos[0].thumbUrl).toContain('11t.jpg');
   });
   it('拒绝旧版本', () => {
-    expect(() => parseContent(JSON.stringify({ version: 1, posts: [] }))).toThrow(
-      /unsupported content.json version/,
-    );
+    expect(() => parseContent(JSON.stringify({ version: 1, posts: [] }))).toThrow(/unsupported content.json version/);
   });
   it('缺 site 对象时报错', () => {
     const bad = JSON.parse(v2);
@@ -134,9 +132,12 @@ describe('parseContent (v2)', () => {
     expect(legacy.site.articleGalleryDescription).toBeUndefined();
     input.site.articleGalleryName = '旅行影像';
     input.site.articleGalleryDescription = '';
-    expect(parseContent(JSON.stringify(input)).site).toEqual(expect.objectContaining({
-      articleGalleryName: '旅行影像', articleGalleryDescription: '',
-    }));
+    expect(parseContent(JSON.stringify(input)).site).toEqual(
+      expect.objectContaining({
+        articleGalleryName: '旅行影像',
+        articleGalleryDescription: '',
+      }),
+    );
   });
 
   it('旧照片快照兼容，新增视频和实况字段保留独立播放源与原件', () => {
@@ -144,14 +145,27 @@ describe('parseContent (v2)', () => {
     expect(parseContent(v2).albums[0].photos[0].mediaType).toBeUndefined();
     for (const mediaType of ['image', 'video', 'live_photo']) {
       Object.assign(input.albums[0].photos[0], {
-        mediaType, originalUrl: '/uploads/original.heic', videoUrl: 'https://cdn.example.com/motion.mp4',
-        motionOriginalUrl: '/uploads/original.mov', durationMs: 3200,
+        mediaType,
+        originalUrl: '/uploads/original.heic',
+        videoUrl: 'https://cdn.example.com/motion.mp4',
+        motionOriginalUrl: '/uploads/original.mov',
+        durationMs: 3200,
       });
-      expect(parseContent(JSON.stringify(input)).albums[0].photos[0]).toEqual(expect.objectContaining({
-        mediaType, originalUrl: '/uploads/original.heic', durationMs: 3200,
-      }));
+      expect(parseContent(JSON.stringify(input)).albums[0].photos[0]).toEqual(
+        expect.objectContaining({
+          mediaType,
+          originalUrl: '/uploads/original.heic',
+          durationMs: 3200,
+        }),
+      );
     }
-    Object.assign(input.albums[0].photos[0], { mediaType: 'image', originalUrl: '', videoUrl: '', motionOriginalUrl: '', durationMs: null });
+    Object.assign(input.albums[0].photos[0], {
+      mediaType: 'image',
+      originalUrl: '',
+      videoUrl: '',
+      motionOriginalUrl: '',
+      durationMs: null,
+    });
     expect(() => parseContent(JSON.stringify(input))).not.toThrow();
   });
 
@@ -162,9 +176,20 @@ describe('parseContent (v2)', () => {
   });
 
   it.each(['originalUrl', 'videoUrl', 'motionOriginalUrl'])('相册媒体地址拒绝不安全来源：%s', (key) => {
-    for (const value of [null, 42, 'javascript:alert(1)', 'data:video/mp4;base64,a', 'blob:https://example.com/id',
-      '//evil.example/file', '/%2Fevil.example/file', '/uploads\\file', '/uploads/%5Cfile', '/uploads/%0afile',
-      'https://user:password@example.com/file', ' /uploads/file']) {
+    for (const value of [
+      null,
+      42,
+      'javascript:alert(1)',
+      'data:video/mp4;base64,a',
+      'blob:https://example.com/id',
+      '//evil.example/file',
+      '/%2Fevil.example/file',
+      '/uploads\\file',
+      '/uploads/%5Cfile',
+      '/uploads/%0afile',
+      'https://user:password@example.com/file',
+      ' /uploads/file',
+    ]) {
       const input = JSON.parse(v2);
       input.albums[0].photos[0][key] = value;
       expect(() => parseContent(JSON.stringify(input))).toThrow(`photos[0].${key}`);

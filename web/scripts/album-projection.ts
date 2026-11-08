@@ -9,7 +9,7 @@ export function albumGridPhoto(photo: ContentPhoto) {
     thumb: photo.thumbUrl || photo.url,
     caption: photo.caption,
     mediaType,
-    durationMs: mediaType === 'image' ? null : photo.durationMs ?? null,
+    durationMs: mediaType === 'image' ? null : (photo.durationMs ?? null),
   };
 }
 

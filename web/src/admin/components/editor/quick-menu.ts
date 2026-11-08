@@ -5,14 +5,23 @@ import { buttonClassName } from '../ui';
 
 const styles: { style: BlockStyle; label: string; hint: string; keywords: string }[] = [
   { style: 'paragraph', label: '正文', hint: '普通段落', keywords: 'text paragraph 正文段落' },
-  ...[1, 2, 3, 4, 5, 6].map((level) => ({ style: `heading${level}` as BlockStyle, label: `${level} 级标题`, hint: '#'.repeat(level), keywords: `h${level} heading${level} title 标题${level}` })),
+  ...[1, 2, 3, 4, 5, 6].map((level) => ({
+    style: `heading${level}` as BlockStyle,
+    label: `${level} 级标题`,
+    hint: '#'.repeat(level),
+    keywords: `h${level} heading${level} title 标题${level}`,
+  })),
   { style: 'bullet', label: '无序列表', hint: '- 内容', keywords: 'list bullet ul 无序列表' },
   { style: 'ordered', label: '有序列表', hint: '1. 内容', keywords: 'list ordered ol 有序列表' },
   { style: 'task', label: '任务列表', hint: '- [ ] 内容', keywords: 'task checkbox todo 任务清单列表' },
   { style: 'quote', label: '引用', hint: '> 内容', keywords: 'quote blockquote 引用' },
   { style: 'code', label: '代码块', hint: '```', keywords: 'code pre 代码' },
 ];
-interface SlashQuery { from: number; to: number; query: string }
+interface SlashQuery {
+  from: number;
+  to: number;
+  query: string;
+}
 let menuSequence = 0;
 
 function slashQuery(view: EditorView): SlashQuery | null {
@@ -35,7 +44,10 @@ export class QuickMenu {
   private observer: ResizeObserver | null = null;
   private alive = true;
 
-  constructor(private view: EditorView, private enabled: () => boolean) {
+  constructor(
+    private view: EditorView,
+    private enabled: () => boolean,
+  ) {
     this.element = document.createElement('div');
     this.element.id = `editor-quick-menu-${++menuSequence}`;
     this.element.className = 'editor-quick-menu';
@@ -52,20 +64,38 @@ export class QuickMenu {
     this.update();
   }
 
-  get open() { return this.query !== null && this.element.isConnected; }
+  get open() {
+    return this.query !== null && this.element.isConnected;
+  }
 
   update = () => {
     if (!this.alive) return;
     const next = slashQuery(this.view);
     if (!next) this.dismissed = null;
-    if (!this.enabled() || !this.view.editable || this.view.composing || !this.view.hasFocus()
-      || !next || this.dismissed === next.from) { this.hide(); return; }
+    if (
+      !this.enabled() ||
+      !this.view.editable ||
+      this.view.composing ||
+      !this.view.hasFocus() ||
+      !next ||
+      this.dismissed === next.from
+    ) {
+      this.hide();
+      return;
+    }
     const queryChanged = this.query?.query !== next.query || this.query?.from !== next.from;
     this.query = next;
     const oldStyle = this.matches[this.active]?.style;
     const filter = next.query.trim().toLocaleLowerCase();
-    this.matches = styles.filter((option) => `${option.label} ${option.keywords} ${option.hint}`.toLocaleLowerCase().includes(filter));
-    this.active = queryChanged ? 0 : Math.max(0, this.matches.findIndex((option) => option.style === oldStyle));
+    this.matches = styles.filter((option) =>
+      `${option.label} ${option.keywords} ${option.hint}`.toLocaleLowerCase().includes(filter),
+    );
+    this.active = queryChanged
+      ? 0
+      : Math.max(
+          0,
+          this.matches.findIndex((option) => option.style === oldStyle),
+        );
     const newlyOpened = !this.element.isConnected;
     if (newlyOpened) document.body.append(this.element);
     if (queryChanged || newlyOpened) this.render();
@@ -75,18 +105,30 @@ export class QuickMenu {
 
   keyboard(event: KeyboardEvent): boolean {
     if (!this.open) return false;
-    if (event.key === 'Escape') { this.dismiss(); return true; }
+    if (event.key === 'Escape') {
+      this.dismiss();
+      return true;
+    }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       this.active = Math.max(0, Math.min(this.matches.length - 1, this.active + (event.key === 'ArrowDown' ? 1 : -1)));
-      this.updateActive(); return true;
+      this.updateActive();
+      return true;
     }
-    if (event.key === 'Enter' && this.matches.length) { this.choose(this.active); return true; }
+    if (event.key === 'Enter' && this.matches.length) {
+      this.choose(this.active);
+      return true;
+    }
     if (event.key === 'Tab') this.dismiss();
     return false;
   }
 
-  dismiss() { this.dismissed = this.query?.from ?? null; this.hide(); }
-  suspend() { this.hide(); }
+  dismiss() {
+    this.dismissed = this.query?.from ?? null;
+    this.hide();
+  }
+  suspend() {
+    this.hide();
+  }
 
   destroy() {
     this.alive = false;
@@ -145,7 +187,10 @@ export class QuickMenu {
       hint.textContent = option.hint;
       button.append(label, hint);
       button.addEventListener('pointermove', () => {
-        if (this.active !== index) { this.active = index; this.updateActive(); }
+        if (this.active !== index) {
+          this.active = index;
+          this.updateActive();
+        }
       });
       button.addEventListener('click', () => this.choose(index));
       this.element.append(button);
@@ -154,7 +199,9 @@ export class QuickMenu {
   }
 
   private updateActive() {
-    this.element.querySelectorAll('[role="option"]').forEach((option, index) => option.setAttribute('aria-selected', String(index === this.active)));
+    this.element
+      .querySelectorAll('[role="option"]')
+      .forEach((option, index) => option.setAttribute('aria-selected', String(index === this.active)));
     this.view.dom.setAttribute('aria-controls', this.element.id);
     if (this.matches.length) this.view.dom.setAttribute('aria-activedescendant', `${this.element.id}-${this.active}`);
     else this.view.dom.removeAttribute('aria-activedescendant');
@@ -176,7 +223,10 @@ export class QuickMenu {
       const topEdge = (viewport?.offsetTop ?? 0) + 8;
       const rightEdge = leftEdge + (viewport?.width ?? window.innerWidth) - 16;
       const bottomEdge = topEdge + (viewport?.height ?? window.innerHeight) - 16;
-      if (rightEdge <= leftEdge || bottomEdge <= topEdge || rect.bottom < topEdge || rect.top > bottomEdge) { this.hide(); return; }
+      if (rightEdge <= leftEdge || bottomEdge <= topEdge || rect.bottom < topEdge || rect.top > bottomEdge) {
+        this.hide();
+        return;
+      }
       const width = Math.max(0, Math.min(320, rightEdge - leftEdge));
       const desired = Math.min(this.element.scrollHeight || 340, 340);
       const below = Math.max(0, bottomEdge - rect.bottom - 6);
@@ -184,17 +234,28 @@ export class QuickMenu {
       const upwards = below < desired && above > below;
       const height = Math.min(desired, upwards ? above : below);
       const top = Math.max(topEdge, Math.min(upwards ? rect.top - height - 6 : rect.bottom + 6, bottomEdge - height));
-      Object.assign(this.element.style, { position: 'fixed', left: `${Math.max(leftEdge, Math.min(rect.left, rightEdge - width))}px`,
-        top: `${top}px`, width: `${width}px`, maxHeight: `${height}px` });
-    } catch { this.hide(); }
+      Object.assign(this.element.style, {
+        position: 'fixed',
+        left: `${Math.max(leftEdge, Math.min(rect.left, rightEdge - width))}px`,
+        top: `${top}px`,
+        width: `${width}px`,
+        maxHeight: `${height}px`,
+      });
+    } catch {
+      this.hide();
+    }
   }
 
   private keepFocus = (event: MouseEvent) => event.preventDefault();
   private outside = (event: PointerEvent) => {
-    if (event.target instanceof Node && !this.element.contains(event.target) && !this.view.dom.contains(event.target)) this.dismiss();
+    if (event.target instanceof Node && !this.element.contains(event.target) && !this.view.dom.contains(event.target))
+      this.dismiss();
   };
   private schedule = () => {
     if (!this.open || this.frame !== undefined) return;
-    this.frame = window.requestAnimationFrame(() => { this.frame = undefined; this.position(); });
+    this.frame = window.requestAnimationFrame(() => {
+      this.frame = undefined;
+      this.position();
+    });
   };
 }

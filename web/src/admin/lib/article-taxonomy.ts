@@ -9,19 +9,24 @@ export async function resolveArticleTaxonomy(form: ArticleForm, categories: Cate
   const parsed = readMetadata(form.content);
   if (parsed.error) throw new Error(parsed.error);
   const metadata = parsed.metadata;
-  const resolvedCategories = [...categories], resolvedTags = [...tags];
+  const resolvedCategories = [...categories],
+    resolvedTags = [...tags];
   let categoryId = form.categoryId;
   if (metadata?.category) {
     let category = categoryForMetadata(metadata.category, resolvedCategories);
     if (!category) {
       const refreshed = (await adminApi.listCategories()).categories;
-      resolvedCategories.push(...refreshed.filter((item) => !resolvedCategories.some((existing) => existing.id === item.id)));
+      resolvedCategories.push(
+        ...refreshed.filter((item) => !resolvedCategories.some((existing) => existing.id === item.id)),
+      );
       category = categoryForMetadata(metadata.category, resolvedCategories);
     }
     if (!category) {
-      if (metadata.category.startsWith('#')) throw new Error(`分类 ${metadata.category} 不存在，请选择已有分类或输入新分类名称。`);
-      try { category = await adminApi.createCategory({ name: metadata.category }); }
-      catch (error) {
+      if (metadata.category.startsWith('#'))
+        throw new Error(`分类 ${metadata.category} 不存在，请选择已有分类或输入新分类名称。`);
+      try {
+        category = await adminApi.createCategory({ name: metadata.category });
+      } catch (error) {
         if (!(error instanceof ApiError) || error.status !== 409) throw error;
         category = (await adminApi.listCategories()).categories.find((item) => item.name === metadata.category);
         if (!category) throw error;
@@ -30,7 +35,7 @@ export async function resolveArticleTaxonomy(form: ArticleForm, categories: Cate
     }
     categoryId = String(category.id);
   }
-  const tagIds = metadata?.tags ? [] as number[] : [...form.tagIds];
+  const tagIds = metadata?.tags ? ([] as number[]) : [...form.tagIds];
   let refreshedTags = false;
   for (const name of metadata?.tags ?? []) {
     let tag = resolvedTags.find((item) => item.name === name);
@@ -41,8 +46,9 @@ export async function resolveArticleTaxonomy(form: ArticleForm, categories: Cate
       tag = resolvedTags.find((item) => item.name === name);
     }
     if (!tag) {
-      try { tag = await adminApi.createTag({ name }); }
-      catch (error) {
+      try {
+        tag = await adminApi.createTag({ name });
+      } catch (error) {
         if (!(error instanceof ApiError) || error.status !== 409) throw error;
         tag = (await adminApi.listTags()).tags.find((item) => item.name === name);
         if (!tag) throw error;

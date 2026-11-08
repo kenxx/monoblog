@@ -10,13 +10,19 @@ export function writingModel(config: AiConfig): LanguageModel {
   const options = { apiKey: config.api_key, baseURL: config.base_url || undefined };
   switch (config.provider) {
     // Chat Completions 保持与常见 OpenAI 代理的兼容，也支持服务端搜索工具。
-    case 'openai': return createOpenAI(options).chat(config.model);
-    case 'anthropic': return createAnthropic(options)(config.model);
-    case 'deepseek': return createDeepSeek(options)(config.model);
-    case 'openrouter': return createOpenRouter(options)(config.model);
-    case 'openai_compatible': return createOpenAICompatible({
-      name: 'monoblog-compatible', apiKey: options.apiKey,
-      baseURL: config.base_url.replace(/\/$/, ''),
-    })(config.model);
+    case 'openai':
+      return createOpenAI(options).chat(config.model);
+    case 'anthropic':
+      return createAnthropic(options)(config.model);
+    case 'deepseek':
+      return createDeepSeek(options)(config.model);
+    case 'openrouter':
+      return createOpenRouter(options)(config.model);
+    case 'openai_compatible':
+      return createOpenAICompatible({
+        name: 'monoblog-compatible',
+        apiKey: options.apiKey,
+        baseURL: config.base_url.replace(/\/$/, ''),
+      })(config.model);
   }
 }
