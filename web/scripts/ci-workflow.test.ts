@@ -34,16 +34,18 @@ describe('CI gates', () => {
     expect(step?.['continue-on-error']).toBeUndefined();
   });
 
-  it('runs API and publishing integration after compilation without waiting for the audit', () => {
+  it('runs API, publishing and browser integration after compilation without waiting for the audit', () => {
     const validation = workflow.jobs.validation;
     expect(validation.needs).toBeUndefined();
     expect(validation['continue-on-error']).toBeUndefined();
     const compilation = validation.steps.findIndex((step) => step.run?.includes('pnpm build'));
+    const engines = validation.steps.findIndex((step) => step.run?.includes('playwright install'));
     const integration = validation.steps.findIndex(
-      (step) => step.run === 'node scripts/smoke-test.mjs --skip-code-build',
+      (step) => step.run === 'node scripts/smoke-test.mjs --skip-code-build --browser',
     );
     expect(compilation).toBeGreaterThanOrEqual(0);
-    expect(integration).toBeGreaterThan(compilation);
+    expect(engines).toBeGreaterThan(compilation);
+    expect(integration).toBeGreaterThan(engines);
     expect(validation.steps[integration].if).toBeUndefined();
     expect(validation.steps[integration]['continue-on-error']).toBeUndefined();
     expect(validation.steps.some((step) => step.run?.includes('pnpm audit'))).toBe(false);
