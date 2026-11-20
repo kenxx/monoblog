@@ -35,13 +35,14 @@ describe('公开相册看图模式', () => {
     const { root, dialog, first, get } = mount();
     first.click();
     expect(dialog.open).toBe(true);
-    expect(get('count').textContent).toBe('1 / 2');
+    expect(get('count').textContent).toBe('01 / 02');
     expect(get('prev').matches(':disabled')).toBe(true);
     expect(get('media').querySelector('img')?.getAttribute('src')).toBe('/one.jpg');
     get('zoom').click();
     expect(get('media').hasAttribute('data-zoomed')).toBe(true);
     get('zoom').click();
     dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(get('count').textContent).toBe('02 / 02');
     const video = get('media').querySelector('video')!;
     expect(video.autoplay).toBe(false);
     expect(video.muted && video.loop && video.controls).toBe(true);
