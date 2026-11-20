@@ -5,11 +5,13 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconLayoutGrid,
+  IconInfoCircle,
   IconMaximize,
   IconX,
 } from '@tabler/icons-react';
 import { AlbumMediaBadge } from '../components/AlbumMedia';
 import { Layout } from '../components/Layout';
+import { PhotoInspector } from '../components/PhotoInspector';
 import { articleGalleryInfo } from '../lib/article-images';
 import { albumMediaPlaceholder } from '../lib/album-presentation';
 import {
@@ -122,6 +124,8 @@ function GalleryTile({ item, eager }: { item: GalleryPhoto; eager: boolean }) {
         className="gallery-tile"
         data-gallery-photo=""
         data-full={projected.url}
+        data-original={projected.original ?? undefined}
+        data-duration={projected.durationMs ?? undefined}
         data-video={projected.video ?? undefined}
         data-kind={projected.mediaType}
         data-title={projected.caption}
@@ -155,6 +159,15 @@ function GalleryViewer() {
             <h2 id="gallery-viewer-title" data-gallery-title="" />
           </div>
           <div className="gallery-viewer-actions">
+            <button
+              type="button"
+              data-gallery-info=""
+              aria-label="媒体信息"
+              aria-controls="gallery-viewer-info"
+              aria-expanded="false"
+            >
+              <IconInfoCircle size={21} aria-hidden="true" />
+            </button>
             <button type="button" data-gallery-zoom="" aria-label="放大照片" aria-pressed="false">
               <IconMaximize size={19} aria-hidden="true" />
             </button>
@@ -163,16 +176,20 @@ function GalleryViewer() {
             </button>
           </div>
         </header>
-        <div className="gallery-viewer-body">
-          <button type="button" data-gallery-prev="" aria-label="上一张">
-            <IconChevronLeft size={25} aria-hidden="true" />
-          </button>
-          <div className="gallery-viewer-media" data-gallery-media="" />
-          <button type="button" data-gallery-next="" aria-label="下一张">
-            <IconChevronRight size={25} aria-hidden="true" />
-          </button>
+        <div className="gallery-viewer-stage">
+          <div className="gallery-viewer-body">
+            <button type="button" data-gallery-prev="" aria-label="上一张">
+              <IconChevronLeft size={25} aria-hidden="true" />
+            </button>
+            <div className="gallery-viewer-media" data-gallery-media="" />
+            <button type="button" data-gallery-next="" aria-label="下一张">
+              <IconChevronRight size={25} aria-hidden="true" />
+            </button>
+          </div>
+          <PhotoInspector id="gallery-viewer-info" hidden />
         </div>
         <footer>
+          <div className="gallery-filmstrip" data-gallery-filmstrip="" role="group" aria-label="相册缩略图" hidden />
           <time data-gallery-date="" />
           <a data-gallery-detail="" href="/albums/">
             查看单张页面 <IconArrowRight size={16} aria-hidden="true" />

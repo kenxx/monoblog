@@ -1,3 +1,5 @@
+import { createInspector, enhanceSinglePhoto } from '../lib/photo-inspector/inspector';
+
 /** Enhance normal photo links only where the native modal dialog is supported. */
 export function enhanceGallery(root: HTMLElement) {
   const dialog = root.querySelector<HTMLDialogElement>('[data-gallery-viewer]');
@@ -11,6 +13,19 @@ export function enhanceGallery(root: HTMLElement) {
   const close = dialog.querySelector<HTMLButtonElement>('[data-gallery-close]');
   const prev = dialog.querySelector<HTMLButtonElement>('[data-gallery-prev]');
   const next = dialog.querySelector<HTMLButtonElement>('[data-gallery-next]');
+  const info = dialog.querySelector<HTMLButtonElement>('[data-gallery-info]');
+  const panel = dialog.querySelector<HTMLElement>('[data-photo-inspector]');
+  const inspector = panel ? createInspector(panel) : null;
+  const filmstrip = dialog.querySelector<HTMLElement>('[data-gallery-filmstrip]');
+  const wide = typeof matchMedia === 'function' ? matchMedia('(min-width: 56rem)') : null;
+  let infoOverride: boolean | null = null;
+  function syncPanel() {
+    const open = infoOverride ?? wide?.matches ?? false;
+    if (open === false && panel?.contains(document.activeElement)) info?.focus();
+    info?.setAttribute('aria-expanded', String(open));
+    inspector?.visible(open);
+  }
+
   const zoom = dialog.querySelector<HTMLButtonElement>('[data-gallery-zoom]');
   if (!title || !count || !date || !media || !detail || !close || !prev || !next || !zoom || !tiles.length) return;
 
@@ -29,7 +44,7 @@ export function enhanceGallery(root: HTMLElement) {
   function show(at: number) {
     if (at < 0 || at >= tiles.length) return;
     const tile = tiles[at];
-    const { full, video, kind, title: caption, date: taken } = tile.dataset;
+    const { full, original, video, kind, title: caption, date: taken, duration } = tile.dataset;
     const label = caption ?? '';
     const playback = kind !== 'image' && video;
     const asset = playback ? document.createElement('video') : document.createElement('img');
@@ -64,6 +79,27 @@ export function enhanceGallery(root: HTMLElement) {
       close!.focus();
     resetZoom();
     media!.replaceChildren(asset);
+    inspector?.set({ kind: kind ?? 'image', full, original, taken, durationMs: Number(duration), element: asset });
+    if (filmstrip) {
+      const keepFocus = filmstrip.contains(activeControl);
+      const first = Math.max(0, Math.min(tiles.length - 9, index - 4));
+      const buttons = tiles.slice(first, first + 9).map((link, offset) => {
+        const n = first + offset;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('aria-label', link.dataset.title || `照片 ${n + 1}`);
+        button.setAttribute('aria-current', n === index ? 'true' : 'false');
+        const thumbnail = document.createElement('img');
+        thumbnail.alt = '';
+        thumbnail.src = link.querySelector('img')?.src || '';
+        button.append(thumbnail);
+        button.addEventListener('click', () => show(n));
+        return button;
+      });
+      filmstrip.replaceChildren(...buttons);
+      filmstrip.hidden = tiles.length < 2;
+      if (keepFocus) buttons[index - first]?.focus();
+    }
   }
 
   root.addEventListener('click', (event) => {
@@ -80,7 +116,6 @@ export function enhanceGallery(root: HTMLElement) {
     const tile = event.target.closest<HTMLAnchorElement>('a[data-gallery-photo]');
     const at = tile ? tiles.indexOf(tile) : -1;
     if (at < 0 || dialog.open) return;
-    show(at);
     try {
       dialog.showModal();
     } catch {
@@ -89,7 +124,16 @@ export function enhanceGallery(root: HTMLElement) {
     }
     event.preventDefault();
     opener = tile;
+    syncPanel();
+    show(at);
     close.focus();
+  });
+  info?.addEventListener('click', () => {
+    infoOverride = info.getAttribute('aria-expanded') !== 'true';
+    syncPanel();
+  });
+  wide?.addEventListener('change', () => {
+    if (dialog.open) syncPanel();
   });
   close.addEventListener('click', () => dialog.close());
   prev.addEventListener('click', () => show(index - 1));
@@ -141,6 +185,7 @@ export function enhanceGallery(root: HTMLElement) {
     { passive: true },
   );
   dialog.addEventListener('close', () => {
+    inspector?.set(null);
     media.replaceChildren();
     index = -1;
     touch = null;
@@ -151,4 +196,5 @@ export function enhanceGallery(root: HTMLElement) {
 
 if (typeof document !== 'undefined') {
   document.querySelectorAll<HTMLElement>('[data-gallery-wall]').forEach(enhanceGallery);
+  document.querySelectorAll<HTMLElement>('[data-gallery-single]').forEach(enhanceSinglePhoto);
 }

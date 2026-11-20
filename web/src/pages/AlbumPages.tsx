@@ -1,5 +1,6 @@
 export { AlbumIndexPage, AlbumPage } from './GalleryPages';
 import { Layout } from '../components/Layout';
+import { PhotoInspector } from '../components/PhotoInspector';
 import { AlbumMedia } from '../components/AlbumMedia';
 import { albumMediaDownloads, albumMediaType } from '../lib/album-presentation';
 import type { ContentAlbum, ContentPage, ContentPhoto, SiteInfo } from '../lib/content';
@@ -32,34 +33,45 @@ export function PhotoPage({
           {album.name}
         </a>
       </p>
-      <figure className="mx-auto mt-4 max-w-5xl">
-        {albumMediaType(photo) === 'image' ? (
-          <a href={photo.url} title="查看大图">
-            <AlbumMedia media={photo} alt={photo.caption || `照片 ${photo.id}`} />
-          </a>
-        ) : (
-          <AlbumMedia media={photo} alt={photo.caption || `照片 ${photo.id}`} />
-        )}
-        {(photo.caption || date) && (
-          <figcaption className="mt-3 text-center text-sm text-neutral-500">
-            {photo.caption}
-            {photo.caption && date && ' · '}
-            {date && <time dateTime={photo.takenAt ?? ''}>{date}</time>}
-          </figcaption>
-        )}
-        <div className="mt-3 flex flex-wrap justify-center gap-4 text-sm">
-          {albumMediaDownloads(photo).map((download) => (
-            <a
-              key={download.label}
-              href={download.url}
-              download
-              className="text-sky-700 hover:underline dark:text-sky-400"
-            >
-              {download.label}
+      <div
+        className="gallery-single"
+        data-gallery-single=""
+        data-kind={albumMediaType(photo)}
+        data-full={photo.url}
+        data-original={albumMediaType(photo) === 'video' ? undefined : photo.originalUrl || photo.url}
+        data-date={date || undefined}
+        data-duration={albumMediaType(photo) === 'image' ? undefined : (photo.durationMs ?? undefined)}
+      >
+        <figure className="mx-auto mt-4 max-w-5xl">
+          {albumMediaType(photo) === 'image' ? (
+            <a href={photo.url} title="查看大图">
+              <AlbumMedia media={photo} alt={photo.caption || `照片 ${photo.id}`} />
             </a>
-          ))}
-        </div>
-      </figure>
+          ) : (
+            <AlbumMedia media={photo} alt={photo.caption || `照片 ${photo.id}`} />
+          )}
+          {(photo.caption || date) && (
+            <figcaption className="mt-3 text-center text-sm text-neutral-500">
+              {photo.caption}
+              {photo.caption && date && ' · '}
+              {date && <time dateTime={photo.takenAt ?? ''}>{date}</time>}
+            </figcaption>
+          )}
+          <div className="mt-3 flex flex-wrap justify-center gap-4 text-sm">
+            {albumMediaDownloads(photo).map((download) => (
+              <a
+                key={download.label}
+                href={download.url}
+                download
+                className="text-sky-700 hover:underline dark:text-sky-400"
+              >
+                {download.label}
+              </a>
+            ))}
+          </div>
+        </figure>
+        <PhotoInspector id="gallery-single-info" hidden />
+      </div>
       <nav className="mt-8 flex items-center justify-between text-sm" aria-label="照片导航">
         {prev ? (
           <a

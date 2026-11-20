@@ -465,6 +465,7 @@ export function planSite(
           body: renderToStaticMarkup(
             <PhotoPage site={site} navPages={navPages} album={a} photo={ph} prev={prev} next={next} />,
           ),
+          scripts: [opts.assets.galleryViewer],
         }),
       );
     });

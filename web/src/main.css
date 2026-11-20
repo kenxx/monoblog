@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import 'katex/dist/katex.min.css';
 @import './gallery.css';
+@import './photo-inspector.css';
 @plugin "@tailwindcss/typography";
 
 /*

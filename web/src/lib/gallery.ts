@@ -67,6 +67,7 @@ export function galleryPhotoProjection({ href, photo }: GalleryPhoto) {
     href,
     thumb: albumMediaPreviewUrl(photo),
     url: photo.url,
+    original: albumMediaType(photo) === 'video' ? null : photo.originalUrl || photo.url,
     video: albumMediaType(photo) === 'image' ? null : photo.videoUrl || null,
     caption: photo.caption || `${albumMediaLabel(photo)} ${photo.id}`,
     date: photoDate(photo.takenAt),

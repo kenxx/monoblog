@@ -9,6 +9,7 @@ export function albumDetailPhoto(photo: ContentPhoto) {
     url: photo.url,
     caption: photo.caption,
     takenAt: photo.takenAt,
+    durationMs: mediaType === 'image' ? null : (photo.durationMs ?? null),
     mediaType,
     originalUrl: photo.originalUrl || (mediaType === 'video' ? photo.videoUrl || '' : photo.url),
     videoUrl: mediaType === 'image' ? '' : photo.videoUrl || '',

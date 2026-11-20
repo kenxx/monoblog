@@ -122,7 +122,11 @@ describe('公开相册媒体', () => {
       );
     }
     const duration = fixture({ ...video, durationMs: 3000 });
-    expect(changed(before, duration)).toEqual(['albums/index.html', 'albums/trip/index.html']);
+    expect(changed(before, duration)).toEqual([
+      'albums/index.html',
+      'albums/trip/1/index.html',
+      'albums/trip/index.html',
+    ]);
     const live = fixture({ ...video, mediaType: 'live_photo', motionOriginalUrl: '/uploads/live.mov' });
     expect(changed(before, live)).toEqual(['albums/index.html', 'albums/trip/1/index.html', 'albums/trip/index.html']);
     const motion = structuredClone(live);
