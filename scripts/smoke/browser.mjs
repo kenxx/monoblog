@@ -18,9 +18,10 @@ async function noPageOverflow(page) {
   const widths = await page.evaluate(() => ({
     actual: document.documentElement.scrollWidth,
     viewport: document.documentElement.clientWidth,
-    expected: window.innerWidth,
+    innerWidth: window.innerWidth,
   }));
-  assert.ok(widths.actual <= widths.viewport + 1 && widths.expected <= widths.viewport + 1,
+  // clientWidth excludes a traditional vertical scrollbar; innerWidth includes it.
+  assert.ok(widths.actual <= widths.viewport + 1 && widths.viewport <= page.viewportSize().width + 1,
     `${new URL(page.url()).pathname}: page overflow ${JSON.stringify(widths)}`);
 }
 
