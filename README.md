@@ -363,6 +363,12 @@ macOS 可用 `brew install imagemagick ffmpeg`；本机验证版本为 ImageMagi
 草稿、导航页、未引用的上传文件不会进入文章相册。
 普通相册的看图弹窗在宽屏默认打开信息栏，窄屏可点「媒体信息」展开。直方图依据可读取的预览像素近似计算，不是 RAW 直方图。浏览器仅在显示信息时按需读取公开原图头部（至多 512 KiB）；不读取 GPS、设备序列号或作者字段。原图没有 EXIF、格式不支持或图片存储未开放跨域读取时，信息栏保留可取得的项目并说明缺失；这不会影响图片展示或视频播放。
 
+### 公站相册地点（可选）
+
+暗房右侧的地点卡仅使用明确列入 `web/src/lib/photo-inspector/public-locations.json` 的**公开约略位置**，不从原图 EXIF 读 GPS。文件默认为空；例如要将相册 `coast` 中编号 `42` 的照片标记在里斯本附近，可加 `{"coast/42":{"name":"里斯本附近","lat":38.72,"lon":-9.14}}`，然后重新构建和发布。最好填写城市或地区代表点，而不是精确拍摄点。页面会将输入限制在两位小数。
+
+内嵌地图使用 [Natural Earth 1:50m 陆地数据](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_50m_land.geojson)（[公有领域](https://www.naturalearthdata.com/about/terms-of-use/)），以量化、差分压缩后的轮廓包随站点提供；只有点击“打开地图”才访问 OpenStreetMap。地点卡与原图下载相互独立：如果公开原图本身带 GPS，访客下载后仍可读到，发布前应使用去除位置元数据的公开副本。
+
 关闭开关并更新网站后，文章相册入口、索引、大图页面和 sitemap 链接都会移除，
 旧相册页面返回 404。旧版快照缺少此设置时同样默认隐藏。
 
@@ -594,9 +600,3 @@ postcss-selector-parser 路径指定正式修复版；升级上游依赖后可�
   复杂 Mermaid 图表仍需结合实际内容检查。
 - Live Photo 导入按同名照片与 MOV 配对，须同时选中两个原件；不支持把单个 Apple Photos 项目直接拖成实况照片。
 - 公开站评论区、表格排序、代码复制是仅有的三处客户端 JS（渐进增强），其余页面零 JS。
-
-### 公站相册地点（可选）
-
-暗房右侧的地点卡仅使用明确列入 `web/src/lib/photo-inspector/public-locations.json` 的**公开约略位置**，不从原图 EXIF 读 GPS。文件默认为空；例如要将相册 `coast` 中编号 `42` 的照片标记在里斯本附近，可加 `{"coast/42":{"name":"里斯本附近","lat":38.72,"lon":-9.14}}`，然后重新构建和发布。最好填写城市或地区代表点，而不是精确拍摄点。页面会将输入限制在两位小数。
-
-内嵌地图使用 [Natural Earth 1:50m 陆地数据](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_50m_land.geojson)（[公有领域](https://www.naturalearthdata.com/about/terms-of-use/)），以量化、差分压缩后的轮廓包随站点提供；只有点击“打开地图”才访问 OpenStreetMap。地点卡与原图下载相互独立：如果公开原图本身带 GPS，访客下载后仍可读到，发布前应使用去除位置元数据的公开副本。
