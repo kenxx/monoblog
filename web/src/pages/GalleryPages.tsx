@@ -130,6 +130,7 @@ function GalleryTile({ item, eager }: { item: GalleryPhoto; eager: boolean }) {
         data-kind={projected.mediaType}
         data-title={projected.caption}
         data-date={projected.date ?? undefined}
+        data-location={projected.location ? JSON.stringify(projected.location) : undefined}
       >
         <div className="gallery-tile-media">
           <img
@@ -153,48 +154,61 @@ function GalleryViewer() {
   return (
     <dialog className="gallery-viewer" aria-labelledby="gallery-viewer-title" data-gallery-viewer="">
       <div className="gallery-viewer-shell">
-        <header>
-          <div>
-            <span data-gallery-count="" aria-live="polite" />
-            <h2 id="gallery-viewer-title" data-gallery-title="" />
-          </div>
-          <div className="gallery-viewer-actions">
-            <button
-              type="button"
-              data-gallery-info=""
-              aria-label="媒体信息"
-              aria-controls="gallery-viewer-info"
-              aria-expanded="false"
-            >
-              <IconInfoCircle size={21} aria-hidden="true" />
-            </button>
-            <button type="button" data-gallery-zoom="" aria-label="放大照片" aria-pressed="false">
-              <IconMaximize size={19} aria-hidden="true" />
-            </button>
-            <button type="button" autoFocus data-gallery-close="" aria-label="关闭看图">
-              <IconX size={22} aria-hidden="true" />
-            </button>
-          </div>
-        </header>
-        <div className="gallery-viewer-stage">
+        <div className="gallery-workbench">
+          <header className="gallery-workbench-toolbar">
+            <div className="gallery-workbench-identity">
+              <span className="gallery-workbench-mark" aria-hidden="true">
+                <IconCamera size={15} stroke={1.6} />
+              </span>
+              <div className="gallery-workbench-heading">
+                <p>
+                  数码暗房 <span aria-hidden="true">/ DARKROOM</span>
+                </p>
+                <h2 id="gallery-viewer-title" data-gallery-title="" />
+              </div>
+            </div>
+            <div className="gallery-viewer-actions">
+              <button
+                type="button"
+                data-gallery-info=""
+                aria-label="媒体信息"
+                aria-controls="gallery-viewer-info"
+                aria-expanded="false"
+              >
+                <IconInfoCircle size={19} aria-hidden="true" />
+              </button>
+              <button type="button" data-gallery-zoom="" aria-label="放大照片" aria-pressed="false">
+                <IconMaximize size={17} aria-hidden="true" />
+              </button>
+              <button type="button" autoFocus data-gallery-close="" aria-label="关闭看图">
+                <IconX size={20} aria-hidden="true" />
+              </button>
+            </div>
+          </header>
           <div className="gallery-viewer-body">
             <button type="button" data-gallery-prev="" aria-label="上一张">
-              <IconChevronLeft size={25} aria-hidden="true" />
+              <IconChevronLeft size={23} aria-hidden="true" />
             </button>
             <div className="gallery-viewer-media" data-gallery-media="" />
             <button type="button" data-gallery-next="" aria-label="下一张">
-              <IconChevronRight size={25} aria-hidden="true" />
+              <IconChevronRight size={23} aria-hidden="true" />
             </button>
           </div>
-          <PhotoInspector id="gallery-viewer-info" hidden />
+          <footer className="gallery-workbench-rail">
+            <div className="gallery-workbench-status">
+              <span>
+                <span className="gallery-status-dot" aria-hidden="true" />{' '}
+                <span data-gallery-count="" aria-live="polite" />
+              </span>
+              <time data-gallery-date="" />
+              <a data-gallery-detail="" href="/albums/">
+                查看单张页面 <IconArrowRight size={14} aria-hidden="true" />
+              </a>
+            </div>
+            <div className="gallery-filmstrip" data-gallery-filmstrip="" role="group" aria-label="相册缩略图" hidden />
+          </footer>
         </div>
-        <footer>
-          <div className="gallery-filmstrip" data-gallery-filmstrip="" role="group" aria-label="相册缩略图" hidden />
-          <time data-gallery-date="" />
-          <a data-gallery-detail="" href="/albums/">
-            查看单张页面 <IconArrowRight size={16} aria-hidden="true" />
-          </a>
-        </footer>
+        <PhotoInspector id="gallery-viewer-info" hidden />
       </div>
     </dialog>
   );

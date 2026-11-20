@@ -1,3 +1,4 @@
+import { readPublicLocation } from '../lib/photo-inspector/location';
 import { createInspector, enhanceSinglePhoto } from '../lib/photo-inspector/inspector';
 
 /** Enhance normal photo links only where the native modal dialog is supported. */
@@ -44,7 +45,7 @@ export function enhanceGallery(root: HTMLElement) {
   function show(at: number) {
     if (at < 0 || at >= tiles.length) return;
     const tile = tiles[at];
-    const { full, original, video, kind, title: caption, date: taken, duration } = tile.dataset;
+    const { full, original, video, kind, title: caption, date: taken, duration, location } = tile.dataset;
     const label = caption ?? '';
     const playback = kind !== 'image' && video;
     const asset = playback ? document.createElement('video') : document.createElement('img');
@@ -63,7 +64,7 @@ export function enhanceGallery(root: HTMLElement) {
     }
     index = at;
     title!.textContent = label;
-    count!.textContent = `${index + 1} / ${tiles.length}`;
+    count!.textContent = `${String(index + 1).padStart(2, '0')} / ${String(tiles.length).padStart(2, '0')}`;
     date!.textContent = taken || '';
     date!.dateTime = taken || '';
     detail!.setAttribute('href', tile.getAttribute('href') ?? '/albums/');
@@ -79,7 +80,15 @@ export function enhanceGallery(root: HTMLElement) {
       close!.focus();
     resetZoom();
     media!.replaceChildren(asset);
-    inspector?.set({ kind: kind ?? 'image', full, original, taken, durationMs: Number(duration), element: asset });
+    inspector?.set({
+      kind: kind ?? 'image',
+      full,
+      original,
+      taken,
+      durationMs: Number(duration),
+      location: readPublicLocation(location),
+      element: asset,
+    });
     if (filmstrip) {
       const keepFocus = filmstrip.contains(activeControl);
       const first = Math.max(0, Math.min(tiles.length - 9, index - 4));
@@ -92,13 +101,23 @@ export function enhanceGallery(root: HTMLElement) {
         const thumbnail = document.createElement('img');
         thumbnail.alt = '';
         thumbnail.src = link.querySelector('img')?.src || '';
-        button.append(thumbnail);
+        const number = document.createElement('span');
+        number.setAttribute('aria-hidden', 'true');
+        number.textContent = String(n + 1).padStart(2, '0');
+        button.append(thumbnail, number);
         button.addEventListener('click', () => show(n));
         return button;
       });
       filmstrip.replaceChildren(...buttons);
       filmstrip.hidden = tiles.length < 2;
-      if (keepFocus) buttons[index - first]?.focus();
+      const selected = buttons[index - first];
+      if (keepFocus) selected?.focus({ preventScroll: true });
+      if (selected && !filmstrip.hidden) {
+        const rail = filmstrip.getBoundingClientRect();
+        const thumb = selected.getBoundingClientRect();
+        if (thumb.left < rail.left) filmstrip.scrollLeft += thumb.left - rail.left;
+        else if (thumb.right > rail.right) filmstrip.scrollLeft += thumb.right - rail.right;
+      }
     }
   }
 

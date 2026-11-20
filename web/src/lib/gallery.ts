@@ -1,9 +1,11 @@
 import { albumMediaCoverUrl, albumMediaLabel, albumMediaPreviewUrl, albumMediaType } from './album-presentation';
 import type { ContentAlbum, ContentPhoto } from './content';
+import { publicPhotoLocation } from './photo-inspector/location-registry';
 
 export interface GalleryPhoto {
   href: string;
   photo: ContentPhoto;
+  albumSlug?: string;
 }
 export const RECENT_GALLERY_LIMIT = 48;
 
@@ -16,7 +18,7 @@ export function orderedAlbumPhotos(album: ContentAlbum): GalleryPhoto[] {
   const prefix = `/albums/${encodeURIComponent(album.slug)}`;
   return [...album.photos]
     .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
-    .map((photo) => ({ href: `${prefix}/${photo.id}/`, photo }));
+    .map((photo) => ({ href: `${prefix}/${photo.id}/`, photo, albumSlug: album.slug }));
 }
 
 /** Unknown capture times stay last rather than appearing as recent uploads. */
@@ -62,9 +64,10 @@ export function galleryIndexCover(albums: ContentAlbum[], articleCover?: string 
 }
 
 /** Exact data read by static tiles and their progressive viewer. */
-export function galleryPhotoProjection({ href, photo }: GalleryPhoto) {
+export function galleryPhotoProjection({ href, photo, albumSlug }: GalleryPhoto) {
   return {
     href,
+    location: albumSlug ? publicPhotoLocation(albumSlug, photo.id) : null,
     thumb: albumMediaPreviewUrl(photo),
     url: photo.url,
     original: albumMediaType(photo) === 'video' ? null : photo.originalUrl || photo.url,

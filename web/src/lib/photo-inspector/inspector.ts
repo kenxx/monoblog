@@ -1,4 +1,5 @@
 import { drawHistogram, imageHistogram, type Histogram } from './histogram';
+import { mapLink, readPublicLocation, type PublicPhotoLocation } from './location';
 import { readPhotoMetadata, readablePhotoSize, type PhotoField } from './metadata';
 
 export interface InspectorAsset {
@@ -7,6 +8,7 @@ export interface InspectorAsset {
   original?: string;
   taken?: string;
   durationMs?: number;
+  location?: PublicPhotoLocation | null;
   element: HTMLImageElement | HTMLVideoElement;
 }
 
@@ -39,6 +41,35 @@ export function createInspector(panel: HTMLElement) {
   const exifList = panel.querySelector('[data-photo-exif]')!;
   const exifStatus = panel.querySelector<HTMLElement>('[data-photo-exif-status]')!;
   const modeButtons = [...panel.querySelectorAll<HTMLButtonElement>('[data-histogram-mode]')];
+  const mapStatus = panel.querySelector<HTMLElement>('[data-photo-map-status]');
+  const mapBox = panel.querySelector<HTMLElement>('[data-photo-map]');
+  const mapFrame = panel.querySelector('[data-photo-map-frame]');
+  const mapName = panel.querySelector('[data-photo-map-name]');
+  const mapCoords = panel.querySelector('[data-photo-map-coordinates]');
+  const mapAnchor = panel.querySelector<HTMLAnchorElement>('[data-photo-map-link]');
+
+  function renderLocation(location: PublicPhotoLocation | null | undefined, signal: AbortSignal) {
+    if (!mapBox || !mapFrame || !mapName || !mapCoords || !mapAnchor || !mapStatus) return;
+    mapFrame.replaceChildren();
+    mapFrame.removeAttribute('hidden');
+    mapBox.hidden = !location;
+    mapAnchor.removeAttribute('href');
+    mapName.textContent = '';
+    mapCoords.textContent = '';
+    mapStatus.textContent = location ? '' : '未公开拍摄地点';
+    if (!location) return;
+    mapName.textContent = location.name;
+    mapCoords.textContent = `${Math.abs(location.lat).toFixed(2)}° ${location.lat < 0 ? 'S' : 'N'} · ${Math.abs(location.lon).toFixed(2)}° ${location.lon < 0 ? 'W' : 'E'}`;
+    mapAnchor.href = mapLink(location);
+    void import('./location-map')
+      .then(({ drawLocationMap }) => {
+        if (!signal.aborted) drawLocationMap(mapFrame, location);
+      })
+      .catch(() => {
+        if (!signal.aborted) mapFrame.setAttribute('hidden', '');
+      });
+  }
+
   let asset: InspectorAsset | null = null;
   let histogram: Histogram | null = null;
   let mode: 'rgb' | 'luma' = 'rgb';
@@ -58,7 +89,8 @@ export function createInspector(panel: HTMLElement) {
     });
 
   function populate(data: InspectorAsset, cancel: AbortSignal) {
-    const { element, kind, taken, full, original, durationMs } = data;
+    const { element, kind, taken, full, original, durationMs, location } = data;
+    renderLocation(location, cancel);
     const still = element instanceof HTMLImageElement ? element : new Image();
     if (still !== element && full) still.src = full;
     const isVideo = kind === 'video';
@@ -166,6 +198,7 @@ export function enhanceSinglePhoto(root: HTMLElement) {
     original: data.original,
     taken: data.date,
     durationMs: Number(data.duration),
+    location: readPublicLocation(data.location),
     element,
   });
   inspector.visible(true);

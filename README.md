@@ -594,3 +594,9 @@ postcss-selector-parser 路径指定正式修复版；升级上游依赖后可�
   复杂 Mermaid 图表仍需结合实际内容检查。
 - Live Photo 导入按同名照片与 MOV 配对，须同时选中两个原件；不支持把单个 Apple Photos 项目直接拖成实况照片。
 - 公开站评论区、表格排序、代码复制是仅有的三处客户端 JS（渐进增强），其余页面零 JS。
+
+### 公站相册地点（可选）
+
+暗房右侧的地点卡仅使用明确列入 `web/src/lib/photo-inspector/public-locations.json` 的**公开约略位置**，不从原图 EXIF 读 GPS。文件默认为空；例如要将相册 `coast` 中编号 `42` 的照片标记在里斯本附近，可加 `{"coast/42":{"name":"里斯本附近","lat":38.72,"lon":-9.14}}`，然后重新构建和发布。最好填写城市或地区代表点，而不是精确拍摄点。页面会将输入限制在两位小数。
+
+内嵌地图使用 [Natural Earth 1:50m 陆地数据](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_50m_land.geojson)（[公有领域](https://www.naturalearthdata.com/about/terms-of-use/)），以量化、差分压缩后的轮廓包随站点提供；只有点击“打开地图”才访问 OpenStreetMap。地点卡与原图下载相互独立：如果公开原图本身带 GPS，访客下载后仍可读到，发布前应使用去除位置元数据的公开副本。

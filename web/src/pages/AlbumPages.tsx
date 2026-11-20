@@ -4,6 +4,7 @@ import { PhotoInspector } from '../components/PhotoInspector';
 import { AlbumMedia } from '../components/AlbumMedia';
 import { albumMediaDownloads, albumMediaType } from '../lib/album-presentation';
 import type { ContentAlbum, ContentPage, ContentPhoto, SiteInfo } from '../lib/content';
+import { publicPhotoLocation } from '../lib/photo-inspector/location-registry';
 
 /** 单张大图页：说明、时间、上下张导航。 */
 export function PhotoPage({
@@ -21,6 +22,7 @@ export function PhotoPage({
   prev: ContentPhoto | null;
   next: ContentPhoto | null;
 }) {
+  const location = publicPhotoLocation(album.slug, photo.id);
   const date = photo.takenAt ? photo.takenAt.slice(0, 10) : '';
   return (
     <Layout site={site} navPages={navPages} currentPath="/albums/" gallery>
@@ -40,6 +42,7 @@ export function PhotoPage({
         data-full={photo.url}
         data-original={albumMediaType(photo) === 'video' ? undefined : photo.originalUrl || photo.url}
         data-date={date || undefined}
+        data-location={location ? JSON.stringify(location) : undefined}
         data-duration={albumMediaType(photo) === 'image' ? undefined : (photo.durationMs ?? undefined)}
       >
         <figure className="mx-auto mt-4 max-w-5xl">

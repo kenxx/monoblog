@@ -20,6 +20,7 @@ import { ArticleImageIndexPage, ArticleImagePage } from '../src/pages/ArticleIma
 import { articleGalleryInfo, articleImageHref, type ArticleImage } from '../src/lib/article-images.js';
 import { collectArticleImages } from './article-images.js';
 import { albumDetailPhoto } from './album-projection.js';
+import { publicPhotoLocation } from '../src/lib/photo-inspector/location-registry.js';
 import {
   galleryCover,
   galleryHeroCover,
@@ -458,6 +459,7 @@ export function planSite(
         {
           album: { slug: a.slug, name: a.name },
           photo: albumDetailPhoto(ph),
+          location: publicPhotoLocation(a.slug, ph.id),
           prev: prev?.id ?? null,
           next: next?.id ?? null,
         },
