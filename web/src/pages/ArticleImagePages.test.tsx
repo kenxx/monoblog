@@ -58,10 +58,12 @@ describe('文章相册网格', () => {
     );
     expect(grid.querySelector('h1')?.textContent).toBe(configured.articleGalleryName);
     expect(detail.querySelector('main a[href="/article-images/"]')?.textContent).toBe(configured.articleGalleryName);
-    expect(entry.querySelector('main img')?.getAttribute('alt')).toBe(configured.articleGalleryName);
+    const galleryLink = entry.querySelector('main a[href="/article-images/"]');
+    expect(galleryLink?.textContent).toContain(configured.articleGalleryName);
+    expect(galleryLink?.querySelector('img')?.getAttribute('alt')).toBe('');
     for (const dom of [grid, detail, entry]) {
       expect(dom.querySelectorAll('main b, main [onerror]')).toHaveLength(0);
-      expect(dom.querySelectorAll('main img')).toHaveLength(1);
+      expect(dom.querySelectorAll('main img')).toHaveLength(dom === entry ? 2 : 1);
     }
     for (const dom of [grid, entry]) {
       expect(dom.querySelector('main')?.textContent).toContain(configured.articleGalleryDescription);

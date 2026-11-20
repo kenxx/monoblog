@@ -107,6 +107,7 @@ const opts = {
     styles: ['/assets/styles-fixed.css'],
     tableSort: '/assets/table-sort-fixed.js',
     codeTools: '/assets/code-tools-fixed.js',
+    galleryViewer: '/assets/gallery.js',
     comments: '/assets/comments-fixed.js',
   },
 };
@@ -317,10 +318,18 @@ describe('planSite 页面依赖', () => {
   it('照片说明、日期与缩略图分别依赖网格、大图和有效封面', () => {
     const caption = structuredClone(fixture);
     caption.albums[0].photos[0].caption = 'Changed caption';
-    expect(changed(fixture, caption)).toEqual(['albums/trip/11/index.html', 'albums/trip/index.html']);
+    expect(changed(fixture, caption)).toEqual([
+      'albums/index.html',
+      'albums/trip/11/index.html',
+      'albums/trip/index.html',
+    ]);
     const date = structuredClone(fixture);
     date.albums[0].photos[0].takenAt = '2026-10-01T00:00:00Z';
-    expect(changed(fixture, date)).toEqual(['albums/trip/11/index.html']);
+    expect(changed(fixture, date)).toEqual([
+      'albums/index.html',
+      'albums/trip/11/index.html',
+      'albums/trip/index.html',
+    ]);
     const thumbnail = structuredClone(fixture);
     thumbnail.albums[0].photos[0].thumbUrl = 'https://cdn/new-thumb.jpg';
     expect(changed(fixture, thumbnail)).toEqual(['albums/index.html', 'albums/trip/index.html']);

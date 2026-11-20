@@ -4,6 +4,7 @@ import { resolve, sep } from 'node:path';
 export interface SiteAssets {
   styles: string[];
   tableSort: string;
+  galleryViewer: string;
   codeTools: string;
   comments: string;
 }
@@ -52,5 +53,6 @@ export function loadAssets(clientDir: string): SiteAssets {
   const comments = script('src/comments.ts');
   const tableSort = script('src/enhancements/table-sort.ts');
   const codeTools = script('src/enhancements/code-tools.ts');
-  return { styles: [...styles], tableSort, codeTools, comments };
+  const galleryViewer = script('src/enhancements/gallery-viewer.ts');
+  return { styles: [...styles], tableSort, codeTools, comments, galleryViewer };
 }

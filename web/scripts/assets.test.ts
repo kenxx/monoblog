@@ -18,6 +18,7 @@ function fixture() {
     'src/main.css': { file: 'assets/styles-fixed.css' },
     'src/comments.ts': { file: 'assets/comments-fixed.js', imports: ['_shared.js'] },
     'src/enhancements/table-sort.ts': { file: 'assets/table-sort-fixed.js' },
+    'src/enhancements/gallery-viewer.ts': { file: 'assets/gallery-viewer-fixed.js' },
     'src/enhancements/code-tools.ts': { file: 'assets/code-tools-fixed.js' },
     '_shared.js': { file: 'assets/shared-fixed.js', css: ['assets/shared-fixed.css'] },
   };
@@ -37,6 +38,7 @@ describe('部署资源 manifest', () => {
       comments: '/assets/comments-fixed.js',
       tableSort: '/assets/table-sort-fixed.js',
       codeTools: '/assets/code-tools-fixed.js',
+      galleryViewer: '/assets/gallery-viewer-fixed.js',
     });
   });
 

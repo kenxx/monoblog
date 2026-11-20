@@ -1,0 +1,154 @@
+/** Enhance normal photo links only where the native modal dialog is supported. */
+export function enhanceGallery(root: HTMLElement) {
+  const dialog = root.querySelector<HTMLDialogElement>('[data-gallery-viewer]');
+  if (!dialog || typeof dialog.showModal !== 'function') return;
+  const tiles = Array.from(root.querySelectorAll<HTMLAnchorElement>('a[data-gallery-photo]'));
+  const title = dialog.querySelector<HTMLElement>('[data-gallery-title]');
+  const count = dialog.querySelector<HTMLElement>('[data-gallery-count]');
+  const date = dialog.querySelector<HTMLTimeElement>('[data-gallery-date]');
+  const media = dialog.querySelector<HTMLElement>('[data-gallery-media]');
+  const detail = dialog.querySelector<HTMLAnchorElement>('[data-gallery-detail]');
+  const close = dialog.querySelector<HTMLButtonElement>('[data-gallery-close]');
+  const prev = dialog.querySelector<HTMLButtonElement>('[data-gallery-prev]');
+  const next = dialog.querySelector<HTMLButtonElement>('[data-gallery-next]');
+  const zoom = dialog.querySelector<HTMLButtonElement>('[data-gallery-zoom]');
+  if (!title || !count || !date || !media || !detail || !close || !prev || !next || !zoom || !tiles.length) return;
+
+  let opener: HTMLAnchorElement | null = null;
+  let index = -1;
+  let touch: { x: number; y: number } | null = null;
+
+  function resetZoom() {
+    media!.removeAttribute('data-zoomed');
+    media!.scrollLeft = 0;
+    media!.scrollTop = 0;
+    zoom!.setAttribute('aria-pressed', 'false');
+    zoom!.setAttribute('aria-label', '放大照片');
+  }
+
+  function show(at: number) {
+    if (at < 0 || at >= tiles.length) return;
+    const tile = tiles[at];
+    const { full, video, kind, title: caption, date: taken } = tile.dataset;
+    const label = caption ?? '';
+    const playback = kind !== 'image' && video;
+    const asset = playback ? document.createElement('video') : document.createElement('img');
+    if (asset instanceof HTMLVideoElement) {
+      asset.controls = true;
+      asset.playsInline = true;
+      asset.preload = 'none';
+      asset.poster = full ?? '';
+      asset.muted = kind === 'live_photo';
+      asset.loop = kind === 'live_photo';
+      asset.setAttribute('aria-label', kind === 'live_photo' ? '播放实况：' + label : '播放视频：' + label);
+      asset.src = video!;
+    } else {
+      asset.alt = label;
+      asset.src = full || tile.querySelector('img')?.src || '';
+    }
+    index = at;
+    title!.textContent = label;
+    count!.textContent = `${index + 1} / ${tiles.length}`;
+    date!.textContent = taken || '';
+    date!.dateTime = taken || '';
+    detail!.setAttribute('href', tile.getAttribute('href') ?? '/albums/');
+    const activeControl = document.activeElement;
+    prev!.disabled = index === 0;
+    next!.disabled = index === tiles.length - 1;
+    zoom!.hidden = asset instanceof HTMLVideoElement;
+    if (
+      (activeControl === prev && prev!.disabled) ||
+      (activeControl === next && next!.disabled) ||
+      (activeControl === zoom && zoom!.hidden)
+    )
+      close!.focus();
+    resetZoom();
+    media!.replaceChildren(asset);
+  }
+
+  root.addEventListener('click', (event) => {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    if (!(event.target instanceof Element)) return;
+    const tile = event.target.closest<HTMLAnchorElement>('a[data-gallery-photo]');
+    const at = tile ? tiles.indexOf(tile) : -1;
+    if (at < 0 || dialog.open) return;
+    show(at);
+    try {
+      dialog.showModal();
+    } catch {
+      media.replaceChildren();
+      return; // fallback link stays usable
+    }
+    event.preventDefault();
+    opener = tile;
+    close.focus();
+  });
+  close.addEventListener('click', () => dialog.close());
+  prev.addEventListener('click', () => show(index - 1));
+  next.addEventListener('click', () => show(index + 1));
+  zoom.addEventListener('click', () => {
+    if (media.hasAttribute('data-zoomed')) return resetZoom();
+    media.setAttribute('data-zoomed', '');
+    zoom.setAttribute('aria-pressed', 'true');
+    zoom.setAttribute('aria-label', '恢复原大小');
+  });
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented || event.target instanceof HTMLVideoElement || media.hasAttribute('data-zoomed')) return;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      show(index + (event.key === 'ArrowLeft' ? -1 : 1));
+    }
+  });
+  media.addEventListener(
+    'touchstart',
+    (event) => {
+      const first = event.touches[0];
+      touch =
+        first &&
+        event.touches.length === 1 &&
+        !media.hasAttribute('data-zoomed') &&
+        !(event.target instanceof HTMLVideoElement)
+          ? { x: first.clientX, y: first.clientY }
+          : null;
+    },
+    { passive: true },
+  );
+  media.addEventListener('touchcancel', () => {
+    touch = null;
+  });
+  media.addEventListener(
+    'touchend',
+    (event) => {
+      const first = event.changedTouches[0];
+      if (touch && first) {
+        const dx = first.clientX - touch.x;
+        const dy = first.clientY - touch.y;
+        if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) show(index + (dx > 0 ? -1 : 1));
+      }
+      touch = null;
+    },
+    { passive: true },
+  );
+  dialog.addEventListener('close', () => {
+    media.replaceChildren();
+    index = -1;
+    touch = null;
+    opener?.focus({ preventScroll: true });
+    opener = null;
+  });
+}
+
+if (typeof document !== 'undefined') {
+  document.querySelectorAll<HTMLElement>('[data-gallery-wall]').forEach(enhanceGallery);
+}

@@ -19,7 +19,15 @@ import { AlbumIndexPage, AlbumPage, PhotoPage } from '../src/pages/AlbumPages.js
 import { ArticleImageIndexPage, ArticleImagePage } from '../src/pages/ArticleImagePages.js';
 import { articleGalleryInfo, articleImageHref, type ArticleImage } from '../src/lib/article-images.js';
 import { collectArticleImages } from './article-images.js';
-import { albumDetailPhoto, albumGridPhoto } from './album-projection.js';
+import { albumDetailPhoto } from './album-projection.js';
+import {
+  galleryCover,
+  galleryHeroCover,
+  galleryIndexCover,
+  galleryPhotoProjection,
+  orderedAlbumPhotos,
+  recentGalleryPhotos,
+} from '../src/lib/gallery.js';
 import { ArchivePage } from '../src/pages/ArchivePage.js';
 import { CategoryIndexPage, CategoryPage } from '../src/pages/CategoryPages.js';
 import { CustomPage } from '../src/pages/CustomPage.js';
@@ -365,6 +373,7 @@ export function planSite(
 
   const articleAlbum = { count: articleImages.length, coverUrl: articleImages[0]?.url ?? null };
   const gallery = articleGalleryInfo(site);
+  const recentPhotos = recentGalleryPhotos(content.albums);
   add(
     'albums/index.html',
     `相册 · ${site.title}`,
@@ -374,15 +383,18 @@ export function planSite(
         name: a.name,
         description: a.description,
         photoCount: a.photoCount,
-        cover: a.coverUrl || a.photos[0]?.thumbUrl || a.photos[0]?.url || null,
+        cover: galleryCover(a),
       })),
       articleAlbum,
+      hero: galleryIndexCover(content.albums, articleAlbum.coverUrl),
+      recent: recentPhotos.map(galleryPhotoProjection),
       gallery: articleImages.length > 0 ? gallery : null,
     },
     async () => ({
       body: renderToStaticMarkup(
         <AlbumIndexPage site={site} navPages={navPages} albums={content.albums} articleImages={articleAlbum} />,
       ),
+      scripts: recentPhotos.length ? [opts.assets.galleryViewer] : [],
     }),
   );
   if (site.articleGalleryEnabled === true) {
@@ -418,13 +430,22 @@ export function planSite(
     });
   }
   for (const a of content.albums) {
-    const photos = [...a.photos].sort((x, y) => x.sortOrder - y.sortOrder || x.id - y.id);
+    const ordered = orderedAlbumPhotos(a);
+    const photos = ordered.map(({ photo }) => photo);
     add(
       `albums/${a.slug}/index.html`,
       `${a.name} · ${site.title}`,
-      { slug: a.slug, name: a.name, description: a.description, photos: photos.map(albumGridPhoto) },
+      {
+        slug: a.slug,
+        name: a.name,
+        description: a.description,
+        cover: galleryHeroCover(a),
+        count: a.photoCount,
+        photos: ordered.map(galleryPhotoProjection),
+      },
       async () => ({
         body: renderToStaticMarkup(<AlbumPage site={site} navPages={navPages} album={a} />),
+        scripts: photos.length ? [opts.assets.galleryViewer] : [],
         description: a.description || undefined,
       }),
     );

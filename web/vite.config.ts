@@ -15,6 +15,7 @@ export default defineConfig({
         styles: fileURLToPath(new URL('./src/main.css', import.meta.url)),
         comments: fileURLToPath(new URL('./src/comments.ts', import.meta.url)),
         'table-sort': fileURLToPath(new URL('./src/enhancements/table-sort.ts', import.meta.url)),
+        'gallery-viewer': fileURLToPath(new URL('./src/enhancements/gallery-viewer.ts', import.meta.url)),
         'code-tools': fileURLToPath(new URL('./src/enhancements/code-tools.ts', import.meta.url)),
       },
     },

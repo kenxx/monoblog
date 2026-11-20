@@ -65,6 +65,21 @@ async function publicFlow(page, origin, relatedSlug, relatedTitle, press, touch)
   await press(nav.getByRole('link', { name: '相册', exact: true }));
   await page.waitForURL('**/albums/');
   await noPageOverflow(page);
+  await press(page.getByRole('link', { name: /Trip/ }));
+  await page.waitForURL('**/albums/trip/');
+  const sample = page.getByRole('link', { name: '测试照片', exact: true });
+  await press(sample);
+  const viewer = page.getByRole('dialog', { name: '测试照片' });
+  await viewer.waitFor();
+  assert.equal(await viewer.getByRole('link', { name: '查看单张页面' }).getAttribute('href'),
+    await sample.getAttribute('href'));
+  await press(viewer.getByRole('button', { name: '放大照片' }));
+  assert.equal(await viewer.getByRole('button', { name: '恢复原大小' }).getAttribute('aria-pressed'), 'true');
+  if (touch) await press(viewer.getByRole('button', { name: '关闭看图' }));
+  else await page.keyboard.press('Escape');
+  await viewer.waitFor({ state: 'hidden' });
+  if (!touch) assert.equal(await sample.evaluate(el => el === document.activeElement), true);
+  await noPageOverflow(page);
 }
 
 async function adminFlow(page, origin, password, marker, press, touch) {

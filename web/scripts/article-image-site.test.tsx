@@ -47,6 +47,7 @@ const options: BuildOptions = {
     comments: '/assets/comments.js',
     tableSort: '/assets/table.js',
     codeTools: '/assets/code.js',
+    galleryViewer: '/assets/gallery.js',
   },
 };
 function changed(before: SiteContent, after: SiteContent): string[] {

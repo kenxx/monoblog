@@ -15,11 +15,13 @@ export function Layout({
   navPages,
   currentPath,
   children,
+  gallery = false,
 }: {
   site: SiteInfo;
   navPages: ContentPage[];
   currentPath?: string;
   children: ReactNode;
+  gallery?: boolean;
 }) {
   const ordered = [...navPages].sort((a, b) => a.navOrder - b.navOrder);
   const links = [
@@ -32,7 +34,9 @@ export function Layout({
     { href: '/feed.xml', label: 'RSS' },
   ];
   return (
-    <div className="reader-site min-h-screen bg-white font-sans text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100">
+    <div
+      className={`reader-site min-h-screen bg-white font-sans text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100 ${gallery ? 'gallery-layout' : ''}`}
+    >
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:rounded focus:bg-neutral-900 focus:px-3 focus:py-2 focus:text-white"
@@ -40,7 +44,7 @@ export function Layout({
         跳到主要内容
       </a>
       <header className="border-b border-neutral-200 dark:border-neutral-800">
-        <div className="mx-auto max-w-3xl px-4 py-4">
+        <div className={gallery ? 'gallery-container py-4' : 'mx-auto max-w-3xl px-4 py-4'}>
           <div className="flex flex-wrap items-baseline gap-x-3">
             <a href="/" className="text-xl font-bold tracking-tight">
               {site.title}
@@ -61,11 +65,17 @@ export function Layout({
           </nav>
         </div>
       </header>
-      <main id="main-content" tabIndex={-1} className="mx-auto max-w-3xl px-4 py-8">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={gallery ? 'gallery-container gallery-main' : 'mx-auto max-w-3xl px-4 py-8'}
+      >
         {children}
       </main>
       <footer className="border-t border-neutral-200 dark:border-neutral-800">
-        <div className="mx-auto max-w-3xl px-4 py-6 text-sm text-neutral-500">{site.title} · 静态站点</div>
+        <div className={`${gallery ? 'gallery-container' : 'mx-auto max-w-3xl px-4'} py-6 text-sm text-neutral-500`}>
+          {site.title} · 静态站点
+        </div>
       </footer>
     </div>
   );
