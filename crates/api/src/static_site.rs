@@ -17,17 +17,7 @@ pub(crate) fn web_dir() -> PathBuf {
             return PathBuf::from(value);
         }
     }
-    let mut candidates = Vec::new();
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            candidates.extend([dir.join("web"), dir.join("../web"), dir.join("../../web")]);
-        }
-    }
-    candidates.push(PathBuf::from("web"));
-    candidates
-        .into_iter()
-        .find(|path| path.is_dir())
-        .unwrap_or_else(|| PathBuf::from("web"))
+    monoblog_core::publication::default_web_dir()
 }
 
 /// 允许尚未首次发布的部署就绪，但未交付编译产物时返回不可用。

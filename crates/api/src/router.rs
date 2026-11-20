@@ -32,7 +32,7 @@ async fn readyz(State(state): State<AppState>) -> impl IntoResponse {
             .await
             .ok()
             == Some(1)
-            && static_site::publish_inputs_ready(&static_site::web_dir()).await
+            && static_site::publish_inputs_ready(&state.web_dir).await
     })
     .await
     .unwrap_or(false);
@@ -146,7 +146,8 @@ fn admin_router(state: &AppState) -> Router<AppState> {
 }
 
 pub(crate) fn build_router(state: AppState) -> Router {
-    static_site::attach(api_router(state), static_site::web_dir())
+    let web_dir = state.web_dir.as_ref().clone();
+    static_site::attach(api_router(state), web_dir)
 }
 
 async fn api_not_found() -> impl IntoResponse {

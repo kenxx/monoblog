@@ -117,7 +117,7 @@ function markdownEntry(value: unknown): value is CachedMarkdown {
       (item) =>
         record(item) && typeof item.level === 'number' && typeof item.id === 'string' && typeof item.text === 'string',
     ) &&
-    ['hasTable', 'hasCode', 'hasMermaid', 'mermaidFailed'].every((key) => typeof data[key] === 'boolean') &&
+    ['hasTable', 'hasCode', 'hasMath', 'hasMermaid', 'mermaidFailed'].every((key) => typeof data[key] === 'boolean') &&
     Array.isArray(data.warnings) &&
     data.warnings.every((item) => typeof item === 'string') &&
     digest(JSON.stringify(data)) === value.outputHash

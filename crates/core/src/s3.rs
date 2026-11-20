@@ -267,11 +267,11 @@ pub fn sanitize_filename(filename: &str) -> String {
 
 /// 文章素材 key：`media/YYYY/MM/<randhex>-<filename>`。
 pub fn media_key(filename: &str) -> String {
-    let now = chrono::Utc::now();
+    let now = crate::clock::now();
     format!(
-        "media/{}/{}/{}-{}",
-        now.format("%Y"),
-        now.format("%m"),
+        "media/{:04}/{:02}/{}-{}",
+        now.year(),
+        u8::from(now.month()),
         rand_hex(),
         sanitize_filename(filename)
     )
@@ -295,7 +295,7 @@ pub fn presign_put(cfg: &S3Config, key: &str, content_type: &str) -> Result<Pres
         key,
         content_type,
         PRESIGN_EXPIRES_SECS,
-        chrono::Utc::now(),
+        crate::clock::now(),
     )
 }
 
@@ -304,7 +304,7 @@ fn presign_put_at(
     key: &str,
     content_type: &str,
     expires_secs: u64,
-    now: chrono::DateTime<chrono::Utc>,
+    now: time::OffsetDateTime,
 ) -> Result<PresignedPut, Error> {
     cfg.validate()?;
     if key.is_empty() || key.len() > 1024 || key.split('/').any(|p| matches!(p, "." | "..")) {
@@ -325,8 +325,19 @@ fn presign_put_at(
     if content_type.is_empty() {
         return Err(Error::InvalidInput("invalid content_type".into()));
     }
-    let amz_date = now.format("%Y%m%dT%H%M%SZ").to_string();
-    let date_stamp = now.format("%Y%m%d").to_string();
+    let now = now.to_offset(time::UtcOffset::UTC);
+    let date_stamp = format!(
+        "{:04}{:02}{:02}",
+        now.year(),
+        u8::from(now.month()),
+        now.day()
+    );
+    let amz_date = format!(
+        "{date_stamp}T{:02}{:02}{:02}Z",
+        now.hour(),
+        now.minute(),
+        now.second()
+    );
     let credential_scope = format!("{}/{}/s3/aws4_request", date_stamp, cfg.region);
     let credential = format!("{}/{}", cfg.access_key, credential_scope);
 

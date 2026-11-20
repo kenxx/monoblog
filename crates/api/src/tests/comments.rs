@@ -252,3 +252,62 @@ async fn public_comment_cors_preflight_does_not_enable_admin_cors() {
     assert_eq!(resp.status(), StatusCode::NOT_FOUND);
     assert_eq!(resp.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
 }
+
+#[tokio::test]
+async fn comment_pages_return_stable_bounded_cursor_and_no_private_fields() {
+    let (state, _dir) = test_state().await;
+    let pool = state.db.clone();
+    let app = build_router(state);
+    let cookie = authed_cookie(&app).await;
+    sqlx::query("UPDATE settings SET value = '1' WHERE key = 'comments_default'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let post = sqlx::query_scalar::<_, i64>("INSERT INTO posts (slug, title, status, comments_enabled, created_at, updated_at) VALUES ('paged-comments','Page for comments','published',1,'now','now') RETURNING id")
+        .fetch_one(&pool).await.unwrap();
+    for author in ["One", "Two", "Three"] {
+        sqlx::query("INSERT INTO comments (post_id, author_name, author_email, content, status, ip_hash, created_at) VALUES (?, ?, 'private@example.test', 'body', 'approved', 'hash', 'now')")
+            .bind(post).bind(author).execute(&pool).await.unwrap();
+    }
+    let (status, first) = call(
+        &app,
+        json_req(
+            "GET",
+            "/api/public/posts/paged-comments/comments?limit=2",
+            None,
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(first["comments"].as_array().unwrap().len(), 2);
+    let cursor = first["next_cursor"].as_i64().unwrap();
+    assert!(first["comments"][0].get("author_email").is_none());
+    assert!(first["comments"][0].get("ip_hash").is_none());
+    let (_, second) = call(
+        &app,
+        json_req(
+            "GET",
+            &format!("/api/public/posts/paged-comments/comments?limit=2&after={cursor}"),
+            None,
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(second["comments"].as_array().unwrap().len(), 1);
+    assert_eq!(second["comments"][0]["author_name"], "Three");
+    assert!(second["next_cursor"].is_null());
+    let (_, admin) = call(
+        &app,
+        json_req(
+            "GET",
+            "/api/admin/comments?limit=1&q=two&status=approved",
+            Some(&cookie),
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(admin["comments"].as_array().unwrap().len(), 1);
+    assert_eq!(admin["comments"][0]["author_name"], "Two");
+    assert!(admin["next_cursor"].is_null());
+}

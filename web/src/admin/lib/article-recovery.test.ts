@@ -59,7 +59,8 @@ describe('local draft recovery', () => {
   });
 
   it('detects distinct server content even with the same database timestamp', () => {
-    const current = { updated_at: 'same-second', content_md: '# A', tags: [] } as unknown as PostDto;
-    expect(articleVersion({ ...current, content_md: '# B' })).not.toBe(articleVersion(current));
+    const current = { revision: 1, updated_at: 'same-second', content_md: '# A', tags: [] } as unknown as PostDto;
+    expect(articleVersion(current)).toBe('r:1');
+    expect(articleVersion({ ...current, revision: 2, content_md: '# B' })).not.toBe(articleVersion(current));
   });
 });

@@ -105,6 +105,8 @@ const opts = {
   apiBase: '/api',
   assets: {
     styles: ['/assets/styles-fixed.css'],
+    mathStyle: '/assets/katex.css',
+    galleryStyle: '/assets/gallery.css',
     tableSort: '/assets/table-sort-fixed.js',
     codeTools: '/assets/code-tools-fixed.js',
     galleryViewer: '/assets/gallery.js',
@@ -222,6 +224,7 @@ describe('planSite 页面依赖', () => {
     const rendered: RenderedMarkdown = {
       html: '<p>cached</p>',
       toc: [],
+      hasMath: false,
       hasTable: false,
       hasCode: false,
       hasMermaid: false,
@@ -412,6 +415,7 @@ describe('读者导航与分享', () => {
     const plans = planSite(content, opts, async () => ({
       html: '<p>正文</p>',
       toc: [],
+      hasMath: false,
       hasTable: false,
       hasCode: false,
       hasMermaid: false,
@@ -441,4 +445,41 @@ describe('读者导航与分享', () => {
     const newHome = planSite(after, opts).find((p) => p.relPath === 'index.html')!.input;
     expect(newHome).not.toEqual(oldHome);
   });
+});
+
+it('只向实际含公式的内容页和相册页注入专属样式', async () => {
+  const content = {
+    ...fixture,
+    posts: fixture.posts.map((post, index) => ({
+      ...post,
+      contentMd: index === 0 ? '欧拉公式 $e^{iπ}+1=0$' : '金额：\\$100，或 `$f(x)$`',
+    })),
+  };
+  const { pages } = await buildSite(content, opts);
+  const html = (path: string) => pages.find((item) => item.relPath === path)?.html;
+  expect(html('posts/hello/index.html')).toContain('/assets/katex.css');
+  expect(html('posts/plain/index.html')).not.toContain('/assets/katex.css');
+  expect(html('pages/about/index.html')).not.toContain('/assets/katex.css');
+  expect(html('index.html')).not.toMatch(/assets\/(gallery|katex)\.css/);
+  expect(html('albums/index.html')).toContain('/assets/gallery.css');
+  expect(html('albums/trip/11/index.html')).toContain('/assets/gallery.css');
+  expect(html('albums/trip/11/index.html')).not.toContain('/assets/katex.css');
+});
+
+it('样式变更只让相关缓存页面失效', () => {
+  const content = {
+    ...fixture,
+    posts: fixture.posts.map((post, index) => (index === 0 ? { ...post, contentMd: '$x$' } : post)),
+  };
+  const index = (options: typeof opts) =>
+    new Map(planSite(content, options).map((page) => [page.relPath, JSON.stringify(page.input)]));
+  const before = index(opts);
+  const after = index({
+    ...opts,
+    assets: { ...opts.assets, mathStyle: '/assets/math-new.css', galleryStyle: '/assets/gallery-new.css' },
+  });
+  expect(after.get('index.html')).toBe(before.get('index.html'));
+  expect(after.get('posts/plain/index.html')).toBe(before.get('posts/plain/index.html'));
+  expect(after.get('posts/hello/index.html')).not.toBe(before.get('posts/hello/index.html'));
+  expect(after.get('albums/trip/index.html')).not.toBe(before.get('albums/trip/index.html'));
 });

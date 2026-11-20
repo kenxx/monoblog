@@ -55,6 +55,7 @@ const post: ContentPost = {
 const rendered: RenderedMarkdown = {
   html: '<h1 id="a">A</h1>',
   toc: [{ level: 1, id: 'a', text: 'A' }],
+  hasMath: false,
   hasTable: true,
   hasCode: false,
   hasMermaid: false,

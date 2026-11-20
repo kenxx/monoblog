@@ -22,7 +22,8 @@ const deployment = join(temporary, 'web deployment');
 const db = join(temporary, 'test database.db');
 const dist = join(deployment, 'dist');
 const cache = join(deployment, '.render-cache.json');
-const publisher = join(root, 'target/debug/monoblog-publish');
+const binaries = resolve(root, process.env.CARGO_TARGET_DIR || 'target', 'debug');
+const publisher = join(binaries, 'monoblog-publish');
 const forbiddenLog = join(temporary, 'forbidden-tools.log');
 let server;
 let output = '';
@@ -93,10 +94,10 @@ async function activeRelease() {
   return target;
 }
 
-async function api(path, { method = 'GET', body, status = 200 } = {}) {
+async function api(path, { method = 'GET', body, status = 200, revision } = {}) {
   const response = await fetch(`${origin}/api/${path}`, {
     method,
-    headers: { Origin: origin, Cookie: cookie, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    headers: { Origin: origin, Cookie: cookie, ...(body ? { 'Content-Type': 'application/json' } : {}), ...(revision == null ? {} : { 'If-Match': `"${revision}"` }) },
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(120000),
   });
@@ -207,7 +208,7 @@ try {
     return { release, stats };
   }
 
-  server = spawn(join(root, 'target/debug/monoblog-api'), [], { cwd: root, env });
+  server = spawn(join(binaries, 'monoblog-api'), [], { cwd: root, env });
   const capture = (chunk) => { output = (output + chunk).slice(-16000); };
   server.stdout.on('data', capture);
   server.stderr.on('data', capture);
@@ -229,7 +230,7 @@ try {
   const unpublished = await publicText('/', 503);
   assert.match(unpublished.text, /\/admin\//, 'first-run homepage should link to the admin');
   await api('admin/login', { method: 'POST', body: { password: env.ADMIN_PASSWORD } });
-  await validateAuthoring(api);
+  await validateAuthoring(api, { origin, password: env.ADMIN_PASSWORD });
   await validateAi(api, origin, cookie);
   assert.equal((await api('admin/storage')).enabled, false);
   const local = await api('admin/media/sign', { method: 'POST', body: { filename: 'local.png', content_type: 'image/png', kind: 'image' } });
@@ -263,7 +264,7 @@ try {
     assert.equal(post[field], integration[field], `saved ${field} must match the metadata fixture`);
   }
   assert.deepEqual(post.tags.map(({ id }) => id), integration.tags);
-  await api(`admin/posts/${post.id}/publish`, { method: 'POST' });
+  await api(`admin/posts/${post.id}/publish`, { method: 'POST', revision: post.revision });
   assert.equal(post.cover_url, local.public_url);
   const withdrawn = await api('admin/posts', { method: 'POST', body: { title: 'Second', slug: 'second', content_md: '普通文章', cover_url: 'https://example.com/second-cover.png', status: 'published' }, status: 201 });
   await api('admin/posts', { method: 'POST', body: { title: 'Private draft', slug: 'private-draft',
@@ -377,7 +378,7 @@ try {
 
   // 后台连续发布包含新增、修改和撤回；新 release 不得残留旧页面。
   const added = await api('admin/posts', { method: 'POST', body: { title: 'API addition', slug: 'api-added', summary: '固定摘要，用于验证仅正文更新', content_md: 'API 新增正文', status: 'published' }, status: 201 });
-  await api(`admin/posts/${withdrawn.id}/unpublish`, { method: 'POST' });
+  await api(`admin/posts/${withdrawn.id}/unpublish`, { method: 'POST', revision: withdrawn.revision });
   const third = await publishFromApi();
   assert.notEqual(third.release, second.release);
   assert.ok(third.stats.removed > 0, 'withdrawal must remove pages from the release and cache');
@@ -389,7 +390,7 @@ try {
   assert.ok(!(await publicText('/article-images/')).text.includes(withdrawnImageHref));
   assert.ok(!(await readFile(join(dist, 'sitemap.xml'), 'utf8')).includes('/posts/second/'));
   const beforeBodyEdit = await fingerprint(dist);
-  await api(`admin/posts/${added.id}`, { method: 'PUT', body: { content_md: 'API 再次更新正文' } });
+  await api(`admin/posts/${added.id}`, { method: 'PUT', revision: added.revision, body: { content_md: 'API 再次更新正文' } });
   const { DatabaseSync } = await import('node:sqlite');
   // 固定为首次发布当天的不同时间，午夜运行测试也不改变 sitemap 的日期。
   const sameDayFixture = new DatabaseSync(db);
@@ -412,7 +413,7 @@ try {
   }
 
   // 硬删除已发布文章也必须清除公开页面和对应缓存条目。
-  await api(`admin/posts/${cliAdded.id}`, { method: 'DELETE' });
+  await api(`admin/posts/${cliAdded.id}`, { method: 'DELETE', revision: cliAdded.revision });
   const deleted = await publishFromApi();
   assert.ok(deleted.stats.removed > 0, 'deletion must remove pages from the release and cache');
   await assert.rejects(stat(join(dist, 'posts/cli-added/index.html')), { code: 'ENOENT' });

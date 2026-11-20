@@ -6,7 +6,8 @@ use std::path::{Component, Path};
 #[derive(Deserialize, Serialize)]
 pub(super) struct LocalActivation {
     release: String,
-    pub(super) content_version: Option<String>,
+    content_version: Option<String>,
+    pub(super) publication_revision: Option<String>,
     activated_at: Option<String>,
     s3: Option<String>,
 }
@@ -24,6 +25,7 @@ pub(super) async fn active_release(web_dir: &Path) -> Option<LocalActivation> {
         return Some(LocalActivation {
             release: "legacy-dist".into(),
             content_version: None,
+            publication_revision: None,
             activated_at: None,
             s3: None,
         });
@@ -48,6 +50,7 @@ pub(super) async fn active_release(web_dir: &Path) -> Option<LocalActivation> {
     Some(LocalActivation {
         release: id.into(),
         content_version: None,
+        publication_revision: None,
         activated_at: None,
         s3: None,
     })
@@ -63,9 +66,13 @@ pub(super) fn failure_stage(stderr: &str) -> &'static str {
             "render" => Some("render"),
             "verify" => Some("verify"),
             "s3_sync" => Some("s3_sync"),
+            "s3_stage" => Some("s3_stage"),
+            "s3_switch" => Some("s3_switch"),
+            "s3_purge" => Some("s3_purge"),
             "local_activation" => Some("local_activation"),
             "hooks" => Some("hooks"),
             "cache_commit" => Some("cache_commit"),
+            "receipt" => Some("receipt"),
             _ => None,
         })
         .unwrap_or("publisher")

@@ -57,6 +57,7 @@ vi.mock('../components/ai/AiWritingChat', () => ({
 }));
 
 const post: PostDto = {
+  revision: 1,
   id: 9,
   title: '布局文章',
   slug: 'writing-layout',

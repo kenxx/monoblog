@@ -82,13 +82,13 @@ pub async fn verify_admin_password(pool: &SqlitePool, password: &str) -> Result<
 
 /// 创建会话，返回 (token 明文, 过期时间 ISO8601)。ttl_secs 为秒数。
 pub async fn create_session(pool: &SqlitePool, ttl_secs: i64) -> Result<(String, String), Error> {
-    let ttl = chrono::Duration::try_seconds(ttl_secs)
-        .filter(|_| ttl_secs > 0)
-        .ok_or_else(|| Error::InvalidInput("session TTL must be a positive duration".into()))?;
-    let expires_at = chrono::Utc::now()
-        .checked_add_signed(ttl)
-        .ok_or_else(|| Error::InvalidInput("session TTL is too large".into()))?
-        .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    if ttl_secs <= 0 {
+        return Err(Error::InvalidInput(
+            "session TTL must be a positive duration".into(),
+        ));
+    }
+    let expires_at = crate::clock::expiry_iso(ttl_secs)
+        .ok_or_else(|| Error::InvalidInput("session TTL is too large".into()))?;
     let bytes: [u8; 32] = rand::random();
     let token = hex::encode(bytes);
     let token_hash = sha256_hex(&token);

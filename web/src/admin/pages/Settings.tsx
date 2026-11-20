@@ -18,6 +18,10 @@ const stageLabels: Record<string, string> = {
   render: '生成页面',
   verify: '校验发布产物',
   s3_sync: '同步 S3',
+  s3_stage: '上传 S3 候选版本',
+  s3_switch: '切换 S3 版本指针',
+  s3_purge: '刷新 S3 版本缓存',
+  receipt: '持久化本地发布回执',
   local_activation: '切换本地版本',
   hooks: '运行同步或缓存清理钩子',
   cache_commit: '保存增量缓存',
@@ -266,6 +270,8 @@ export function SettingsPage() {
         <div className="mb-3 space-y-1 text-sm" aria-live="polite">
           {building || remoteBuilding ? (
             <p>正在发布。刷新页面不会取消本次发布。</p>
+          ) : publication?.reconciliation_pending ? (
+            <p>本地发布中断，等待核对当前版本。请重试发布或按运维手册恢复。</p>
           ) : pending === true ? (
             <p>内容已保存，尚未同步到当前本地上线版本。</p>
           ) : pending === false ? (
@@ -286,14 +292,26 @@ export function SettingsPage() {
                 </>
               )}
               {release.s3 === 'sync_completed' && <> · 该版本的内置 S3 同步已完成，未验证 CDN。</>}
+              {release.s3 === 'staged' && <> · S3 候选已上传，未确认版本指针切换。</>}
+              {release.s3 === 'pointer_purge_pending' && <> · S3 指针已更新，缓存清理尚未确认。</>}
+              {release.s3 === 'pointer_updated' && <> · S3 版本指针已更新，未验证 CDN。</>}
             </p>
           )}
           {last && !last.ok && (
             <div className="text-red-600">
               <p>最近一次发布失败：{stageLabel(last.failure_stage)}。</p>
-              {['s3_sync', 'local_activation', 'hooks', 'cache_commit', 'timeout'].includes(
-                last.failure_stage ?? '',
-              ) && <p>如果配置了远端同步，远端内容可能已变更，不能从本地发布状态判断。</p>}
+              {[
+                's3_sync',
+                's3_switch',
+                's3_purge',
+                'local_activation',
+                'hooks',
+                'cache_commit',
+                'receipt',
+                'timeout',
+              ].includes(last.failure_stage ?? '') && (
+                <p>如果配置了远端同步，远端内容可能已变更，不能从本地发布状态判断。</p>
+              )}
             </div>
           )}
         </div>

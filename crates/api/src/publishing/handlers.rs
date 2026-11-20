@@ -1,7 +1,7 @@
 //! 站点发布互斥、构建指标响应与历史记录。
 
 use super::{
-    process::{publish_database_url, run_publisher},
+    process::{publish_database_url, recover_if_pending, run_publisher, JOURNAL},
     stats::{parse_build_stats, parse_incremental_stats, tail_chars, IncrementalBuildStats},
     status::{active_release, failure_stage},
 };
@@ -48,10 +48,19 @@ async fn run_build(state: AppState) -> axum::response::Response {
     let t0 = Instant::now();
     let outcome = match publish_database_url(&state.db) {
         Ok(database_url) => {
-            run_publisher(&state.publisher, BUILD_TIMEOUT, Some(&database_url)).await
+            run_publisher(
+                &state.publisher,
+                BUILD_TIMEOUT,
+                Some(&database_url),
+                Some(&state.web_dir),
+            )
+            .await
         }
         Err(error) => Err(error),
     };
+    if let Err(error) = recover_if_pending(&state.publisher, &state.web_dir).await {
+        tracing::error!(%error, "local publication reconciliation remains pending");
+    }
     let duration_ms = t0.elapsed().as_millis() as i64;
     let launch_failed = outcome
         .as_ref()
@@ -160,12 +169,12 @@ pub(crate) async fn list_builds(State(state): State<AppState>) -> impl IntoRespo
     let last: Option<Value> = stored
         .get("build:last")
         .and_then(|s| serde_json::from_str(s).ok());
-    let active = active_release(&crate::static_site::web_dir()).await;
+    let active = active_release(&state.web_dir).await;
     let pending = match active
         .as_ref()
-        .and_then(|release| release.content_version.as_ref())
+        .and_then(|release| release.publication_revision.as_ref())
     {
-        Some(live) => match monoblog_export::content_version(&state.db).await {
+        Some(live) => match current_revision(&state.db).await {
             Ok(saved) => Some(live != &saved),
             Err(error) => {
                 tracing::warn!(%error, "could not compare current site content");
@@ -175,6 +184,9 @@ pub(crate) async fn list_builds(State(state): State<AppState>) -> impl IntoRespo
         None => None,
     };
     let building = state.build_lock.try_lock().is_err();
+    let reconciliation_pending = tokio::fs::try_exists(state.web_dir.join(JOURNAL))
+        .await
+        .unwrap_or(true);
     (
         StatusCode::OK,
         Json(json!({
@@ -183,7 +195,13 @@ pub(crate) async fn list_builds(State(state): State<AppState>) -> impl IntoRespo
             "active_release": active,
             "content_pending": pending,
             "building": building,
+            "reconciliation_pending": reconciliation_pending,
         })),
     )
         .into_response()
+}
+
+async fn current_revision(pool: &sqlx::SqlitePool) -> Result<String, sqlx::Error> {
+    let mut conn = pool.acquire().await?;
+    monoblog_core::publication::revision(&mut conn).await
 }

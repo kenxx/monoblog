@@ -6,9 +6,11 @@ use crate::{settings, utc_now_iso, Error};
 use sqlx::{SqliteConnection, SqlitePool};
 
 mod cover;
+mod list;
 mod navigation;
 mod tag_links;
 use cover::normalize_cover_url;
+pub use list::list_posts;
 pub use navigation::reorder_pages;
 use tag_links::set_post_tags_in_transaction;
 pub use tag_links::{set_post_tags, tags_for_post};
@@ -67,6 +69,10 @@ async fn check_tag_ids(conn: &mut SqliteConnection, tag_ids: &[i64]) -> Result<(
 
 /// 新建文章。status 缺省为 draft；直接以 published 创建时会同时写入 published_at。
 pub async fn create_post(pool: &SqlitePool, input: &NewPost) -> Result<Post, Error> {
+    Ok(create_post_detail(pool, input).await?.post)
+}
+
+pub async fn create_post_detail(pool: &SqlitePool, input: &NewPost) -> Result<PostDetail, Error> {
     let title = input.title.trim();
     if title.is_empty() {
         return Err(Error::InvalidInput("title must not be empty".into()));
@@ -136,11 +142,11 @@ pub async fn create_post(pool: &SqlitePool, input: &NewPost) -> Result<Post, Err
         set_post_tags_in_transaction(&mut tx, id, tags).await?;
     }
 
-    tx.commit().await?;
-
-    get_post(pool, id)
+    let detail = detail_on(&mut tx, id)
         .await?
-        .ok_or(Error::InvalidInput("post vanished after insert".into()))
+        .ok_or(Error::InvalidInput("post vanished after insert".into()))?;
+    tx.commit().await?;
+    Ok(detail)
 }
 
 /// 按 id 取文章。
@@ -154,11 +160,22 @@ pub async fn get_post(pool: &SqlitePool, id: i64) -> Result<Option<Post>, Error>
 
 /// 按 id 取文章详情（含标签）。
 pub async fn get_post_detail(pool: &SqlitePool, id: i64) -> Result<Option<PostDetail>, Error> {
-    let post = match get_post(pool, id).await? {
+    let mut tx = pool.begin().await?;
+    let detail = detail_on(&mut tx, id).await?;
+    tx.commit().await?;
+    Ok(detail)
+}
+
+async fn detail_on(conn: &mut SqliteConnection, id: i64) -> Result<Option<PostDetail>, Error> {
+    let post = match sqlx::query_as::<_, Post>("SELECT * FROM posts WHERE id = ?")
+        .bind(id)
+        .fetch_optional(&mut *conn)
+        .await?
+    {
         Some(p) => p,
         None => return Ok(None),
     };
-    let tags = tags_for_post(pool, id).await?;
+    let tags = tag_links::tags_for_post_on(conn, id).await?;
     Ok(Some(PostDetail { post, tags }))
 }
 
@@ -169,48 +186,6 @@ pub async fn get_post_by_slug(pool: &SqlitePool, slug: &str) -> Result<Option<Po
         .fetch_optional(pool)
         .await?;
     Ok(post)
-}
-
-/// 文章列表（后台用）：可按状态过滤、按标题关键词检索，按 id 倒序。
-pub async fn list_posts(
-    pool: &SqlitePool,
-    status: Option<&str>,
-    q: Option<&str>,
-    limit: i64,
-    offset: i64,
-) -> Result<(Vec<Post>, i64), Error> {
-    if let Some(s) = status {
-        if PostStatus::parse(s).is_none() {
-            return Err(Error::InvalidInput("status must be draft|published".into()));
-        }
-    }
-    let limit = limit.clamp(1, 100);
-    let offset = offset.max(0);
-
-    let posts = sqlx::query_as::<_, Post>(
-        "SELECT * FROM posts
-         WHERE (?1 IS NULL OR status = ?1)
-           AND (?2 IS NULL OR title LIKE '%' || ?2 || '%')
-         ORDER BY id DESC LIMIT ?3 OFFSET ?4",
-    )
-    .bind(status)
-    .bind(q)
-    .bind(limit)
-    .bind(offset)
-    .fetch_all(pool)
-    .await?;
-
-    let total: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM posts
-         WHERE (?1 IS NULL OR status = ?1)
-           AND (?2 IS NULL OR title LIKE '%' || ?2 || '%')",
-    )
-    .bind(status)
-    .bind(q)
-    .fetch_one(pool)
-    .await?;
-
-    Ok((posts, total))
 }
 
 /// 自定义导航页列表（is_page = 1），按 nav_order 排序。
@@ -249,6 +224,27 @@ pub async fn update_post(
     id: i64,
     patch: &crate::models::PostPatch,
 ) -> Result<Option<Post>, Error> {
+    Ok(update_post_inner(pool, id, None, patch)
+        .await?
+        .map(|d| d.post))
+}
+
+pub async fn update_post_if_current(
+    pool: &SqlitePool,
+    id: i64,
+    revision: i64,
+    patch: &crate::models::PostPatch,
+) -> Result<Option<PostDetail>, Error> {
+    update_post_inner(pool, id, Some(revision), patch).await
+}
+
+async fn update_post_inner(
+    pool: &SqlitePool,
+    id: i64,
+    revision: Option<i64>,
+    patch: &crate::models::PostPatch,
+) -> Result<Option<PostDetail>, Error> {
+    // The lock covers revision, content/tag writes, and the returned snapshot.
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     let existing = match sqlx::query_as::<_, Post>("SELECT * FROM posts WHERE id = ?")
         .bind(id)
@@ -258,6 +254,10 @@ pub async fn update_post(
         Some(p) => p,
         None => return Ok(None),
     };
+
+    if revision.is_some_and(|revision| revision != existing.revision) {
+        return Err(Error::PostRevisionConflict);
+    }
 
     let slug = patch
         .slug
@@ -370,9 +370,9 @@ pub async fn update_post(
         set_post_tags_in_transaction(&mut tx, id, tags).await?;
     }
 
+    let detail = detail_on(&mut tx, id).await?;
     tx.commit().await?;
-
-    get_post(pool, id).await
+    Ok(detail)
 }
 
 /// 硬删除文章（计划书约定：第一版直接硬删除 + 依赖备份兜底）。
@@ -409,6 +409,9 @@ pub async fn unpublish_post(pool: &SqlitePool, id: i64) -> Result<Option<Post>, 
     .await?;
     get_post(pool, id).await
 }
+
+mod revision;
+pub use revision::{delete_post_if_current, set_status_if_current};
 
 /// 列出全部已发布文章（SSG 用），按发布时间倒序；导航页不算文章。
 pub async fn list_published(pool: &SqlitePool) -> Result<Vec<Post>, Error> {

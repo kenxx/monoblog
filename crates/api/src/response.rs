@@ -10,6 +10,10 @@ pub(crate) fn err(status: StatusCode, msg: impl Into<String>) -> (StatusCode, Js
 
 pub(crate) fn map_core_err(e: Error) -> (StatusCode, Json<Value>) {
     match e {
+        Error::PostRevisionConflict => err(
+            StatusCode::PRECONDITION_FAILED,
+            "article revision does not match",
+        ),
         Error::InvalidInput(msg) => err(StatusCode::BAD_REQUEST, msg),
         Error::RateLimited(msg) => err(StatusCode::TOO_MANY_REQUESTS, msg),
         Error::S3NotConfigured(msg) => err(StatusCode::SERVICE_UNAVAILABLE, msg),

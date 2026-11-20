@@ -1,11 +1,16 @@
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
+
 allowBuilds:
   esbuild@0.28.2: true
 
 overrides:
-  # Mermaid/rehype-katex/micromark still request vulnerable 0.16.x releases.
-  # GHSA-238p-pmpm-9mq7 is fixed in >=0.18.2; 0.18.11 is deprecated.
+  # Keep the entire editor on one EditorView type until upstream IME/history regressions are resolved.
+  prosemirror-view: 1.42.6
+  # Remove when the remaining consumers no longer request these vulnerable ranges.
+  # Mermaid / rehype-katex / micromark: GHSA-238p-pmpm-9mq7; 0.18.11 is deprecated.
   katex@<0.18.2: 0.18.10
-  # Keep patched releases within each installed Undici major version.
+  # Keep patched releases inside each installed Undici major.
   undici@>=7.0.0 <7.30.1: 7.30.2
   undici@>=8.0.0 <8.12.2: 8.12.3
   # GHSA-rj75-hqrm-r3gf: requested by @tailwindcss/typography.

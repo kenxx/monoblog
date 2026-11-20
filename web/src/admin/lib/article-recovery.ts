@@ -13,21 +13,14 @@ export interface ArticleRecovery {
 }
 
 export function articleVersion(post: PostDto): string {
-  return JSON.stringify([
-    post.updated_at,
-    post.published_at,
-    post.status,
-    post.title,
-    post.slug,
-    post.content_md,
-    post.cover_url,
-    post.summary,
-    post.category_id,
-    (post.tags ?? []).map((tag) => tag.id).sort((a, b) => a - b),
-    post.comments_enabled,
-    post.is_page,
-    post.nav_order,
-  ]);
+  return `r:${post.revision}`;
+}
+
+export function articleRevision(version: string | null): number {
+  const value = version?.match(/^r:([1-9]\d*)$/)?.[1];
+  const revision = Number(value);
+  if (!Number.isSafeInteger(revision)) throw new Error('当前文章缺少有效版本，请刷新后再试。');
+  return revision;
 }
 
 function scope(article: number | 'new'): string {

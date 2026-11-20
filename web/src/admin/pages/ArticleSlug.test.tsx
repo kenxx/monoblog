@@ -35,6 +35,7 @@ vi.mock('../components/MarkdownEditor', () => ({
 }));
 
 const post: PostDto = {
+  revision: 1,
   id: 9,
   title: 'Existing draft',
   slug: 'original',
@@ -260,6 +261,7 @@ describe('文章 slug 生成与异步竞态', () => {
     expect(mocks.updatePost).toHaveBeenCalledExactlyOnceWith(
       9,
       expect.objectContaining({ content_md: expect.any(String) }),
+      expect.any(Number),
     );
     expect(readMetadata(mocks.updatePost.mock.calls[0][1].content_md).metadata?.slug).toBe('zhong-wen-biao-ti-2');
     await act(() => preview.resolve({ slug: 'zhong-wen-biao-ti' }));
@@ -289,7 +291,7 @@ describe('文章 slug 生成与异步竞态', () => {
     expect(slugInput().value).toBe('original');
     await click('自动生成');
     await click('保存草稿');
-    expect(mocks.updatePost).toHaveBeenCalledWith(9, expect.objectContaining({ slug: '中文标题' }));
+    expect(mocks.updatePost).toHaveBeenCalledWith(9, expect.objectContaining({ slug: '中文标题' }), expect.any(Number));
     expect(slugInput().value).toBe('zhong-wen-biao-ti');
   });
 
@@ -305,6 +307,7 @@ describe('文章 slug 生成与异步竞态', () => {
     expect(mocks.updatePost).toHaveBeenCalledWith(
       9,
       expect.objectContaining({ slug: 'original', title: '新的中文标题' }),
+      expect.any(Number),
     );
     expect(mocks.previewSlug).not.toHaveBeenCalled();
   });
@@ -324,6 +327,6 @@ describe('标签初始加载与创建竞态', () => {
     await click('新标签');
     expect(button('新标签')?.getAttribute('aria-pressed')).toBe('false');
     await click('保存草稿');
-    expect(mocks.updatePost).toHaveBeenCalledWith(9, expect.objectContaining({ tags: [] }));
+    expect(mocks.updatePost).toHaveBeenCalledWith(9, expect.objectContaining({ tags: [] }), expect.any(Number));
   });
 });

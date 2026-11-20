@@ -67,7 +67,7 @@ monoblog/
 ## 前置要求
 
 - Rust 1.94.0（`rustup` 按 `rust-toolchain.toml` 安装）+ C 编译器（SQLite 需要）
-- Node.js 22.22.2 / 24.15.0 以上，或 26+；仓库 `.nvmrc` 固定 22.22.2
+- Node.js 22.22.2 / 24.15.0 以上，或 26+；仓库 `.nvmrc` 固定 22.23.5
 - pnpm 12.9.1（`web/package.json` 固定版本；使用 Corepack 或安装对应版本的 pnpm）
 - 原生内容发布目前支持 macOS、Linux 等 Unix 平台；非 Unix 平台会明确拒绝发布
 
@@ -189,8 +189,8 @@ renderer 环境或网站产物。备份时保留数据库和整个 `data` 目录
 
 写作台会将未保存的文章表单保留在同浏览器、同站点的本地存储中；各编辑标签页保留独立副本。
 重新打开文章时可选择恢复或丢弃；恢复仅载入编辑器，不会提交到服务器或自动发布。
-如果副本基于更早的服务器版本，写作台会标明并要求你核对后手动保存。保存前还会检查服务器版本；
-支持浏览器 Web Locks 时，同一浏览器的标签页不会同时执行同篇文章的保存。此功能不提供跨设备事务锁。
+如果副本基于更早的服务器版本，写作台会标明并要求你核对后手动保存。服务器在同一写事务内检查
+版本和保存内容，可防止不同标签页或设备上的旧版本覆盖更新内容。
 
 副本会跨刷新、重启和登出保留，不是加密备份。共享浏览器请不要保留私密草稿；浏览器禁用存储、
 配额已满或清理站点数据时，恢复副本可能无法保存或被删除。
@@ -276,6 +276,15 @@ COOKIE_SECURE=true \
 指向 `<MONOBLOG_WEB_DIR>/dist`，并通过同源反代访问 `/api`、`/admin` 和 `/uploads`。
 `dist-admin` 独立于公开站 release。
 部署的目录、生产依赖和配置先准备齐全，再执行首次内容发布。
+
+### 文章写入并发保护
+
+管理 API 返回文章的整数 `revision`。更新、删除、发布和撤回已有文章时，调用方必须传
+`If-Match: "<revision>"`，其中整数来自此前读到的该篇文章或最近一次成功的写入响应。
+缺少版本返回 HTTP 428，版本已变返回 HTTP 412；应重新读取、比较差异之后再操作，不应
+自动用最新版本重试并覆盖。新建文章无此要求。旧版调用方需随新版 API 一同升级。
+后台编辑器遇到冲突会保留输入，本地草稿恢复副本使用当前服务器 revision 标记基线，
+在输入停顿、持续输入检查点或页面离开时写入。旧版恢复副本仍可手动恢复，但会提醒先核对。
 
 ## 内容发布
 
@@ -466,8 +475,8 @@ SYNC_CMD='rsync -av "$MONOBLOG_DIST/" user@host:/var/www/' \
 | POST | /api/admin/login · /api/admin/logout | 单账号登录/登出（限速） |
 | GET/POST | /api/admin/posts | 列表（status/q/分页）· 新建 |
 | POST | /api/admin/slug | 预览拼音 slug，`{text}` → `{slug}`，最多 1000 字符 |
-| GET/PUT/DELETE | /api/admin/posts/:id | 详情（含 tags）· 更新 · 硬删除 |
-| POST | /api/admin/posts/:id/publish · /unpublish | 发布/撤回 |
+| GET/PUT/DELETE | /api/admin/posts/:id | 详情（含 tags 与 revision）· 更新/硬删除（需 If-Match） |
+| POST | /api/admin/posts/:id/publish · /unpublish | 发布/撤回（需 If-Match） |
 | GET | /api/admin/pages | 导航页（is_page=1）列表 |
 | POST | /api/admin/pages/reorder | `{ids}` 完整导航页 ID 顺序，事务校验并更新；返回 `{pages}` |
 | GET/POST · PUT/DELETE | /api/admin/categories[/:id] | 分类管理 |
@@ -531,11 +540,18 @@ node scripts/media-smoke.mjs
 在 `web` 中运行 `pnpm lint:fix` 自动修复可修复的问题，`pnpm format` 写入格式化结果。
 构建产物、发布目录、渲染缓存和内容快照不参与检查，锁文件不做手工格式化。
 
-CI 将依赖安全审计与代码/集成验证分为独立任务：审计读取已提交的锁文件，
-不会阻止构建成功后的 API 与内容发布集成测试。原有 `check` 状态汇总两者，
-任一任务失败、取消或跳过都不能通过；不忽略审计结果或降低审计级别。
-`web/pnpm-workspace.yaml` 仅对仍请求受影响版本的 KaTeX、Undici 和
-postcss-selector-parser 路径指定正式修复版；升级上游依赖后可移除不再匹配的 override。
+CI 将依赖安全审计与代码/集成验证分为独立任务。审计运行 `pnpm audit` 和
+`cargo deny --locked --all-features check advisories`，每次提交和每周按相同锁文件检查，
+不阻止并行构建和集成验证。原有 `check` 汇总两者，任何任务失败、取消或跳过均不通过。
+RustSec 命中应区分实际启用功能与锁定版本，升级后验证签名、数据库与旧会话兼容；
+不要靠忽略公告解决。第三方 CI Action 固定提交 SHA。
+`web/pnpm-workspace.yaml` 拒绝发布未满一天的 npm 依赖；仅对仍请求受影响
+KaTeX、Undici、postcss-selector-parser 的路径用正式修复版。上游版本出危险范围后删除覆盖并重验。
+相册 EXIF 解析器保持固定版本、按需加载和前缀读取；更换它之前先用损坏 JPEG、
+忽略 Range 的响应及取消请求等用例验证，不因为发布日期较旧而草率替换。
+ProseMirror history 1.5.1 / view 1.42.6 暂固定（包括传递 view），避免撤销选择
+书签和中文 IME 的回归；下一次升级先跑写作历史、格式快捷键和组合输入测试。
+jsdom 跨主版本和不同格式化结果的 Oxfmt 升级分开验证，不混入业务补丁。
 
 `smoke-test.mjs` 使用临时数据库和隔离的 `MONOBLOG_WEB_DIR`，不改项目中的
 `dist`。默认先执行一次 `pnpm build`，并验证编译不会打开不存在的数据库；上面的

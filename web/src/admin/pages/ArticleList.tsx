@@ -9,8 +9,8 @@ import {
   IconSend,
   IconTrash,
 } from '@tabler/icons-react';
-import { adminApi } from '../api/client';
-import type { PostDto } from '../api/client';
+import { adminApi, ApiError } from '../api/client';
+import type { PostSummaryDto } from '../api/client';
 import {
   articlePublicationMessages,
   useWebsitePublication,
@@ -34,7 +34,7 @@ const STATUS_TABS = [
 ];
 
 export function ArticleListPage() {
-  const [posts, setPosts] = useState<PostDto[]>([]);
+  const [posts, setPosts] = useState<PostSummaryDto[]>([]);
   const [total, setTotal] = useState(0);
   const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
@@ -112,26 +112,33 @@ export function ArticleListPage() {
       if (updateWebsite) await publishWebsite(action);
       else if (mounted.current) setNotice('草稿已删除');
     } catch (err) {
-      if (mounted.current) setActionError(err instanceof Error ? err.message : '操作失败');
+      if (mounted.current) {
+        if (err instanceof ApiError && (err.status === 412 || err.status === 428)) {
+          setActionError('文章已在其他地方更新。列表已重新加载，请确认最新状态后再操作。');
+          await loadRef.current();
+        } else {
+          setActionError(err instanceof Error ? err.message : '操作失败');
+        }
+      }
     } finally {
       busyRef.current = false;
       if (mounted.current) setBusy(false);
     }
   }
 
-  async function remove(p: PostDto) {
+  async function remove(p: PostSummaryDto) {
     if (busyRef.current) return;
     if (!window.confirm(`确定删除「${p.title}」吗？删除后不可恢复，其评论也会一并删除。`)) return;
     await changeContent(
       'deleted',
-      () => adminApi.deletePost(p.id),
+      () => adminApi.deletePost(p.id, p.revision),
       p.status === 'published' || pendingPublication !== null,
     );
   }
 
-  async function togglePublish(p: PostDto) {
+  async function togglePublish(p: PostSummaryDto) {
     await changeContent(p.status === 'published' ? 'withdrawn' : 'published', () =>
-      p.status === 'published' ? adminApi.unpublishPost(p.id) : adminApi.publishPost(p.id),
+      p.status === 'published' ? adminApi.unpublishPost(p.id, p.revision) : adminApi.publishPost(p.id, p.revision),
     );
   }
 
@@ -172,7 +179,7 @@ export function ArticleListPage() {
               setPage(0);
             }}
           />
-          <ManagementSearch label="搜索文章" value={q} disabled={busy} onChange={setQ} placeholder="搜索标题或正文" />
+          <ManagementSearch label="搜索文章" value={q} disabled={busy} onChange={setQ} placeholder="搜索标题" />
         </>
       }
     >

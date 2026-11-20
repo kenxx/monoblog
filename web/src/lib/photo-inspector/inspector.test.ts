@@ -82,4 +82,33 @@ describe('照片信息', () => {
     await readPhotoMetadata('data:image/png;base64,foo', signal);
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
+
+  it('对忽略 Range 的大响应只读固定前缀，并取消剩余字节', async () => {
+    const limit = 512 * 1024;
+    const cancel = vi.fn();
+    const pull = vi.fn((controller: ReadableStreamDefaultController<Uint8Array>) =>
+      controller.enqueue(new Uint8Array(limit + 10)),
+    );
+    const body = new ReadableStream({ pull, cancel }, { highWaterMark: 0 });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(body, { headers: { 'Content-Length': String(20 * limit) } })),
+    );
+    expect(await readPhotoMetadata('/huge.jpg', new AbortController().signal)).toEqual({
+      fields: [],
+      bytes: 20 * limit,
+      readable: true,
+    });
+    expect(pull).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('传播取消，不启动已被取消的请求', async () => {
+    const controller = new AbortController();
+    const fetcher = vi.fn(async () => new Response(new Uint8Array([0xff, 0xd8])));
+    vi.stubGlobal('fetch', fetcher);
+    controller.abort();
+    await expect(readPhotoMetadata('/aborted.jpg', controller.signal)).rejects.toHaveProperty('name', 'AbortError');
+    expect(fetcher).not.toHaveBeenCalled();
+  });
 });

@@ -97,6 +97,7 @@ export interface PhotoMetadata {
 }
 
 export async function readPhotoMetadata(source: string, signal: AbortSignal): Promise<PhotoMetadata> {
+  signal.throwIfAborted();
   const target = new URL(source, document.baseURI);
   if (!['http:', 'https:'].includes(target.protocol)) return { fields: [], readable: false };
   const response = await fetch(target, {
@@ -124,6 +125,7 @@ export async function readPhotoMetadata(source: string, signal: AbortSignal): Pr
   } finally {
     void reader.cancel().catch(() => {});
   }
+  signal.throwIfAborted();
   let fields: PhotoField[] = [];
   try {
     // Parse only an allowlist. Never read or surface GPS, maker notes or personal credits.
@@ -142,7 +144,9 @@ export async function readPhotoMetadata(source: string, signal: AbortSignal): Pr
   } catch {
     // Unsupported format, no EXIF, or a tag outside the bounded prefix.
   }
-  return { fields, bytes: total && Number(total) > 0 ? Number(total) : undefined, readable: true };
+  signal.throwIfAborted();
+  const bytes = Number(total);
+  return { fields, bytes: Number.isSafeInteger(bytes) && bytes > 0 ? bytes : undefined, readable: true };
 }
 
 export function readablePhotoSize(bytes: number): string {

@@ -41,6 +41,7 @@ export type PostStatus = 'draft' | 'published';
 
 export interface PostDto {
   id: number;
+  revision: number;
   slug: string;
   title: string;
   content_md: string;
@@ -74,8 +75,13 @@ export interface PostInput {
 
 export type PostPatch = Partial<PostInput>;
 
+export type PostSummaryDto = Pick<
+  PostDto,
+  'id' | 'title' | 'slug' | 'summary' | 'cover_url' | 'status' | 'is_page' | 'revision'
+>;
+
 export interface PostPageResult {
-  posts: PostDto[];
+  posts: PostSummaryDto[];
   total: number;
 }
 
@@ -191,6 +197,7 @@ export interface BuildHistory {
   } | null;
   content_pending?: boolean | null;
   building?: boolean;
+  reconciliation_pending?: boolean;
 }
 
 export interface BuildResult {
@@ -249,6 +256,10 @@ export interface StorageConfigInput {
 
 /* ---------------- client ---------------- */
 
+function articleRevisionHeaders(revision: number): Record<string, string> {
+  return { 'Content-Type': 'application/json', 'If-Match': `"${revision}"` };
+}
+
 export const adminApi = {
   /* 会话 */
   login: (password: string) =>
@@ -272,17 +283,21 @@ export const adminApi = {
 
   getPost: (id: number) => request<PostDto>(`/admin/posts/${id}`),
 
-  updatePost: (id: number, patch: PostPatch) =>
+  updatePost: (id: number, patch: PostPatch, revision: number) =>
     request<PostDto>(`/admin/posts/${id}`, {
       method: 'PUT',
+      headers: articleRevisionHeaders(revision),
       body: JSON.stringify(patch),
     }),
 
-  deletePost: (id: number) => request<void>(`/admin/posts/${id}`, { method: 'DELETE' }),
+  deletePost: (id: number, revision: number) =>
+    request<void>(`/admin/posts/${id}`, { method: 'DELETE', headers: articleRevisionHeaders(revision) }),
 
-  publishPost: (id: number) => request<PostDto>(`/admin/posts/${id}/publish`, { method: 'POST' }),
+  publishPost: (id: number, revision: number) =>
+    request<PostDto>(`/admin/posts/${id}/publish`, { method: 'POST', headers: articleRevisionHeaders(revision) }),
 
-  unpublishPost: (id: number) => request<PostDto>(`/admin/posts/${id}/unpublish`, { method: 'POST' }),
+  unpublishPost: (id: number, revision: number) =>
+    request<PostDto>(`/admin/posts/${id}/unpublish`, { method: 'POST', headers: articleRevisionHeaders(revision) }),
 
   /** 导航页（is_page 文章） */
   listPages: () => request<{ pages: PostDto[] }>('/admin/pages'),
@@ -380,7 +395,8 @@ export const adminApi = {
     }),
 
   /* 评论 */
-  listComments: (status?: string) => request<{ comments: CommentDto[] }>(`/admin/comments${qs({ status })}`),
+  listComments: (status?: string, before?: number, q?: string) =>
+    request<{ comments: CommentDto[]; next_cursor?: number | null }>(`/admin/comments${qs({ status, before, q })}`),
 
   approveComment: (id: number) => request<{ ok: boolean }>(`/admin/comments/${id}/approve`, { method: 'POST' }),
 

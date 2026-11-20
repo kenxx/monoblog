@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createRecoveryQueue } from './recovery-queue';
 import type { ArticleForm } from './article-form';
 import {
   discardRecovery,
@@ -21,6 +22,7 @@ interface Options {
 
 export function useArticleRecovery({ article, ready, dirty, form, base, slugTouched, apply }: Options) {
   const [ownId] = useState(() => crypto.randomUUID?.() ?? Math.random().toString(36).slice(2));
+  const [queue] = useState(createRecoveryQueue);
   const [copies, setCopies] = useState<ArticleRecovery[]>([]);
   const [error, setError] = useState('');
   const restored = useRef<ArticleRecovery | null>(null);
@@ -43,19 +45,32 @@ export function useArticleRecovery({ article, ready, dirty, form, base, slugTouc
     return () => window.removeEventListener('storage', onStorage);
   }, [article, ownId, ready]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const flushHidden = () => {
+      if (document.visibilityState === 'hidden') queue.flush();
+    };
+    window.addEventListener('pagehide', queue.flush);
+    document.addEventListener('visibilitychange', flushHidden);
+    return () => {
+      window.removeEventListener('pagehide', queue.flush);
+      document.removeEventListener('visibilitychange', flushHidden);
+      queue.flush();
+    };
+  }, [article, queue]);
+
+  useLayoutEffect(() => {
     if (!ready || !dirty) return;
-    try {
-      writeArticleRecovery(window.localStorage, article, ownId, {
-        form,
-        base: restored.current ? restored.current.base : base,
-        slugTouched,
-      });
-      setError('');
-    } catch {
-      setError('无法在此浏览器保存恢复副本；请手动保存或复制正文后再离开。');
-    }
-  }, [article, base, dirty, form, ownId, ready, slugTouched]);
+    const originalBase = restored.current ? restored.current.base : base;
+    const recoveredBase = originalBase?.startsWith('[') ? 'legacy' : originalBase;
+    queue.schedule(() => {
+      try {
+        writeArticleRecovery(window.localStorage, article, ownId, { form, base: recoveredBase, slugTouched });
+        setError('');
+      } catch {
+        setError('无法在此浏览器保存恢复副本；请手动保存或复制正文后再离开。');
+      }
+    });
+  }, [article, base, dirty, form, ownId, queue, ready, slugTouched]);
 
   function restore(copy: ArticleRecovery) {
     if (dirty) return false;
@@ -85,6 +100,7 @@ export function useArticleRecovery({ article, ready, dirty, form, base, slugTouc
   }
 
   function committed(keepRestored = false) {
+    queue.clear();
     try {
       removeOwnRecovery(window.localStorage, article, ownId);
       if (restored.current && !keepRestored) discardRecovery(window.localStorage, restored.current);
@@ -95,5 +111,5 @@ export function useArticleRecovery({ article, ready, dirty, form, base, slugTouc
     }
   }
 
-  return { copies, error, restore, discard, committed };
+  return { copies, error, restore, discard, committed, flush: queue.flush };
 }

@@ -5,6 +5,8 @@ import { parse } from 'yaml';
 
 interface Step {
   name?: string;
+  uses?: string;
+  with?: Record<string, string>;
   run?: string;
   if?: string;
   env?: Record<string, string>;
@@ -32,6 +34,11 @@ describe('CI gates', () => {
     expect(step).toBeDefined();
     expect(step?.if).toBeUndefined();
     expect(step?.['continue-on-error']).toBeUndefined();
+    const rust = audit.steps.find((step) => step.with?.command === 'check advisories');
+    expect(rust?.uses).toMatch(/^EmbarkStudios\/cargo-deny-action@[0-9a-f]{40}$/);
+    expect(rust?.with?.arguments).toContain('--locked');
+    expect(rust?.if).toBeUndefined();
+    expect(rust?.['continue-on-error']).toBeUndefined();
   });
 
   it('runs API, publishing and browser integration after compilation without waiting for the audit', () => {

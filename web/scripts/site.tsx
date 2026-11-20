@@ -9,8 +9,10 @@
  * 内容发布直接生成最终 HTML，不再经过 Vite。
  */
 import { renderToStaticMarkup } from 'react-dom/server';
+import { buildFeed, buildSitemap, type SitemapUrl } from './syndication.js';
 import { shell, type ArticleMetadata } from './page-shell.js';
 import { relatedPostsFor } from './related-posts.js';
+import { countPosts, indexPostTaxonomy } from './post-taxonomy.js';
 import type { SiteAssets } from './assets.js';
 import type { ContentPost, SiteContent } from '../src/lib/content.js';
 import { validateContent } from '../src/lib/content.js';
@@ -61,15 +63,6 @@ export interface PlannedPage {
   render: () => Promise<{ html: string; warnings: string[] }>;
 }
 
-function escapeXml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
-}
-
 /** 按发布时间倒序；publishedAt 为空的沉底。 */
 export function sortPosts(posts: ContentPost[]): ContentPost[] {
   return [...posts].sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''));
@@ -80,45 +73,6 @@ function scriptsFor(r: RenderedMarkdown, assets: SiteAssets, extra: string[] = [
   if (r.hasTable) s.push(assets.tableSort);
   if (r.hasCode) s.push(assets.codeTools);
   return s;
-}
-
-function buildFeed(content: SiteContent, baseUrl: string): string {
-  const items = sortPosts(content.posts)
-    .slice(0, 20)
-    .map((p) => {
-      const link = `${baseUrl}/posts/${encodeURIComponent(p.slug)}/`;
-      const pubDate = p.publishedAt ? new Date(p.publishedAt).toUTCString() : '';
-      return [
-        '  <item>',
-        `    <title>${escapeXml(p.title)}</title>`,
-        `    <link>${escapeXml(link)}</link>`,
-        `    <guid isPermaLink="true">${escapeXml(link)}</guid>`,
-        pubDate ? `    <pubDate>${pubDate}</pubDate>` : '',
-        p.summary ? `    <description>${escapeXml(p.summary)}</description>` : '',
-        '  </item>',
-      ]
-        .filter(Boolean)
-        .join('\n');
-    })
-    .join('\n');
-  return [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<rss version="2.0">',
-    '<channel>',
-    `  <title>${escapeXml(content.site.title)}</title>`,
-    `  <link>${escapeXml(baseUrl)}</link>`,
-    `  <description>${escapeXml(content.site.subtitle)}</description>`,
-    `  <lastBuildDate>${new Date(content.generatedAt).toUTCString()}</lastBuildDate>`,
-    items,
-    '</channel>',
-    '</rss>',
-    '',
-  ].join('\n');
-}
-
-interface SitemapUrl {
-  loc: string;
-  lastmod?: string;
 }
 
 function sitemapUrls(content: SiteContent, baseUrl: string, articleImages: ArticleImage[]): SitemapUrl[] {
@@ -152,24 +106,6 @@ function sitemapUrls(content: SiteContent, baseUrl: string, articleImages: Artic
   return urls;
 }
 
-function buildSitemap(urls: SitemapUrl[]): string {
-  const body = urls
-    .map(
-      (u) =>
-        `  <url>\n    <loc>${escapeXml(u.loc)}</loc>` +
-        (u.lastmod ? `\n    <lastmod>${u.lastmod}</lastmod>` : '') +
-        '\n  </url>',
-    )
-    .join('\n');
-  return [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    body,
-    '</urlset>',
-    '',
-  ].join('\n');
-}
-
 /** 按组件实际读取的字段创建计划；生成计划不会渲染 Markdown 或 React。 */
 export function planSite(
   content: SiteContent,
@@ -199,7 +135,7 @@ export function planSite(
     nav: [...navPages]
       .sort((a, b) => a.navOrder - b.navOrder)
       .map(({ id, slug, title, navOrder }) => ({ id, slug, title, navOrder })),
-    assets: opts.assets,
+    assets: { ...opts.assets, mathStyle: undefined, galleryStyle: undefined },
     baseUrl: opts.baseUrl,
   };
 
@@ -207,12 +143,21 @@ export function planSite(
     relPath: string,
     title: string,
     input: unknown,
-    render: () => Promise<{ body: string; description?: string; scripts?: string[]; warnings?: string[] }>,
+    render: () => Promise<{
+      body: string;
+      description?: string;
+      scripts?: string[];
+      warnings?: string[];
+      hasMath?: boolean;
+    }>,
     article?: ArticleMetadata,
+    couldUseMath = false,
   ): void => {
+    const galleryStyle = relPath.startsWith('albums/') ? opts.assets.galleryStyle : undefined;
+    const mathStyle = couldUseMath ? opts.assets.mathStyle : undefined; // remark-math expressions require $.
     plans.push({
       relPath,
-      input: { shared, page: input, article },
+      input: { shared, page: input, article, galleryStyle, mathStyle },
       render: async () => {
         const result = await render();
         return {
@@ -221,7 +166,11 @@ export function planSite(
             canonical: `${opts.baseUrl}/${relPath.replace(/index\.html$/, '')}`,
             article,
             siteTitle: site.title,
-            styles: opts.assets.styles,
+            styles: [
+              ...opts.assets.styles,
+              ...(galleryStyle ? [galleryStyle] : []),
+              ...(result.hasMath && mathStyle ? [mathStyle] : []),
+            ],
             description: result.description,
             body: result.body,
             scripts: result.scripts,
@@ -288,28 +237,29 @@ export function planSite(
             <PostPage site={site} navPages={navPages} post={p} related={related} rendered={r} apiBase={opts.apiBase} />,
           ),
           description: p.summary || undefined,
+          hasMath: r.hasMath,
           scripts: scriptsFor(r, opts.assets, p.commentsEnabled ? [opts.assets.comments] : []),
           warnings: r.warnings.map((w) => `[posts/${p.slug}] ${w}`),
         };
       },
       { headline: p.title, publishedAt: p.publishedAt, updatedAt: p.updatedAt, coverUrl: p.coverUrl ?? null },
+      p.contentMd.includes('$'),
     );
   }
 
-  const tagCounts = new Map<string, number>();
-  for (const p of posts) for (const t of p.tags) tagCounts.set(t.slug, (tagCounts.get(t.slug) ?? 0) + 1);
+  const { byTag, byCategory } = indexPostTaxonomy(posts);
   add(
     'tags/index.html',
     `标签 · ${site.title}`,
-    content.tags.map(({ slug, name }) => ({ slug, name, count: tagCounts.get(slug) ?? 0 })),
+    content.tags.map(({ slug, name }) => ({ slug, name, count: byTag.get(slug)?.length ?? 0 })),
     async () => ({
       body: renderToStaticMarkup(
-        <TagIndexPage site={site} navPages={navPages} tags={content.tags} counts={tagCounts} />,
+        <TagIndexPage site={site} navPages={navPages} tags={content.tags} counts={countPosts(byTag)} />,
       ),
     }),
   );
   for (const t of content.tags) {
-    const ps = posts.filter((p) => p.tags.some((x) => x.slug === t.slug));
+    const ps = byTag.get(t.slug) ?? [];
     add(
       `tags/${t.slug}/index.html`,
       `${t.name} · ${site.title}`,
@@ -318,8 +268,6 @@ export function planSite(
     );
   }
 
-  const catCounts = new Map<string, number>();
-  for (const p of posts) if (p.category) catCounts.set(p.category.slug, (catCounts.get(p.category.slug) ?? 0) + 1);
   add(
     'categories/index.html',
     `分类 · ${site.title}`,
@@ -327,16 +275,21 @@ export function planSite(
       slug,
       name,
       description,
-      count: catCounts.get(slug) ?? 0,
+      count: byCategory.get(slug)?.length ?? 0,
     })),
     async () => ({
       body: renderToStaticMarkup(
-        <CategoryIndexPage site={site} navPages={navPages} categories={content.categories} counts={catCounts} />,
+        <CategoryIndexPage
+          site={site}
+          navPages={navPages}
+          categories={content.categories}
+          counts={countPosts(byCategory)}
+        />,
       ),
     }),
   );
   for (const c of content.categories) {
-    const ps = posts.filter((p) => p.category?.slug === c.slug);
+    const ps = byCategory.get(c.slug) ?? [];
     add(
       `categories/${c.slug}/index.html`,
       `${c.name} · ${site.title}`,
@@ -364,10 +317,13 @@ export function planSite(
         return {
           body: renderToStaticMarkup(<CustomPage site={site} navPages={navPages} page={pg} rendered={r} />),
           description: pg.summary || undefined,
+          hasMath: r.hasMath,
           scripts: scriptsFor(r, opts.assets),
           warnings: r.warnings.map((w) => `[pages/${pg.slug}] ${w}`),
         };
       },
+      undefined,
+      pg.contentMd.includes('$'),
     );
   }
 
@@ -479,7 +435,7 @@ export function planSite(
       baseUrl: opts.baseUrl,
       posts: posts.slice(0, 20).map((p) => ({ ...postLine(p), summary: p.summary })),
     },
-    render: async () => ({ html: buildFeed(content, opts.baseUrl), warnings: [] }),
+    render: async () => ({ html: buildFeed(content, posts, opts.baseUrl), warnings: [] }),
   });
   const urls = sitemapUrls(content, opts.baseUrl, articleImages);
   plans.push({ relPath: 'sitemap.xml', input: urls, render: async () => ({ html: buildSitemap(urls), warnings: [] }) });

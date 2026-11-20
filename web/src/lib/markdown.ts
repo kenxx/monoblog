@@ -48,6 +48,7 @@ export interface RenderedMarkdown {
   toc: TocEntry[];
   hasTable: boolean;
   hasCode: boolean;
+  hasMath: boolean;
   /** 是否出现过 mermaid 代码块 */
   hasMermaid: boolean;
   /** 是否有 mermaid 块渲染失败（已退化为原始代码块） */
@@ -60,6 +61,7 @@ interface FileData {
   toc: TocEntry[];
   hasTable: boolean;
   hasCode: boolean;
+  hasMath: boolean;
   hasMermaid: boolean;
   mermaidFailed: boolean;
   warnings: string[];
@@ -72,6 +74,7 @@ function dataOf(file: VFile): FileData {
       toc: [],
       hasTable: false,
       hasCode: false,
+      hasMath: false,
       hasMermaid: false,
       mermaidFailed: false,
       warnings: [],
@@ -110,6 +113,14 @@ function codeLanguage(code: Element): string {
     .map((c) => c.match(/^language-(.+)$/))
     .find(Boolean);
   return m ? m[1] : '';
+}
+
+function rehypeDetectMath() {
+  return (tree: Root, file: VFile) => {
+    visit(tree, 'element', (node) => {
+      if (hasClass(node, 'katex') || hasClass(node, 'katex-error')) dataOf(file).hasMath = true;
+    });
+  };
 }
 
 /* ---------- Mermaid：构建期转内联 SVG ---------- */
@@ -313,6 +324,7 @@ export async function renderMarkdownFull(md: string): Promise<RenderedMarkdown> 
     // 公式变成 HTML + MathML 两份展示后不再适合提取标题文字。
     .use(rehypeHeadings)
     .use(rehypeKatex, { trust: false })
+    .use(rehypeDetectMath)
     .use(rehypeMermaid)
     .use(rehypeHighlight, { plainText: ['mermaid', 'text', 'txt'] })
     .use(rehypeTableEnhance)
@@ -327,6 +339,7 @@ export async function renderMarkdownFull(md: string): Promise<RenderedMarkdown> 
     toc: d.toc,
     hasTable: d.hasTable,
     hasCode: d.hasCode,
+    hasMath: d.hasMath,
     hasMermaid: d.hasMermaid,
     mermaidFailed: d.mermaidFailed,
     warnings: d.warnings,

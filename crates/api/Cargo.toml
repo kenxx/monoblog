@@ -10,7 +10,6 @@ name = "monoblog-api"
 path = "src/main.rs"
 
 [dependencies]
-monoblog-export = { path = "../export" }
 monoblog-core = { path = "../core" }
 sqlx.workspace = true
 axum.workspace = true

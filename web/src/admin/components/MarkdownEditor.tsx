@@ -2,12 +2,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ClipboardEvent, DragEvent, KeyboardEvent, ReactNode } from 'react';
 import { IconEye, IconCode, IconColumns } from '@tabler/icons-react';
-import { renderMarkdown } from '../../lib/markdown';
 import { readMetadata } from '../../lib/markdown-metadata';
-import { uploadPostImage } from '../lib/upload';
 import { Toolbar } from './editor/Toolbar';
 import type { InputActions } from './editor/Toolbar';
 import { useVisualEditor } from './editor/useVisualEditor';
+import { useSplitPreview } from './editor/useSplitPreview';
+import { useEditorUploads } from './editor/useEditorUploads';
 import type { MathRequest } from './editor/nodeviews';
 import type { EditorAction } from './editor/commands';
 import { indentSource, markdownImage, sourceAction } from './editor/source';
@@ -40,7 +40,6 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   const beforeInput = useRef<SourceSnapshot | null>(null);
   const [, refreshHistory] = useState(0);
   const sourceRequests = useRef(new SourceRequests());
-  const uploadTargets = useRef(new Set<ImageUploadTarget>());
   if (valueRef.current !== value) {
     sourceHistory.current.external(valueRef.current, value);
     const previous = readMetadata(valueRef.current);
@@ -56,10 +55,9 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   const [splitPane, setSplitPane] = useState<'source' | 'preview'>('source');
   const modeRef = useRef(mode);
   modeRef.current = mode;
-  const [html, setHtml] = useState('');
-  const [previewError, setPreviewError] = useState('');
-  const [uploading, setUploading] = useState(0);
-  const [uploadError, setUploadError] = useState('');
+  const { html, error: previewError } = useSplitPreview(value, mode === 'split');
+  const uploads = useEditorUploads(disabled, props.onUploadingChange);
+  const { uploading, error: uploadError } = uploads;
   const [dragOver, setDragOver] = useState(false);
   const metadata = readMetadata(value);
 
@@ -108,39 +106,9 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      for (const target of uploadTargets.current) target.cancel();
-      uploadTargets.current.clear();
       sourceRequests.current.cancel();
-      latest.current.onUploadingChange?.(false);
     };
   }, []);
-  useEffect(() => {
-    props.onUploadingChange?.(uploading > 0);
-  }, [uploading, props.onUploadingChange]);
-  useEffect(() => {
-    if (disabled) for (const target of uploadTargets.current) target.cancel();
-  }, [disabled]);
-
-  useEffect(() => {
-    if (mode !== 'split') return;
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      renderMarkdown(value)
-        .then((next) => {
-          if (!cancelled) {
-            setHtml(next);
-            setPreviewError('');
-          }
-        })
-        .catch(() => {
-          if (!cancelled) setPreviewError('预览渲染失败');
-        });
-    }, 250);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [value, mode]);
 
   function applySource(next: SourceSnapshot, record = true) {
     emit(next.value, next, false, record);
@@ -156,7 +124,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     const current = valueRef.current;
     const header = readMetadata(current);
     if (header.error) {
-      setUploadError('请先修复元数据，再使用正文工具');
+      uploads.reportError('请先修复元数据，再使用正文工具');
       return null;
     }
     const ta = taRef.current;
@@ -164,7 +132,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     let end = ta?.selectionEnd ?? current.length;
     if (start === end && start < header.prefix.length) start = end = header.prefix.length;
     else if (start < header.prefix.length) {
-      setUploadError('请选择元数据之后的正文，再应用格式');
+      uploads.reportError('请选择元数据之后的正文，再应用格式');
       return null;
     }
     return { start, end };
@@ -275,39 +243,13 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   }
 
   function changeMode(target: Mode) {
-    if ((target === 'visual') !== (modeRef.current === 'visual')) {
-      for (const request of uploadTargets.current) request.cancel();
-    }
+    if ((target === 'visual') !== (modeRef.current === 'visual')) uploads.cancel();
     setSplitPane('source');
     setMode(target);
   }
 
-  async function uploadFiles(files: FileList | File[]) {
-    if (!mounted.current || latest.current.disabled) return;
-    const images = Array.from(files).filter((file) => file.type.startsWith('image/'));
-    if (!images.length) return;
-    const target = modeRef.current === 'visual' ? visual.beginUpload() : beginSourceUpload();
-    if (!target) return;
-    uploadTargets.current.add(target);
-    setUploadError('');
-    setUploading((count) => count + images.length);
-    try {
-      for (const file of images) {
-        const result = await uploadPostImage(file);
-        if (!mounted.current || latest.current.disabled) return;
-        const alt = file.name.replace(/\.[a-zA-Z0-9]+$/, '') || '图片';
-        if (!target.insert(result.url, alt)) {
-          setUploadError('正文或编辑模式已改变，上传的图片未插入，请重新添加');
-          break;
-        }
-      }
-    } catch (error) {
-      if (mounted.current) setUploadError(error instanceof Error ? error.message : '图片上传失败');
-    } finally {
-      target.cancel();
-      uploadTargets.current.delete(target);
-      if (mounted.current) setUploading((count) => Math.max(0, count - images.length));
-    }
+  function uploadFiles(files: FileList | File[]) {
+    return uploads.upload(files, () => (modeRef.current === 'visual' ? visual.beginUpload() : beginSourceUpload()));
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {

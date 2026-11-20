@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import { act } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { articleVersion, readArticleRecovery, writeArticleRecovery } from '../lib/article-recovery';
+import { readArticleRecovery, writeArticleRecovery } from '../lib/article-recovery';
 import { click, loadPost, mocks, post, render, title } from './article-edit-test-support';
 
 describe('文章草稿恢复', () => {
@@ -8,7 +9,7 @@ describe('文章草稿恢复', () => {
 
   it('检测过时副本，恢复到编辑器而不保存或发布，手动保存后清除副本', async () => {
     writeArticleRecovery(localStorage, 9, 'old-tab', {
-      base: articleVersion({ ...post, content_md: '较旧的服务器正文' }),
+      base: 'legacy-whole-document-base',
       slugTouched: true,
       form: {
         title: '恢复出来的标题',
@@ -31,7 +32,11 @@ describe('文章草稿恢复', () => {
     expect(mocks.triggerBuild).not.toHaveBeenCalled();
 
     await click('保存草稿');
-    expect(mocks.updatePost).toHaveBeenCalledWith(9, expect.objectContaining({ title: '恢复出来的标题' }));
+    expect(mocks.updatePost).toHaveBeenCalledWith(
+      9,
+      expect.objectContaining({ title: '恢复出来的标题' }),
+      expect.any(Number),
+    );
     expect(readArticleRecovery(localStorage, 9, 'check')).toEqual([]);
     expect(mocks.triggerBuild).not.toHaveBeenCalled();
   });
@@ -39,10 +44,22 @@ describe('文章草稿恢复', () => {
   it('阻止已在别处修改的文章被静默覆盖，保留用户输入', async () => {
     await render();
     await title('本地修改');
-    loadPost({ ...post, title: '另一个标签页修改' });
+    loadPost({ ...post, revision: post.revision + 1, title: '另一个标签页修改' });
     await click('保存草稿');
     expect(document.body.textContent).toContain('文章已在其他地方更新');
-    expect(mocks.updatePost).not.toHaveBeenCalled();
+    expect(mocks.updatePost).toHaveBeenCalledExactlyOnceWith(9, expect.any(Object), post.revision);
     expect(readArticleRecovery(localStorage, 9, 'check')[0].form.title).toBe('本地修改');
+  });
+  it('flushes the most recent unsaved text on pagehide before the debounce', async () => {
+    await render();
+    await title('前一版');
+    await title('最后一版');
+    await act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    const copies = readArticleRecovery(localStorage, 9, 'check');
+    expect(copies).toHaveLength(1);
+    expect(copies[0].form.title).toBe('最后一版');
+    expect(copies[0].base).toBe(`r:${post.revision}`);
   });
 });

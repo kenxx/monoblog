@@ -39,6 +39,11 @@ async fn main() -> anyhow::Result<()> {
         .and_then(|p| p.parse().ok())
         .unwrap_or(3000);
     let state = state::AppState::from_env().await?;
+    if let Err(error) =
+        publishing::process::recover_if_pending(&state.publisher, &state.web_dir).await
+    {
+        tracing::error!(%error, "local publication reconciliation remains pending");
+    }
     let app = router::build_router(state);
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     tracing::info!(event = "server_started", port, "monoblog-api listening");

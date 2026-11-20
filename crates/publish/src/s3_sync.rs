@@ -11,6 +11,24 @@ pub(crate) enum S3Sync {
     Managed(S3Config),
 }
 
+impl S3Sync {
+    pub(crate) fn destination(&self) -> String {
+        let (bucket, region, endpoint) = match self {
+            Self::Legacy(bucket) => (
+                bucket.as_str(),
+                nonempty_env("S3_REGION").unwrap_or_default(),
+                nonempty_env("S3_ENDPOINT").unwrap_or_default(),
+            ),
+            Self::Managed(s3) => (
+                s3.bucket.as_str(),
+                s3.region.clone(),
+                s3.endpoint.clone().unwrap_or_default(),
+            ),
+        };
+        monoblog_core::publication::remote_destination_fingerprint([bucket, &region, &endpoint])
+    }
+}
+
 pub(crate) async fn resolve_s3_sync(
     config: &PublishConfig,
     pool: &sqlx::SqlitePool,
@@ -30,17 +48,24 @@ pub(crate) async fn resolve_s3_sync(
     }
 }
 
-fn s3_command(program: &OsStr, config: &PublishConfig, source: &Path, target: &S3Sync) -> Command {
-    let mut command = Command::new(program);
-    let bucket = match target {
+fn bucket_name(target: &S3Sync) -> &str {
+    match target {
         S3Sync::Legacy(bucket) => bucket,
         S3Sync::Managed(s3) => &s3.bucket,
-    };
+    }
+}
+
+fn s3_command(program: &OsStr, config: &PublishConfig, source: &Path, target: &S3Sync) -> Command {
+    let mut command = Command::new(program);
     command
         .args(["s3", "sync"])
         .arg(source)
-        .arg(format!("s3://{bucket}/site/"))
+        .arg(format!("s3://{}/site/", bucket_name(target)))
         .arg("--delete");
+    configure_command(command, config, target)
+}
+
+fn configure_command(mut command: Command, config: &PublishConfig, target: &S3Sync) -> Command {
     match target {
         S3Sync::Managed(s3) => {
             command
@@ -106,6 +131,79 @@ async fn execute(mut command: Command) -> Result<()> {
 
 pub(crate) async fn sync_s3(config: &PublishConfig, source: &Path, target: &S3Sync) -> Result<()> {
     execute(s3_command(OsStr::new("aws"), config, source, target)).await
+}
+
+fn versioned_stage_command(
+    program: &OsStr,
+    config: &PublishConfig,
+    source: &Path,
+    target: &S3Sync,
+    release: &str,
+) -> Command {
+    let mut command = Command::new(program);
+    command.args(["s3", "sync"]).arg(source).arg(format!(
+        "s3://{}/site-releases/{release}/",
+        bucket_name(target)
+    ));
+    configure_command(command, config, target)
+}
+
+pub(crate) async fn stage_s3(
+    config: &PublishConfig,
+    candidate: &Path,
+    target: &S3Sync,
+    release: &str,
+) -> Result<()> {
+    execute(versioned_stage_command(
+        OsStr::new("aws"),
+        config,
+        candidate,
+        target,
+        release,
+    ))
+    .await
+}
+
+fn versioned_pointer_command(
+    program: &OsStr,
+    config: &PublishConfig,
+    source: &Path,
+    target: &S3Sync,
+) -> Command {
+    let mut command = Command::new(program);
+    command
+        .args(["s3", "cp"])
+        .arg(source)
+        .arg(format!("s3://{}/site-current.json", bucket_name(target)))
+        .args([
+            "--content-type",
+            "application/json",
+            "--cache-control",
+            "no-cache",
+        ]);
+    configure_command(command, config, target)
+}
+
+pub(crate) async fn switch_s3(
+    config: &PublishConfig,
+    target: &S3Sync,
+    release: &str,
+) -> Result<()> {
+    let manifest = tempfile::NamedTempFile::new_in(&config.web_dir)?;
+    serde_json::to_writer(
+        manifest.as_file(),
+        &serde_json::json!({
+            "release": release,
+            "prefix": format!("site-releases/{release}/"),
+        }),
+    )?;
+    execute(versioned_pointer_command(
+        OsStr::new("aws"),
+        config,
+        manifest.path(),
+        target,
+    ))
+    .await
 }
 
 #[cfg(all(test, unix))]

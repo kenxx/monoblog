@@ -18,6 +18,7 @@ use tokio::sync::{Mutex, Semaphore};
 
 #[derive(Clone)]
 pub(crate) struct AppState {
+    pub(crate) web_dir: Arc<PathBuf>,
     pub(crate) db: sqlx::SqlitePool,
     pub(crate) media_root: Arc<PathBuf>,
     pub(crate) logins: Arc<Mutex<HashMap<IpAddr, Vec<Instant>>>>,
@@ -66,7 +67,10 @@ impl AppState {
                 .context("failed to resolve local uploads directory")?,
         );
 
+        let web_dir = std::path::absolute(crate::static_site::web_dir())
+            .context("failed to resolve publication web directory")?;
         let state = AppState {
+            web_dir: Arc::new(web_dir),
             db: pool,
             media_root,
             logins: Arc::new(Mutex::new(HashMap::new())),

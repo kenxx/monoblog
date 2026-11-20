@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, vi } from 'vitest';
-import type { PostDto, PostInput, PostPatch } from '../api/client';
+import { ApiError, type PostDto, type PostInput, type PostPatch } from '../api/client';
 import { readMetadata } from '../../lib/markdown-metadata';
 import { ArticleEditPage } from './ArticleEdit';
 
@@ -57,6 +57,7 @@ vi.mock('../components/MarkdownEditor', () => ({
 vi.mock('../lib/upload', () => ({ uploadPostImage: mocks.uploadCover }));
 
 export const post: PostDto = {
+  revision: 1,
   id: 9,
   title: '原文',
   slug: 'original',
@@ -87,9 +88,17 @@ export function createPost(input: PostInput, canonical = 'original') {
   };
   return { ...storedPost };
 }
-function updatePost(_id: number, input: PostPatch) {
+function updatePost(_id: number, input: PostPatch, revision: number) {
+  if (revision !== storedPost.revision) throw new ApiError(412, 'revision mismatch');
   const tags = input.tags?.map((id) => ({ id, name: '新标签', slug: 'new-tag' })) ?? storedPost.tags;
-  storedPost = { ...storedPost, ...input, status: storedPost.status, slug: input.slug ?? storedPost.slug, tags };
+  storedPost = {
+    ...storedPost,
+    ...input,
+    revision: storedPost.revision + 1,
+    status: storedPost.status,
+    slug: input.slug ?? storedPost.slug,
+    tags,
+  };
   return { ...storedPost };
 }
 let root: ReturnType<typeof createRoot>;
@@ -100,17 +109,20 @@ beforeEach(() => {
   vi.resetAllMocks();
   loadPost(post);
   mocks.createPost.mockImplementation(async (input: PostInput) => createPost(input));
-  mocks.updatePost.mockImplementation(async (id: number, input: PostPatch) => updatePost(id, input));
+  mocks.updatePost.mockImplementation(async (id: number, input: PostPatch, revision: number) =>
+    updatePost(id, input, revision),
+  );
   mocks.publishPost.mockImplementation(async () => {
     storedPost = {
       ...storedPost,
+      revision: storedPost.revision + 1,
       status: 'published',
       published_at: storedPost.published_at ?? '2026-10-01T00:00:00Z',
     };
     return { ...storedPost };
   });
   mocks.unpublishPost.mockImplementation(async () => {
-    storedPost = { ...storedPost, status: 'draft' };
+    storedPost = { ...storedPost, revision: storedPost.revision + 1, status: 'draft' };
     return { ...storedPost };
   });
   mocks.deletePost.mockResolvedValue(undefined);

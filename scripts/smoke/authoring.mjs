@@ -1,7 +1,7 @@
 /** 登录后的写作接口验证；所有临时内容保持草稿，并在失败时同样清理。 */
 import assert from 'node:assert/strict';
 
-export async function validateAuthoring(api) {
+export async function validateAuthoring(api, { origin, password }) {
   const cleanup = [];
   let validationError;
   try {
@@ -39,11 +39,12 @@ export async function validateAuthoring(api) {
     assert.equal(tag.name, '中文标签');
     assert.equal(tag.slug, 'zhong-wen-biao-qian');
     const updated = await api(`admin/posts/${explicit.id}`, {
-      method: 'PUT', body: { slug: ' 草稿路径 ', tags: [tag.id] },
+      method: 'PUT', revision: explicit.revision, body: { slug: ' 草稿路径 ', tags: [tag.id] },
     });
     assert.equal(updated.status, 'draft');
     assert.equal(updated.slug, 'cao-gao-lu-jing');
     assert.deepEqual(updated.tags.map(({ id }) => id), [tag.id], 'inline-created tags must be usable immediately');
+    await validateConcurrentEdits(api, { origin, password, draft: updated });
     await validateNavigation(api, cleanup, explicit.id);
   } catch (error) {
     validationError = error;
@@ -52,7 +53,9 @@ export async function validateAuthoring(api) {
   const cleanupErrors = [];
   for (const path of cleanup.reverse()) {
     try {
-      await api(path, { method: 'DELETE' });
+      // Navigation ordering and taxonomy changes also advance draft revisions.
+      const revision = path.startsWith('admin/posts/') ? (await api(path)).revision : undefined;
+      await api(path, { method: 'DELETE', revision });
     } catch (error) {
       cleanupErrors.push(error);
     }
@@ -64,6 +67,37 @@ export async function validateAuthoring(api) {
     );
   }
   if (validationError) throw validationError;
+}
+
+/** Distinct login sessions keep the same old revision while racing one SQLite row. */
+async function validateConcurrentEdits(api, { origin, password, draft }) {
+  const login = async () => {
+    const response = await fetch(`${origin}/api/admin/login`, {
+      method: 'POST',
+      headers: { Origin: origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+      signal: AbortSignal.timeout(10000),
+    });
+    assert.equal(response.status, 200);
+    const cookie = response.headers.get('set-cookie')?.split(';')[0];
+    assert.ok(cookie, 'independent login should issue a session cookie');
+    return cookie;
+  };
+  const first = await login();
+  const second = await login();
+  assert.notEqual(first, second);
+  const path = `admin/posts/${draft.id}`;
+  const write = (cookie, title) => fetch(`${origin}/api/${path}`, {
+    method: 'PUT',
+    headers: { Origin: origin, Cookie: cookie, 'Content-Type': 'application/json', 'If-Match': `"${draft.revision}"` },
+    body: JSON.stringify({ title }),
+    signal: AbortSignal.timeout(10000),
+  });
+  const responses = await Promise.all([write(first, 'CAS smoke session A'), write(second, 'CAS smoke session B')]);
+  assert.deepEqual(responses.map((response) => response.status).sort(), [200, 412]);
+  const winner = await responses.find((response) => response.status === 200).json();
+  assert.ok(winner.revision > draft.revision);
+  assert.deepEqual(await api(path), winner, 'a losing stale write must not change the winner snapshot');
 }
 
 /** 使用真实 HTTP 接口检查完整顺序提交和拒绝后的顺序保留。 */

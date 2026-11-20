@@ -114,6 +114,7 @@ const post = (id: number, status: 'draft' | 'published' = 'draft') =>
     status,
     nav_order: 0,
     is_page: true,
+    revision: 1,
   }) as PostDto;
 const photo = (id: number) =>
   ({
@@ -216,7 +217,7 @@ describe('后台列表与排序', () => {
       publish.click();
     });
     expect(mocks.publishPost).toHaveBeenCalledTimes(1);
-    expect(mocks.publishPost).toHaveBeenCalledWith(1);
+    expect(mocks.publishPost).toHaveBeenCalledWith(1, expect.any(Number));
     expect(mocks.triggerBuild).toHaveBeenCalledTimes(1);
     expect(document.body.textContent).toContain('已标记发布');
     expect(document.body.textContent).not.toContain('已发布到网站');
@@ -250,7 +251,7 @@ describe('后台列表与排序', () => {
     mocks.triggerBuild.mockResolvedValueOnce({ ok: false });
     await articleList('published');
     await click('撤回');
-    expect(mocks.unpublishPost).toHaveBeenCalledWith(1);
+    expect(mocks.unpublishPost).toHaveBeenCalledWith(1, expect.any(Number));
     expect(document.querySelector('li')!.textContent).toContain('草稿');
     expect(document.body.textContent).toContain('内容已撤回，网站更新失败，请重试');
     await click('重试网站更新');
@@ -264,7 +265,7 @@ describe('后台列表与排序', () => {
     mocks.triggerBuild.mockResolvedValueOnce({ ok: false });
     await articleList('published');
     await click('删除');
-    expect(mocks.deletePost).toHaveBeenCalledWith(1);
+    expect(mocks.deletePost).toHaveBeenCalledWith(1, expect.any(Number));
     expect(document.body.textContent).not.toContain('文章 1');
     expect(document.body.textContent).toContain('内容已删除，网站更新失败，请重试');
     await click('重试网站更新');

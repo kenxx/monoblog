@@ -3,6 +3,8 @@ import { resolve, sep } from 'node:path';
 
 export interface SiteAssets {
   styles: string[];
+  mathStyle?: string;
+  galleryStyle?: string;
   tableSort: string;
   galleryViewer: string;
   codeTools: string;
@@ -54,5 +56,13 @@ export function loadAssets(clientDir: string): SiteAssets {
   const tableSort = script('src/enhancements/table-sort.ts');
   const codeTools = script('src/enhancements/code-tools.ts');
   const galleryViewer = script('src/enhancements/gallery-viewer.ts');
-  return { styles: [...styles], tableSort, codeTools, comments, galleryViewer };
+  return {
+    styles: [...styles],
+    mathStyle: url(entry('src/math.css').file),
+    galleryStyle: url(entry('src/gallery-entry.css').file),
+    tableSort,
+    codeTools,
+    comments,
+    galleryViewer,
+  };
 }
