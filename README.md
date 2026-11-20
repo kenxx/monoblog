@@ -355,7 +355,7 @@ Live Photo 请从照片应用导出「未修改的原件」，一次选中同名
 静态原件、MOV 原件和网页播放 MP4 分别保留，单独上传的 MOV 则按普通视频处理。
 
 上述服务端转换需要安装 ImageMagick（启用 HEIC、AVIF、WebP、TIFF 解码）及 FFmpeg（含 libx264/AAC）并让 API 可执行。
-macOS 可用 `brew install imagemagick ffmpeg`；本机验证版本为 ImageMagick 7.1.2-29、FFmpeg 9.0.1。
+macOS 可用 `brew install imagemagick ffmpeg`；短片转换已在 FFmpeg 7.1 验证，输出保持显示比例并使用方形像素。
 部署环境也须提供这些工具；缺少工具或文件解码失败会明确提示，普通可解码照片仍可直接上传。
 转换在私有临时目录执行，限制并发、内存、尺寸和超时；不会把媒体转换放进网站发布流程。
 测试素材和可复现下载/验证命令见 [媒体测试说明](scripts/media-fixtures/README.md)。

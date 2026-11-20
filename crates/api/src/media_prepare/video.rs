@@ -8,6 +8,14 @@ use tokio::process::Command;
 const CONTAINERS: &str = "mov,matroska,webm,avi,mpeg,mpegts,ogg,flv,asf";
 const PROBE_TIMEOUT: Duration = Duration::from_secs(15);
 const VIDEO_TIMEOUT: Duration = Duration::from_secs(120);
+// FFmpeg 7 lacks scale's reset_sar option. Fit the display aspect ratio inside
+// the original dimensions and the output cap, round both sides down to even
+// dimensions for 4:2:0, then emit square pixels.
+const SQUARE_PIXEL_SCALE: &str = concat!(
+    "scale=w='max(2,2*trunc(min(min(1600,iw),min(1600,ih)*dar)/2))':",
+    "h='max(2,2*trunc(min(min(1600,ih),min(1600,iw)/dar)/2))':",
+    "in_range=auto:out_range=tv,setsar=1",
+);
 
 #[derive(Deserialize)]
 struct Probe {
@@ -105,10 +113,45 @@ pub(super) async fn convert(
     probe.args(["-show_entries", "format=format_name,duration:stream=index,codec_type,width,height,duration:stream_disposition=attached_pic", "-of", "json"]);
     let (index, metadata) = inspect(&process::run(probe, "FFprobe", PROBE_TIMEOUT).await?)?;
     let mut encode = input_command(&tools.ffmpeg, input);
-    encode.args(["-nostdin", "-y", "-map"]).arg(format!("0:{index}"))
-        .args(["-map", "0:a:0?", "-sn", "-dn", "-vf", "scale=w='min(1600,iw)':h='min(1600,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1:in_range=auto:out_range=tv",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-color_range", "tv", "-threads", "2", "-filter_threads", "2",
-            "-maxrate", "2500k", "-bufsize", "5000k", "-c:a", "aac", "-b:a", "128k", "-map_metadata", "-1", "-movflags", "+faststart", "-f", "mp4"])
+    encode
+        .args(["-nostdin", "-y", "-map"])
+        .arg(format!("0:{index}"))
+        .args([
+            "-map",
+            "0:a:0?",
+            "-sn",
+            "-dn",
+            "-vf",
+            SQUARE_PIXEL_SCALE,
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "23",
+            "-pix_fmt",
+            "yuv420p",
+            "-color_range",
+            "tv",
+            "-threads",
+            "2",
+            "-filter_threads",
+            "2",
+            "-maxrate",
+            "2500k",
+            "-bufsize",
+            "5000k",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+            "-map_metadata",
+            "-1",
+            "-movflags",
+            "+faststart",
+            "-f",
+            "mp4",
+        ])
         .arg(dir.join("video.mp4"));
     process::run(encode, "FFmpeg", VIDEO_TIMEOUT).await?;
     let mut poster = input_command(&tools.ffmpeg, &dir.join("video.mp4"));

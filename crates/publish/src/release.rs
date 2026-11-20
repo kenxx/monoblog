@@ -7,26 +7,30 @@ use std::{
     path::Path,
 };
 
-pub(crate) fn lock_site(web_dir: &Path) -> Result<File> {
+pub(crate) struct SiteLock(File);
+
+impl Drop for SiteLock {
+    fn drop(&mut self) {
+        // A concurrent fork may temporarily hold another reference to this
+        // open file description. Unlock explicitly instead of waiting for it
+        // to exec/close its inherited descriptor.
+        let _ = self.0.unlock();
+    }
+}
+
+pub(crate) fn lock_site(web_dir: &Path) -> Result<SiteLock> {
+    ensure!(
+        cfg!(unix),
+        "atomic publication currently requires Unix filesystem support"
+    );
     let file = OpenOptions::new()
         .write(true)
         .create(true)
         .truncate(false)
         .open(web_dir.join(".publish.lock"))?;
-    #[cfg(unix)]
-    {
-        use std::os::fd::AsRawFd;
-        // SAFETY: file 的 fd 在返回的 File 生命周期内有效，非阻塞独占锁随进程退出自动释放。
-        let result = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
-        if result != 0 {
-            return Err(std::io::Error::last_os_error())
-                .context("another publication is already running for this web directory");
-        }
-    }
-    #[cfg(not(unix))]
-    anyhow::bail!("atomic publication currently requires Unix filesystem support");
-    #[cfg(unix)]
-    Ok(file)
+    file.try_lock()
+        .context("another publication is already running for this web directory")?;
+    Ok(SiteLock(file))
 }
 
 fn count_html(directory: &Path) -> Result<u64> {
@@ -90,5 +94,24 @@ pub(crate) fn replace_link(web_dir: &Path, target: &Path) -> Result<()> {
     {
         let _ = (web_dir, target);
         anyhow::bail!("atomic publication currently requires Unix filesystem support")
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dropping_guard_unlocks_even_if_a_child_still_holds_an_inherited_fd() {
+        let directory = tempfile::tempdir().unwrap();
+        let lock = lock_site(directory.path()).unwrap();
+        let inherited = lock.0.try_clone().unwrap();
+        assert!(lock_site(directory.path()).is_err());
+        drop(lock);
+        let second_lock = lock_site(directory.path()).unwrap();
+        drop(inherited);
+        assert!(lock_site(directory.path()).is_err());
+        drop(second_lock);
+        assert!(lock_site(directory.path()).is_ok());
     }
 }
