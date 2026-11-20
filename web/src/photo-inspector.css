@@ -1,3 +1,12 @@
+/* Photo count, captions and thumbnail rails must not create an intrinsic-width track. */
+.gallery-viewer-shell {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+}
+.gallery-viewer-shell > :is(header, footer) {
+  min-width: 0;
+}
 .gallery-viewer-stage {
   display: grid;
   min-width: 0;
@@ -131,6 +140,8 @@
 .gallery-filmstrip {
   display: flex;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   justify-content: safe center;
   gap: 0.35rem;
