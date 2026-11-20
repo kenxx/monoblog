@@ -71,10 +71,12 @@ async function adminFlow(page, origin, password, marker, press, touch) {
   await page.getByLabel('管理员口令').fill(password);
   await press(page.getByRole('button', { name: '登录', exact: true }));
   await page.waitForURL('**/admin/articles/new');
-  const nav = page.getByRole('navigation', { name: '后台主导航' });
-  assert.equal(await nav.getByRole('link', { name: '文章', exact: true }).getAttribute('aria-current'), 'page');
-  await noPageOverflow(page);
   const opener = page.getByRole('button', { name: '打开文章设置' });
+  await opener.waitFor();
+  const nav = page.getByRole('navigation', { name: '后台主导航' });
+  await nav.getByRole('link', { name: '文章', exact: true })
+    .and(page.locator('[aria-current=page]')).waitFor();
+  await noPageOverflow(page);
   if (!touch) await opener.focus();
   await press(opener);
   const drawer = page.getByRole('dialog', { name: '文章设置' });
@@ -95,16 +97,17 @@ async function adminFlow(page, origin, password, marker, press, touch) {
   await page.getByText('● 未保存', { exact: true }).waitFor();
   await press(page.getByRole('button', { name: '双栏', exact: true }));
   const previewButton = page.getByRole('button', { name: '查看预览' });
-  const editorWidth = await page.locator('.editor-surface').evaluate(el => el.closest('.editor-container')?.clientWidth ?? el.clientWidth);
+  const editorWidth = await page.locator('.editor-surface').evaluate(el => el.clientWidth);
+  const preview = page.locator('.editor-split-preview').getByText('未保存的正文 ' + marker, { exact: true });
   if (editorWidth < 760) {
     await press(previewButton);
     assert.equal(await source.isVisible(), false, 'compact preview should not be buried below the source');
-    await page.getByText('未保存的正文 ' + marker, { exact: true }).waitFor();
+    await preview.waitFor();
     await press(page.getByRole('button', { name: '编辑源码' }));
     await source.waitFor();
   } else if (editorWidth >= 780) {
     assert.equal(await previewButton.isVisible(), false);
-    await page.getByText('未保存的正文 ' + marker, { exact: true }).waitFor();
+    await preview.waitFor();
     await source.waitFor();
   }
   const writes = [];
