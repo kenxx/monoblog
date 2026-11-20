@@ -9,6 +9,8 @@
  * 内容发布直接生成最终 HTML，不再经过 Vite。
  */
 import { renderToStaticMarkup } from 'react-dom/server';
+import { shell, type ArticleMetadata } from './page-shell.js';
+import { relatedPostsFor } from './related-posts.js';
 import type { SiteAssets } from './assets.js';
 import type { ContentPost, SiteContent } from '../src/lib/content.js';
 import { validateContent } from '../src/lib/content.js';
@@ -51,10 +53,6 @@ export interface PlannedPage {
   render: () => Promise<{ html: string; warnings: string[] }>;
 }
 
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
 function escapeXml(s: string): string {
   return s
     .replace(/&/g, '&amp;')
@@ -62,34 +60,6 @@ function escapeXml(s: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;');
-}
-
-function shell(opts: {
-  title: string;
-  siteTitle: string;
-  styles: string[];
-  description?: string;
-  body: string;
-  scripts?: string[];
-}): string {
-  const desc = opts.description ? `\n<meta name="description" content="${escapeHtml(opts.description)}">` : '';
-  const scripts = (opts.scripts ?? []).map((s) => `<script type="module" src="${escapeHtml(s)}"></script>`).join('\n');
-  const styles = opts.styles.map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`).join('\n');
-  const scriptBlock = scripts ? `\n${scripts}` : '';
-  return `<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(opts.title)}</title>${desc}
-${styles}
-<link rel="alternate" type="application/rss+xml" title="${escapeHtml(opts.siteTitle)}" href="/feed.xml">${scriptBlock}
-</head>
-<body>
-${opts.body}
-</body>
-</html>
-`;
 }
 
 /** 按发布时间倒序；publishedAt 为空的沉底。 */
@@ -222,6 +192,7 @@ export function planSite(
       .sort((a, b) => a.navOrder - b.navOrder)
       .map(({ id, slug, title, navOrder }) => ({ id, slug, title, navOrder })),
     assets: opts.assets,
+    baseUrl: opts.baseUrl,
   };
 
   const add = (
@@ -229,15 +200,18 @@ export function planSite(
     title: string,
     input: unknown,
     render: () => Promise<{ body: string; description?: string; scripts?: string[]; warnings?: string[] }>,
+    article?: ArticleMetadata,
   ): void => {
     plans.push({
       relPath,
-      input: { shared, page: input },
+      input: { shared, page: input, article },
       render: async () => {
         const result = await render();
         return {
           html: shell({
             title,
+            canonical: `${opts.baseUrl}/${relPath.replace(/index\.html$/, '')}`,
+            article,
             siteTitle: site.title,
             styles: opts.assets.styles,
             description: result.description,
@@ -256,24 +230,35 @@ export function planSite(
   const totalPages = Math.max(1, Math.ceil(posts.length / perPage));
   for (let i = 1; i <= totalPages; i++) {
     const slice = posts.slice((i - 1) * perPage, i * perPage);
+    const featured = i === 1 ? slice.find((p) => p.coverUrl) : undefined;
     add(
       i === 1 ? 'index.html' : `page/${i}/index.html`,
       i === 1 ? site.title : `${site.title} · 第 ${i} 页`,
       {
         page: i,
         totalPages,
+        featured: featured ? { id: featured.id, coverUrl: featured.coverUrl } : null,
         posts: slice.map((p) => ({ ...postLine(p), summary: p.summary, categoryName: p.category?.name ?? null })),
       },
       async () => ({
         body: renderToStaticMarkup(
-          <HomePage site={site} navPages={navPages} posts={slice} page={i} totalPages={totalPages} />,
+          <HomePage
+            site={site}
+            navPages={navPages}
+            posts={slice}
+            featured={featured}
+            page={i}
+            totalPages={totalPages}
+          />,
         ),
         description: site.subtitle || undefined,
       }),
     );
   }
 
+  const relatedPosts = relatedPostsFor(posts);
   for (const p of posts) {
+    const related = relatedPosts(p);
     add(
       `posts/${p.slug}/index.html`,
       `${p.title} · ${site.title}`,
@@ -284,6 +269,7 @@ export function planSite(
         coverUrl: p.coverUrl ?? null,
         category: p.category ? { name: p.category.name, slug: p.category.slug } : null,
         tags: p.tags.map(({ name, slug }) => ({ name, slug })),
+        related,
         commentsEnabled: p.commentsEnabled,
         apiBase: p.commentsEnabled ? opts.apiBase : null,
       },
@@ -291,13 +277,14 @@ export function planSite(
         const r = await markdown(p.contentMd);
         return {
           body: renderToStaticMarkup(
-            <PostPage site={site} navPages={navPages} post={p} rendered={r} apiBase={opts.apiBase} />,
+            <PostPage site={site} navPages={navPages} post={p} related={related} rendered={r} apiBase={opts.apiBase} />,
           ),
           description: p.summary || undefined,
           scripts: scriptsFor(r, opts.assets, p.commentsEnabled ? [opts.assets.comments] : []),
           warnings: r.warnings.map((w) => `[posts/${p.slug}] ${w}`),
         };
       },
+      { headline: p.title, publishedAt: p.publishedAt, updatedAt: p.updatedAt, coverUrl: p.coverUrl ?? null },
     );
   }
 

@@ -10,6 +10,24 @@ use support::{
 };
 
 #[tokio::test]
+async fn successful_release_receipt_is_private_and_matches_snapshot() {
+    let (_dir, config, pool) = fixture().await;
+    publish(&config).await.unwrap();
+    let target = std::fs::read_link(config.web_dir.join("dist")).unwrap();
+    let release_id = target.file_name().unwrap().to_str().unwrap();
+    let receipt = config.web_dir.join(".release-status").join(release_id);
+    let value: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(receipt).unwrap()).unwrap();
+    assert_eq!(value["release"], release_id);
+    assert_eq!(
+        value["content_version"],
+        monoblog_export::content_version(&pool).await.unwrap()
+    );
+    assert_eq!(value["s3"], "not_configured");
+    assert!(!config.web_dir.join("dist/.release-status").exists());
+}
+
+#[tokio::test]
 async fn consecutive_releases_remove_withdrawn_pages_and_keep_old_hash_assets() {
     let (_directory, config, pool) = fixture().await;
     let id = visible_post(&pool).await;

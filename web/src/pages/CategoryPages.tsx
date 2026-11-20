@@ -14,7 +14,7 @@ export function CategoryIndexPage({
   counts: Map<string, number>;
 }) {
   return (
-    <Layout site={site} navPages={navPages}>
+    <Layout site={site} navPages={navPages} currentPath="/categories/">
       <h1 className="mb-6 text-2xl font-bold tracking-tight">分类</h1>
       {categories.length === 0 ? (
         <p className="text-neutral-500">还没有分类。</p>

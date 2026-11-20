@@ -1,2 +1,12 @@
 allowBuilds:
   esbuild@0.28.2: true
+
+overrides:
+  # Mermaid/rehype-katex/micromark still request vulnerable 0.16.x releases.
+  # GHSA-238p-pmpm-9mq7 is fixed in >=0.18.2; 0.18.11 is deprecated.
+  katex@<0.18.2: 0.18.10
+  # Keep patched releases within each installed Undici major version.
+  undici@>=7.0.0 <7.30.1: 7.30.2
+  undici@>=8.0.0 <8.12.2: 8.12.3
+  # GHSA-rj75-hqrm-r3gf: requested by @tailwindcss/typography.
+  postcss-selector-parser@>=6.0.0 <6.1.5: 6.1.5

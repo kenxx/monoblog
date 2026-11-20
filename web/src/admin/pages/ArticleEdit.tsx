@@ -2,6 +2,7 @@
 import { Link, useParams } from 'react-router';
 import { useId, useState } from 'react';
 import { IconArrowLeft, IconCloudUpload, IconDeviceFloppy, IconSettings, IconTrash } from '@tabler/icons-react';
+import { ArticleRecoveryPanel } from '../components/ArticleRecoveryPanel';
 import { AlbumImagePicker } from '../components/AlbumImagePicker';
 import { ArticleMetadataPanel, ArticleMetadataSidebar } from '../components/ArticleMetadata';
 import { MathDialog } from '../components/MathDialog';
@@ -76,7 +77,7 @@ function ArticleEditor({ id }: { id: string | undefined }) {
             </span>
             {editor.dirty && <span className="shrink-0 text-xs text-amber-700">● 未保存</span>}
             <span className="shrink-0 rounded-md bg-neutral-100 px-2 py-1 text-xs text-neutral-600">
-              {editor.deleted ? '内容已删除' : editor.status === 'published' ? '内容已发布' : '草稿'}
+              {editor.deleted ? '内容已删除' : editor.status === 'published' ? '已标记发布' : '草稿'}
             </span>
           </div>
           <div className="flex shrink-0 gap-2">
@@ -104,6 +105,12 @@ function ArticleEditor({ id }: { id: string | undefined }) {
         </div>
       </div>
       <div className="space-y-3 pt-4 pb-20">
+        <ArticleRecoveryPanel
+          {...editor.recovery}
+          base={editor.baseVersion}
+          dirty={editor.dirty}
+          disabled={busy || editor.deleted}
+        />
         <ErrorText message={editor.saveError} />
         <ErrorText message={editor.publishError} />
         <ErrorText message={editor.metadataError} />

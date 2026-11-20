@@ -7,7 +7,7 @@ use axum::{
     response::{Html, IntoResponse, Response},
     Router,
 };
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tower_http::services::{ServeDir, ServeFile};
 
 /// 候选顺序与原生发布器一致；显式部署目录即使尚不存在也保留。
@@ -28,6 +28,23 @@ pub(crate) fn web_dir() -> PathBuf {
         .into_iter()
         .find(|path| path.is_dir())
         .unwrap_or_else(|| PathBuf::from("web"))
+}
+
+/// 允许尚未首次发布的部署就绪，但未交付编译产物时返回不可用。
+pub(crate) async fn publish_inputs_ready(web: &Path) -> bool {
+    for path in [
+        "dist-admin/admin.html",
+        "build/server/render.mjs",
+        "build/client/.vite/manifest.json",
+    ] {
+        let Ok(meta) = tokio::fs::metadata(web.join(path)).await else {
+            return false;
+        };
+        if !meta.is_file() || meta.len() == 0 {
+            return false;
+        }
+    }
+    true
 }
 
 async fn public_not_found(req: Request) -> Response {

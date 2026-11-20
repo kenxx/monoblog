@@ -8,7 +8,8 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  validation:
+    name: Code and integration
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -43,6 +44,39 @@ jobs:
           pnpm typecheck
           pnpm test
           pnpm build
-          pnpm audit
       - name: API and content publishing integration
         run: node scripts/smoke-test.mjs --skip-code-build
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.9.1
+      - name: Audit committed dependency lockfile
+        working-directory: web
+        run: pnpm audit
+
+  # Preserve the existing required check name while requiring both independent jobs.
+  check:
+    needs: [validation, audit]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require code, integration and dependency audit success
+        env:
+          VALIDATION_RESULT: ${{ needs.validation.result }}
+          AUDIT_RESULT: ${{ needs.audit.result }}
+        run: |
+          test "$VALIDATION_RESULT" = success
+          test "$AUDIT_RESULT" = success

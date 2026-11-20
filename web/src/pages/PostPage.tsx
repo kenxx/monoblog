@@ -15,12 +15,14 @@ export function PostPage({
   site,
   navPages,
   post,
+  related = [],
   rendered,
   apiBase,
 }: {
   site: SiteInfo;
   navPages: ContentPage[];
   post: ContentPost;
+  related?: { title: string; slug: string }[];
   rendered: RenderedMarkdown;
   apiBase: string;
 }) {
@@ -65,6 +67,25 @@ export function PostPage({
           dangerouslySetInnerHTML={{ __html: rendered.html }}
         />
       </article>
+      {related.length > 0 && (
+        <nav
+          aria-labelledby="related-heading"
+          className="mt-10 border-t border-neutral-200 pt-6 dark:border-neutral-800"
+        >
+          <h2 id="related-heading" className="mb-3 text-lg font-semibold">
+            相关阅读
+          </h2>
+          <ul className="space-y-2">
+            {related.map(({ slug, title }) => (
+              <li key={slug}>
+                <a href={`/posts/${encodeURIComponent(slug)}/`} className="text-sky-700 underline dark:text-sky-400">
+                  {title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
       {post.commentsEnabled && (
         <section
           className="comments mt-12 border-t border-neutral-200 pt-8 dark:border-neutral-800"

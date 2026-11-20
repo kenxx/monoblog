@@ -4,6 +4,7 @@
 use monoblog_core::article_gallery;
 use monoblog_core::models::*;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
 use std::collections::HashMap;
 
@@ -300,6 +301,24 @@ async fn build_export_doc(pool: &SqlitePool) -> anyhow::Result<ExportDoc> {
 pub async fn snapshot_json(pool: &SqlitePool) -> anyhow::Result<Vec<u8>> {
     let doc = build_export_doc(pool).await?;
     Ok(serde_json::to_vec_pretty(&doc)?)
+}
+
+/// 指纹只比较静态站的内容输入，不受导出时间、后台草稿或发布记录影响。
+fn version_of(doc: &mut ExportDoc) -> anyhow::Result<String> {
+    let timestamp = std::mem::take(&mut doc.generated_at);
+    let serialized = serde_json::to_vec(&doc);
+    doc.generated_at = timestamp;
+    Ok(hex::encode(Sha256::digest(serialized?)))
+}
+
+pub async fn content_version(pool: &SqlitePool) -> anyhow::Result<String> {
+    version_of(&mut build_export_doc(pool).await?)
+}
+
+pub async fn versioned_snapshot_json(pool: &SqlitePool) -> anyhow::Result<(Vec<u8>, String)> {
+    let mut doc = build_export_doc(pool).await?;
+    let version = version_of(&mut doc)?;
+    Ok((serde_json::to_vec_pretty(&doc)?, version))
 }
 
 /// 接受完整 SQLite URL 或数据库文件路径，不重复添加前缀。

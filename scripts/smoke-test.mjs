@@ -223,6 +223,8 @@ try {
       await delay(100);
     }
   }
+  assert.deepEqual(JSON.parse((await publicText('/healthz')).text), { ok: true });
+  assert.deepEqual(JSON.parse((await publicText('/readyz')).text), { ok: true });
   const unpublished = await publicText('/', 503);
   assert.match(unpublished.text, /\/admin\//, 'first-run homepage should link to the admin');
   await api('admin/login', { method: 'POST', body: { password: env.ADMIN_PASSWORD } });
@@ -338,6 +340,12 @@ try {
   assert.equal((await publicText('/feed.xml')).text, await readFile(join(dist, 'feed.xml'), 'utf8'));
   await publicText('/posts/nonexistent/', 404);
   await publicText('/.render-cache.json', 404);
+  await publicText('/.release-status/', 404);
+  assert.ok(article.includes('rel="canonical"') && article.includes('property="og:title"'));
+  assert.ok((await publicText('/')).text.includes('href="/categories/"'));
+  const activeBuilds = await api('admin/builds');
+  assert.equal(activeBuilds.active_release.release, first.release.split('/').at(-1));
+  assert.equal(activeBuilds.content_pending, false);
   await publicText('/build/server/render.mjs', 404);
   await publicText('/dist-ai/worker.mjs', 404);
   assert.ok(article.includes('data-api-base=""'), 'PUBLIC_API_BASE must be read at publication time');

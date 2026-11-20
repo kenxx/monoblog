@@ -3,6 +3,7 @@
 use super::{
     process::{publish_database_url, run_publisher},
     stats::{parse_build_stats, parse_incremental_stats, tail_chars, IncrementalBuildStats},
+    status::{active_release, failure_stage},
 };
 use crate::{
     handlers::settings::save_settings,
@@ -20,30 +21,55 @@ const BUILD_TIMEOUT: Duration = Duration::from_secs(600);
 const BUILD_HISTORY_MAX: usize = 20;
 
 pub(crate) async fn build_site(State(state): State<AppState>) -> impl IntoResponse {
-    let Ok(_build_guard) = state.build_lock.try_lock() else {
+    let Ok(build_guard) = state.build_lock.clone().try_lock_owned() else {
         return err(StatusCode::CONFLICT, "a build is already running").into_response();
     };
-    if !state.publisher.path().is_file() {
-        return err(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!(
-                "publisher not found: {} (set PUBLISH_BIN to override)",
-                state.publisher.path().display()
-            ),
-        )
-        .into_response();
+    // 写入历史不依赖浏览器保持连接。锁随发布任务释放。
+    match tokio::spawn(async move {
+        let _build_guard = build_guard;
+        run_build(state).await
+    })
+    .await
+    {
+        Ok(response) => response,
+        Err(error) => {
+            tracing::error!(%error, "publication task did not complete");
+            err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "publication task interrupted",
+            )
+            .into_response()
+        }
     }
+}
 
+async fn run_build(state: AppState) -> axum::response::Response {
     let started_at = monoblog_core::utc_now_iso();
     let t0 = Instant::now();
-    let database_url = match publish_database_url(&state.db) {
-        Ok(url) => url,
-        Err(e) => return err(StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+    let outcome = match publish_database_url(&state.db) {
+        Ok(database_url) => {
+            run_publisher(&state.publisher, BUILD_TIMEOUT, Some(&database_url)).await
+        }
+        Err(error) => Err(error),
     };
-    let outcome = run_publisher(&state.publisher, BUILD_TIMEOUT, Some(&database_url)).await;
     let duration_ms = t0.elapsed().as_millis() as i64;
-    let (ok, pages, warnings, incremental, exit_code, log) = match outcome {
-        Err(e) => (false, None, None, IncrementalBuildStats::default(), None, e),
+    let launch_failed = outcome
+        .as_ref()
+        .is_err_and(|error| !error.starts_with("build timed out"));
+    let (ok, pages, warnings, incremental, exit_code, stage, log) = match outcome {
+        Err(e) => (
+            false,
+            None,
+            None,
+            IncrementalBuildStats::default(),
+            None,
+            Some(if e.starts_with("build timed out") {
+                "timeout"
+            } else {
+                "prepare"
+            }),
+            e,
+        ),
         Ok(output) => {
             let mut log = String::from_utf8_lossy(&output.stdout).into_owned();
             let (pages, warnings) = parse_build_stats(&log);
@@ -59,6 +85,7 @@ pub(crate) async fn build_site(State(state): State<AppState>) -> impl IntoRespon
                 warnings,
                 incremental,
                 output.status.code(),
+                (!output.status.success()).then(|| failure_stage(&stderr)),
                 log,
             )
         }
@@ -75,6 +102,7 @@ pub(crate) async fn build_site(State(state): State<AppState>) -> impl IntoRespon
         "reused": incremental.reused,
         "removed": incremental.removed,
         "exit_code": exit_code,
+        "failure_stage": stage,
     });
     let record_str = record.to_string();
     let history_str = match settings::get_setting(&state.db, "build:history").await {
@@ -99,6 +127,10 @@ pub(crate) async fn build_site(State(state): State<AppState>) -> impl IntoRespon
         return map_core_err(e).into_response();
     }
 
+    if launch_failed {
+        return err(StatusCode::INTERNAL_SERVER_ERROR, log).into_response();
+    }
+
     (
         StatusCode::OK,
         Json(json!({
@@ -109,6 +141,7 @@ pub(crate) async fn build_site(State(state): State<AppState>) -> impl IntoRespon
             "rendered": incremental.rendered,
             "reused": incremental.reused,
             "removed": incremental.removed,
+            "failure_stage": stage,
             "log": tail_chars(&log, 20000),
         })),
     )
@@ -127,9 +160,30 @@ pub(crate) async fn list_builds(State(state): State<AppState>) -> impl IntoRespo
     let last: Option<Value> = stored
         .get("build:last")
         .and_then(|s| serde_json::from_str(s).ok());
+    let active = active_release(&crate::static_site::web_dir()).await;
+    let pending = match active
+        .as_ref()
+        .and_then(|release| release.content_version.as_ref())
+    {
+        Some(live) => match monoblog_export::content_version(&state.db).await {
+            Ok(saved) => Some(live != &saved),
+            Err(error) => {
+                tracing::warn!(%error, "could not compare current site content");
+                None
+            }
+        },
+        None => None,
+    };
+    let building = state.build_lock.try_lock().is_err();
     (
         StatusCode::OK,
-        Json(json!({ "builds": history, "last": last })),
+        Json(json!({
+            "builds": history,
+            "last": last,
+            "active_release": active,
+            "content_pending": pending,
+            "building": building,
+        })),
     )
         .into_response()
 }

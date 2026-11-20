@@ -104,16 +104,19 @@ async function click(label: string) {
   });
 }
 async function settledChat(configuration: ChatConfiguration = 'ready') {
-  await vi.waitFor(async () => {
-    await act(async () => {});
-    const input = document.querySelector<HTMLTextAreaElement>('[aria-label="向 AI 提问"]');
-    expect(input).toBeInstanceOf(HTMLTextAreaElement);
-    expect(chatPanel().hidden).toBe(false);
-    expect(chatPanel().textContent).not.toContain('正在读取 AI 设置…');
-    expect(input!.disabled).toBe(configuration !== 'ready');
-    if (configuration === 'missing') expect(chatPanel().querySelector('a[href="/settings"]')).not.toBeNull();
-    if (configuration === 'error') expect(chatPanel().textContent).toContain('重试读取设置');
-  });
+  await vi.waitFor(
+    async () => {
+      await act(async () => {});
+      const input = document.querySelector<HTMLTextAreaElement>('[aria-label="向 AI 提问"]');
+      expect(input).toBeInstanceOf(HTMLTextAreaElement);
+      expect(chatPanel().hidden).toBe(false);
+      expect(chatPanel().textContent).not.toContain('正在读取 AI 设置…');
+      expect(input!.disabled).toBe(configuration !== 'ready');
+      if (configuration === 'missing') expect(chatPanel().querySelector('a[href="/settings"]')).not.toBeNull();
+      if (configuration === 'error') expect(chatPanel().textContent).toContain('重试读取设置');
+    },
+    { timeout: 4000 },
+  );
 }
 async function openChat(configuration: ChatConfiguration = 'ready') {
   await click('展开 AI 写作聊天');

@@ -176,6 +176,13 @@ export function ArticleListPage() {
         </>
       }
     >
+      <p className="text-xs text-neutral-500">
+        列表显示已保存的内容状态。查看实际上线版本或重试，请到
+        <Link to="/settings" className="underline">
+          网站发布设置
+        </Link>
+        。
+      </p>
       <ErrorText message={error} />
       <ErrorText message={actionError || publication.error} />
       {notice && (
@@ -217,7 +224,7 @@ export function ArticleListPage() {
                     p.status === 'published' ? 'bg-green-100 text-green-700' : 'bg-neutral-100 text-neutral-600'
                   }`}
                 >
-                  {p.status === 'published' ? '内容已发布' : '草稿'}
+                  {p.status === 'published' ? '已标记发布' : '草稿'}
                 </span>
                 <ManagementRowActions>
                   <Btn

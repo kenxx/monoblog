@@ -16,7 +16,7 @@ export function CustomPage({
   rendered: RenderedMarkdown;
 }) {
   return (
-    <Layout site={site} navPages={navPages}>
+    <Layout site={site} navPages={navPages} currentPath={`/pages/${encodeURIComponent(page.slug)}/`}>
       <article>
         <h1 className="text-3xl font-bold tracking-tight">{page.title}</h1>
         <TableOfContents headings={rendered.toc} label="页面目录" />

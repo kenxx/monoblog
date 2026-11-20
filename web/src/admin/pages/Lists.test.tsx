@@ -218,7 +218,7 @@ describe('后台列表与排序', () => {
     expect(mocks.publishPost).toHaveBeenCalledTimes(1);
     expect(mocks.publishPost).toHaveBeenCalledWith(1);
     expect(mocks.triggerBuild).toHaveBeenCalledTimes(1);
-    expect(document.body.textContent).toContain('内容已发布');
+    expect(document.body.textContent).toContain('已标记发布');
     expect(document.body.textContent).not.toContain('已发布到网站');
     expect(Array.from(document.querySelectorAll('button')).every((b) => b.disabled)).toBe(true);
     expect(document.querySelector('input')!.disabled).toBe(true);
@@ -234,7 +234,7 @@ describe('后台列表与排序', () => {
       else mocks.triggerBuild.mockRejectedValueOnce(new Error('network details'));
       await articleList();
       await click('发布');
-      expect(document.body.textContent).toContain('内容已发布');
+      expect(document.body.textContent).toContain('已标记发布');
       expect(document.body.textContent).toContain('内容已保存，网站更新失败，请重试');
       expect(document.body.textContent).not.toMatch(/server internals|network details|已发布到网站/);
       await click('重试网站更新');

@@ -980,6 +980,7 @@ dependencies = [
  "hex",
  "libc",
  "monoblog-core",
+ "monoblog-export",
  "rand",
  "serde",
  "serde_json",
@@ -1020,9 +1021,11 @@ name = "monoblog-export"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "hex",
  "monoblog-core",
  "serde",
  "serde_json",
+ "sha2 0.11.0",
  "sqlx",
  "tempfile",
  "tokio",

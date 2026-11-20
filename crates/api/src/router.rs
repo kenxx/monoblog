@@ -11,7 +11,7 @@ use crate::{
     static_site,
 };
 use axum::{
-    extract::DefaultBodyLimit,
+    extract::{DefaultBodyLimit, State},
     http::{header, Method, StatusCode},
     middleware,
     response::IntoResponse,
@@ -23,6 +23,25 @@ use tower_http::cors::{Any, CorsLayer};
 
 async fn healthz() -> impl IntoResponse {
     (StatusCode::OK, Json(json!({ "ok": true })))
+}
+
+async fn readyz(State(state): State<AppState>) -> impl IntoResponse {
+    let ok = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+        sqlx::query_scalar::<_, i64>("SELECT 1")
+            .fetch_one(&state.db)
+            .await
+            .ok()
+            == Some(1)
+            && static_site::publish_inputs_ready(&static_site::web_dir()).await
+    })
+    .await
+    .unwrap_or(false);
+    let status = if ok {
+        StatusCode::OK
+    } else {
+        StatusCode::SERVICE_UNAVAILABLE
+    };
+    (status, Json(json!({ "ok": ok })))
 }
 
 fn admin_router(state: &AppState) -> Router<AppState> {
@@ -158,6 +177,7 @@ pub(crate) fn api_router(state: AppState) -> Router {
         .fallback(api_not_found);
     Router::new()
         .route("/healthz", get(healthz))
+        .route("/readyz", get(readyz))
         .nest_service(
             "/uploads",
             local_media::service(state.media_root.as_ref().clone()),

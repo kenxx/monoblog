@@ -14,7 +14,7 @@ export function TagIndexPage({
   counts: Map<string, number>;
 }) {
   return (
-    <Layout site={site} navPages={navPages}>
+    <Layout site={site} navPages={navPages} currentPath="/tags/">
       <h1 className="mb-6 text-2xl font-bold tracking-tight">标签</h1>
       {tags.length === 0 ? (
         <p className="text-neutral-500">还没有标签。</p>

@@ -19,7 +19,7 @@ export function AlbumIndexPage({
   const articleAlbum = articleImages && articleImages.count > 0 ? articleImages : null;
   const gallery = articleGalleryInfo(site);
   return (
-    <Layout site={site} navPages={navPages}>
+    <Layout site={site} navPages={navPages} currentPath="/albums/">
       <h1 className="mb-6 text-2xl font-bold tracking-tight">相册</h1>
       {albums.length === 0 && !articleAlbum ? (
         <p className="text-neutral-500">还没有相册。</p>

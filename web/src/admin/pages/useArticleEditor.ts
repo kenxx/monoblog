@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { adminApi } from '../api/client';
 import type { CategoryDto, PostDto, PostStatus, TagDto } from '../api/client';
+import { articleVersion } from '../lib/article-recovery';
 import { asciiSlug, hasChinese } from '../lib/slug';
 import { readMetadata, writeMetadata } from '../../lib/markdown-metadata';
 import { syncArticleMetadata, type ArticleForm } from '../lib/article-form';
@@ -57,6 +58,7 @@ export function useArticleEditor(id: string | undefined) {
     setSlugLocked,
     setSlugTouched,
     setStatus,
+    setBaseVersion,
     setDirty,
     dirtyRef,
     revision,
@@ -95,7 +97,7 @@ export function useArticleEditor(id: string | undefined) {
     };
   }
 
-  async function save(targetStatus: PostStatus): Promise<number | null> {
+  async function saveContent(targetStatus: PostStatus): Promise<number | null> {
     if (savingRef.current || deletedRef.current) return null;
     const source = readMetadata(form.content);
     if (source.error || (slugLocked && source.metadata?.slug !== undefined && source.metadata.slug !== form.slug)) {
@@ -125,6 +127,12 @@ export function useArticleEditor(id: string | undefined) {
     setSaveError('');
     setNotice('');
     try {
+      if (savedId != null && draft.baseVersion !== null) {
+        const current = await adminApi.getPost(savedId);
+        if (articleVersion(current) !== draft.baseVersion) {
+          throw new Error('文章已在其他地方更新。本地修改仍保留，请刷新后核对恢复副本再决定如何处理。');
+        }
+      }
       const resolved = await resolveArticleTaxonomy(form, categories, allTags);
       if (!mounted.current || deletedRef.current) return null;
       setCategories(resolved.categories);
@@ -132,7 +140,11 @@ export function useArticleEditor(id: string | undefined) {
       const input = buildInput(targetStatus, resolved.form, resolved.categories, resolved.tags);
       let post: PostDto =
         savedId == null ? await adminApi.createPost(input) : await adminApi.updatePost(savedId, input);
-      if (mounted.current) setSavedId(post.id);
+      if (mounted.current) {
+        if (savedId == null) draft.recovery.committed();
+        setSavedId(post.id);
+        setBaseVersion(articleVersion(post));
+      }
       // 首次自动 slug 可能含碰撞后缀，把服务端确定的链接同时写回 metadata。
       const canonical = writeMetadata(input.content_md, { slug: post.slug });
       if (mounted.current) {
@@ -152,7 +164,10 @@ export function useArticleEditor(id: string | undefined) {
               },
         );
       }
-      if (canonical !== input.content_md) post = await adminApi.updatePost(post.id, { content_md: canonical });
+      if (canonical !== input.content_md) {
+        post = await adminApi.updatePost(post.id, { content_md: canonical });
+        if (mounted.current) setBaseVersion(articleVersion(post));
+      }
       const wasPublished = status === 'published' || post.status === 'published';
       // PUT 不负责切换发布状态，使用专门的状态接口。
       if (post.status !== targetStatus) {
@@ -177,10 +192,14 @@ export function useArticleEditor(id: string | undefined) {
         slugTouchedRef.current = true;
         setSlugLocked(post.published_at != null);
         setStatus(post.status);
+        setBaseVersion(articleVersion(post));
       }
       if (revision.current === savedRevision) {
         dirtyRef.current = false;
-        if (mounted.current) setDirty(false);
+        if (mounted.current) {
+          draft.recovery.committed();
+          setDirty(false);
+        }
       }
       let message: string | null = '草稿已保存';
       if (targetStatus === 'published' || wasPublished) {
@@ -202,6 +221,17 @@ export function useArticleEditor(id: string | undefined) {
     }
   }
 
+  async function save(targetStatus: PostStatus): Promise<number | null> {
+    if (savingRef.current || deletedRef.current) return null;
+    if (savedId == null || !navigator.locks) return saveContent(targetStatus);
+    return navigator.locks.request(`monoblog:save-article:${savedId}`, { ifAvailable: true }, (lock) => {
+      if (!mounted.current) return null;
+      if (lock) return saveContent(targetStatus);
+      setSaveError('其他标签页正在保存这篇文章；当前修改仍留在编辑器里。');
+      return null;
+    });
+  }
+
   async function remove() {
     if (savedId == null || savingRef.current || deletedRef.current) return;
     if (!window.confirm(`确定删除「${form.title}」吗？删除后不可恢复。`)) return;
@@ -214,6 +244,7 @@ export function useArticleEditor(id: string | undefined) {
       dirtyRef.current = false;
       deletedRef.current = true;
       if (mounted.current) {
+        draft.recovery.committed(true);
         setDirty(false);
         setDeleted(true);
       }

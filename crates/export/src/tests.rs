@@ -9,6 +9,27 @@ async fn test_pool() -> (SqlitePool, tempfile::TempDir) {
 }
 
 #[tokio::test]
+async fn content_version_ignores_export_timestamp_and_private_state() {
+    let (pool, _dir) = test_pool().await;
+    let mut doc = build_export_doc(&pool).await.unwrap();
+    let original = version_of(&mut doc).unwrap();
+    doc.generated_at = "different timestamp".into();
+    assert_eq!(version_of(&mut doc).unwrap(), original);
+    assert_eq!(doc.generated_at, "different timestamp");
+
+    settings::set_setting(&pool, "build:last", "private history")
+        .await
+        .unwrap();
+    assert_eq!(content_version(&pool).await.unwrap(), original);
+    settings::set_setting(&pool, "site_title", "new title")
+        .await
+        .unwrap();
+    let (_, published_version) = versioned_snapshot_json(&pool).await.unwrap();
+    assert_ne!(published_version, original);
+    assert_eq!(content_version(&pool).await.unwrap(), published_version);
+}
+
+#[tokio::test]
 async fn private_storage_and_ai_settings_are_excluded_from_content_snapshot() {
     let (pool, _dir) = test_pool().await;
     settings::set_setting(&pool, "storage:s3", "private-access-and-secret-values")

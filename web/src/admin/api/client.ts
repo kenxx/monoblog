@@ -180,6 +180,19 @@ export type CommentAction = 'approve' | 'reject' | 'spam';
 
 /* ---------------- 构建 ---------------- */
 
+export interface BuildHistory {
+  builds: BuildRecord[];
+  last?: BuildRecord | null;
+  active_release?: {
+    release: string;
+    content_version: string | null;
+    activated_at: string | null;
+    s3: string | null;
+  } | null;
+  content_pending?: boolean | null;
+  building?: boolean;
+}
+
 export interface BuildResult {
   ok: boolean;
   duration_ms: number;
@@ -188,6 +201,7 @@ export interface BuildResult {
   rendered?: number | null;
   reused?: number | null;
   removed?: number | null;
+  failure_stage?: string | null;
   log: string;
 }
 
@@ -202,6 +216,7 @@ export interface BuildRecord {
   reused?: number | null;
   removed?: number | null;
   ok: boolean;
+  failure_stage?: string | null;
   log?: string;
 }
 
@@ -406,5 +421,5 @@ export const adminApi = {
   /* 构建 */
   triggerBuild: () => request<BuildResult>('/admin/build', { method: 'POST' }),
 
-  listBuilds: () => request<{ builds: BuildRecord[] }>('/admin/builds'),
+  listBuilds: () => request<BuildHistory>('/admin/builds'),
 };

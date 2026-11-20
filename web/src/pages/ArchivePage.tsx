@@ -25,7 +25,7 @@ export function ArchivePage({
   const sortedYears = [...years.keys()].sort((a, b) => b.localeCompare(a));
 
   return (
-    <Layout site={site} navPages={navPages}>
+    <Layout site={site} navPages={navPages} currentPath="/archive/">
       <h1 className="mb-6 text-2xl font-bold tracking-tight">归档</h1>
       {posts.length === 0 ? (
         <p className="text-neutral-500">还没有发布文章。</p>

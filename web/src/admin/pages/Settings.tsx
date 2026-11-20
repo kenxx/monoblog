@@ -7,10 +7,27 @@
 import { useEffect, useRef, useState } from 'react';
 import { IconCheck, IconDeviceFloppy, IconRefresh, IconX } from '@tabler/icons-react';
 import { adminApi } from '../api/client';
-import type { BuildRecord, BuildResult } from '../api/client';
+import type { BuildHistory, BuildResult } from '../api/client';
 import { Btn, Checkbox, ErrorText, Field, Input, List, ListItem } from '../components/ui';
 import { S3StorageSettings } from './S3StorageSettings';
 import { AiSettings } from './AiSettings';
+
+const stageLabels: Record<string, string> = {
+  prepare: '准备发布',
+  snapshot: '读取内容快照',
+  render: '生成页面',
+  verify: '校验发布产物',
+  s3_sync: '同步 S3',
+  local_activation: '切换本地版本',
+  hooks: '运行同步或缓存清理钩子',
+  cache_commit: '保存增量缓存',
+  timeout: '等待发布器超时',
+  publisher: '发布器未提供具体阶段',
+};
+
+function stageLabel(stage: string | null | undefined) {
+  return stage ? (stageLabels[stage] ?? '未知阶段') : '未记录阶段';
+}
 
 export function SettingsPage() {
   const [siteTitle, setSiteTitle] = useState('');
@@ -28,7 +45,10 @@ export function SettingsPage() {
   const [building, setBuilding] = useState(false);
   const [buildResult, setBuildResult] = useState<BuildResult | null>(null);
   const [buildError, setBuildError] = useState('');
-  const [builds, setBuilds] = useState<BuildRecord[]>([]);
+  const [publication, setPublication] = useState<BuildHistory | null>(null);
+  const { builds = [], last, active_release: release, content_pending: pending } = publication ?? {};
+  const remoteBuilding = publication?.building === true;
+  const historyRequest = useRef(0);
   const operation = useRef<'save' | 'build' | null>(null);
   const mounted = useRef(false);
 
@@ -59,18 +79,29 @@ export function SettingsPage() {
         setError(err instanceof Error ? err.message : '加载失败');
         setLoading(false);
       });
-    adminApi
-      .listBuilds()
-      .then((b) => {
-        if (alive) setBuilds(b.builds);
-      })
-      .catch((err) => {
-        if (alive) setBuildError(err instanceof Error ? err.message : '构建历史加载失败');
-      });
+    void refreshPublication();
     return () => {
       alive = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!remoteBuilding) return;
+    const timer = window.setInterval(() => void refreshPublication(), 2000);
+    return () => window.clearInterval(timer);
+  }, [remoteBuilding]);
+
+  async function refreshPublication() {
+    const id = ++historyRequest.current;
+    try {
+      const data = await adminApi.listBuilds();
+      if (mounted.current && id === historyRequest.current) setPublication(data);
+    } catch (err) {
+      if (mounted.current && id === historyRequest.current) {
+        setBuildError((current) => current || (err instanceof Error ? err.message : '发布状态加载失败'));
+      }
+    }
+  }
 
   async function save() {
     if (operation.current || !loaded) return;
@@ -105,6 +136,7 @@ export function SettingsPage() {
         posts_per_page: String(count),
       });
       if (mounted.current) setSaved(true);
+      await refreshPublication();
     } catch (err) {
       if (mounted.current) setError(err instanceof Error ? err.message : '保存失败');
     } finally {
@@ -114,7 +146,7 @@ export function SettingsPage() {
   }
 
   async function build() {
-    if (operation.current) return;
+    if (operation.current || remoteBuilding) return;
     operation.current = 'build';
     setBuilding(true);
     setBuildError('');
@@ -123,11 +155,10 @@ export function SettingsPage() {
       const res = await adminApi.triggerBuild();
       if (!mounted.current) return;
       setBuildResult(res);
-      const b = await adminApi.listBuilds();
-      if (mounted.current) setBuilds(b.builds);
     } catch (err) {
       if (mounted.current) setBuildError(err instanceof Error ? err.message : '构建失败');
     } finally {
+      if (mounted.current) await refreshPublication();
       operation.current = null;
       if (mounted.current) setBuilding(false);
     }
@@ -232,13 +263,47 @@ export function SettingsPage() {
         <p className="mb-3 text-xs text-neutral-500">
           文章发布和撤回时会自动更新网站。修改站点设置后，可在这里更新网站并查看发布结果。
         </p>
+        <div className="mb-3 space-y-1 text-sm" aria-live="polite">
+          {building || remoteBuilding ? (
+            <p>正在发布。刷新页面不会取消本次发布。</p>
+          ) : pending === true ? (
+            <p>内容已保存，尚未同步到当前本地上线版本。</p>
+          ) : pending === false ? (
+            <p>当前静态站内容已在本地上线。</p>
+          ) : publication ? (
+            <p>{release ? '有本地上线版本，但无法核对其内容。' : '未检测到可识别的本地上线版本。'}</p>
+          ) : (
+            <p>尚未取得发布状态。</p>
+          )}
+          {release && (
+            <p className="text-xs text-neutral-500">
+              本地版本：<code>{release.release}</code>
+              {release.activated_at && <> · {new Date(release.activated_at).toLocaleString('zh-CN')}</>}
+              {release.content_version && (
+                <>
+                  {' '}
+                  · 内容指纹 <code>{release.content_version.slice(0, 12)}</code>
+                </>
+              )}
+              {release.s3 === 'sync_completed' && <> · 该版本的内置 S3 同步已完成，未验证 CDN。</>}
+            </p>
+          )}
+          {last && !last.ok && (
+            <div className="text-red-600">
+              <p>最近一次发布失败：{stageLabel(last.failure_stage)}。</p>
+              {['s3_sync', 'local_activation', 'hooks', 'cache_commit', 'timeout'].includes(
+                last.failure_stage ?? '',
+              ) && <p>如果配置了远端同步，远端内容可能已变更，不能从本地发布状态判断。</p>}
+            </div>
+          )}
+        </div>
         <Btn
           variant="primary"
           icon={<IconRefresh size={16} />}
           onClick={() => void build()}
-          disabled={building || saving}
+          disabled={building || remoteBuilding || saving}
         >
-          {building ? '发布中…' : '更新网站'}
+          {building || remoteBuilding ? '发布中…' : last && !last.ok ? '重试网站发布' : '更新网站'}
         </Btn>
         <ErrorText message={buildError} />
         {buildResult && (
@@ -278,6 +343,7 @@ export function SettingsPage() {
                   </span>
                   <span className="text-neutral-500">{new Date(b.started_at).toLocaleString('zh-CN')}</span>
                   <span>{(b.duration_ms / 1000).toFixed(1)}s</span>
+                  {!b.ok && <span>{stageLabel(b.failure_stage)}</span>}
                   <span>{b.pages ?? '—'} 页</span>
                   <span>{b.warnings ?? '—'} 警告</span>
                   {b.rendered != null && <span>更新 {b.rendered} 文件</span>}
