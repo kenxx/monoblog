@@ -53,6 +53,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   const taRef = useRef<HTMLTextAreaElement>(null);
   const mounted = useRef(true);
   const [mode, setMode] = useState<Mode>('visual');
+  const [splitPane, setSplitPane] = useState<'source' | 'preview'>('source');
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const [html, setHtml] = useState('');
@@ -277,6 +278,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     if ((target === 'visual') !== (modeRef.current === 'visual')) {
       for (const request of uploadTargets.current) request.cancel();
     }
+    setSplitPane('source');
     setMode(target);
   }
 
@@ -389,6 +391,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
         </p>
       )}
       <div
+        data-preview-only={mode === 'split' && splitPane === 'preview' ? '' : undefined}
         className={`editor-surface relative overflow-hidden rounded-xl border bg-white ${dragOver ? 'border-neutral-900 ring-2 ring-neutral-200' : 'border-neutral-300'}`}
         onDragOver={(event) => {
           if (!event.dataTransfer.types.includes('Files')) return;
@@ -419,8 +422,22 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
           className={disabled ? 'opacity-60' : ''}
         />
         {!visualMode && (
-          <div className={mode === 'split' ? 'editor-source-split' : ''}>
-            <div className="min-w-0">
+          <div className={mode === 'split' ? 'editor-source-split' : ''} data-pane={splitPane}>
+            {mode === 'split' && (
+              <div
+                className="editor-split-controls flex flex-wrap gap-2 border-b border-neutral-200 p-2"
+                role="group"
+                aria-label="窄屏双栏视图"
+              >
+                <Button aria-pressed={splitPane === 'source'} onClick={() => setSplitPane('source')}>
+                  编辑源码
+                </Button>
+                <Button aria-pressed={splitPane === 'preview'} onClick={() => setSplitPane('preview')}>
+                  查看预览
+                </Button>
+              </div>
+            )}
+            <div className="editor-split-source min-w-0">
               <Textarea
                 ref={taRef}
                 aria-label="Markdown 源码"
@@ -436,11 +453,11 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
                 onPaste={onPaste}
                 spellCheck={false}
                 placeholder="在这里写作…"
-                className="editor-source h-[480px] rounded-none border-0 bg-transparent p-4 font-mono text-sm leading-6 focus:ring-0 disabled:opacity-60"
+                className="editor-source rounded-none border-0 bg-transparent p-4 font-mono text-base leading-6 focus:ring-0 disabled:opacity-60 md:text-sm"
               />
             </div>
             {mode === 'split' && (
-              <div className="max-h-[480px] overflow-y-auto p-5">
+              <div className="editor-split-preview min-w-0 overflow-auto p-4 md:p-5">
                 <div className="mb-3 text-xs text-neutral-400">实时预览</div>
                 {previewError ? (
                   <p role="alert" className="text-sm text-red-600">

@@ -72,6 +72,22 @@ function selectAll() {
 }
 
 describe('own WYSIWYG Markdown editor', () => {
+  it('switches the narrow split pane without rewriting source or losing the source field', async () => {
+    await act(() => root.render(<Editor initial="原样保留" />));
+    await act(() => button('双栏').click());
+    const split = document.querySelector('.editor-source-split')!;
+    const sourceField = split.querySelector('textarea')!;
+    expect(button('编辑源码').getAttribute('aria-pressed')).toBe('true');
+    await act(() => button('查看预览').click());
+    expect(split.getAttribute('data-pane')).toBe('preview');
+    expect(button('查看预览').getAttribute('aria-pressed')).toBe('true');
+    expect(document.querySelector('.editor-surface')?.hasAttribute('data-preview-only')).toBe(true);
+    await act(() => button('编辑源码').click());
+    expect(split.querySelector('textarea')).toBe(sourceField);
+    expect(sourceField.value).toBe('原样保留');
+    expect(output()).toBe('原样保留');
+  });
+
   it('highlight toolbar formats visual and source selections and survives mode switching', async () => {
     await act(() => root.render(<Editor />));
     await act(() => selectAll());

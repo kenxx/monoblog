@@ -15,7 +15,8 @@ import { assertMarkdownPublication, integrationArticle } from './smoke/markdown.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const web = join(root, 'web');
 const skipCodeBuild = process.argv.includes('--skip-code-build');
-assert.ok(process.argv.slice(2).every((arg) => arg === '--skip-code-build'), 'unknown smoke-test argument');
+const browserCheck = process.argv.includes('--browser');
+assert.ok(process.argv.slice(2).every((arg) => ['--skip-code-build', '--browser'].includes(arg)), 'unknown smoke-test argument');
 const temporary = await mkdtemp(join(tmpdir(), 'monoblog publish test '));
 const deployment = join(temporary, 'web deployment');
 const db = join(temporary, 'test database.db');
@@ -472,6 +473,10 @@ try {
     const response = await fetch(`${origin}${asset[1]}`);
     assert.equal(response.status, 200, asset[1]);
     assert.ok(!response.headers.get('content-type')?.includes('text/html'), asset[1]);
+  }
+  if (browserCheck) {
+    const { validateBrowsers } = await import('./smoke/browser.mjs');
+    await validateBrowsers({ api, origin, password: env.ADMIN_PASSWORD, category, publish: publishFromApi });
   }
   assert.deepEqual(await existingSite(join(web, 'dist')), originalSite, 'smoke test polluted project dist');
   assert.deepEqual(await existingCache(join(web, '.render-cache.json')), originalCache, 'smoke test polluted project render cache');

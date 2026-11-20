@@ -1,6 +1,6 @@
 /** 写作台装配；编辑器与文章信息共享状态，网站发布仍由独立流程管理。 */
 import { Link, useParams } from 'react-router';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { IconArrowLeft, IconCloudUpload, IconDeviceFloppy, IconSettings, IconTrash } from '@tabler/icons-react';
 import { ArticleRecoveryPanel } from '../components/ArticleRecoveryPanel';
 import { AlbumImagePicker } from '../components/AlbumImagePicker';
@@ -30,6 +30,7 @@ function ArticleEditor({ id }: { id: string | undefined }) {
   const [mathRequest, setMathRequest] = useState<MathRequest | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsId = useId();
+  const recoveryFeedback = useRef<HTMLParagraphElement>(null);
   const busy = editor.saving || coverUploading || tagCreating || bodyUploading;
   const aiProps = {
     form,
@@ -65,9 +66,9 @@ function ArticleEditor({ id }: { id: string | undefined }) {
   if (editor.error) return <ErrorText message={editor.error} />;
   return (
     <div className="admin-article-editor">
-      <div className="sticky top-0 z-10 -mx-4 bg-neutral-50/95 px-4 py-3 backdrop-blur">
+      <div className="sticky top-0 z-10 -mx-4 bg-neutral-50/95 px-4 py-2 backdrop-blur sm:py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-1 basis-full items-center gap-2 md:basis-auto">
             <Link to="/articles" className={buttonClassName('ghost', 'sm')}>
               <IconArrowLeft size={16} aria-hidden="true" />
               文章
@@ -80,9 +81,15 @@ function ArticleEditor({ id }: { id: string | undefined }) {
               {editor.deleted ? '内容已删除' : editor.status === 'published' ? '已标记发布' : '草稿'}
             </span>
           </div>
-          <div className="flex shrink-0 gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {editor.savedId != null && !editor.deleted && (
-              <Btn variant="danger" icon={<IconTrash size={17} />} onClick={() => void editor.remove()} disabled={busy}>
+              <Btn
+                className="max-w-full"
+                variant="danger"
+                icon={<IconTrash size={17} />}
+                onClick={() => void editor.remove()}
+                disabled={busy}
+              >
                 删除
               </Btn>
             )}
@@ -107,6 +114,11 @@ function ArticleEditor({ id }: { id: string | undefined }) {
       <div className="space-y-3 pt-4 pb-20">
         <ArticleRecoveryPanel
           {...editor.recovery}
+          restore={(copy) => {
+            if (editor.recovery.restore(copy)) {
+              requestAnimationFrame(() => recoveryFeedback.current?.focus());
+            }
+          }}
           base={editor.baseVersion}
           dirty={editor.dirty}
           disabled={busy || editor.deleted}
@@ -115,7 +127,7 @@ function ArticleEditor({ id }: { id: string | undefined }) {
         <ErrorText message={editor.publishError} />
         <ErrorText message={editor.metadataError} />
         {editor.notice && (
-          <p role="status" className="text-sm text-green-700">
+          <p ref={recoveryFeedback} role="status" tabIndex={-1} className="text-sm text-green-700">
             {editor.notice}
           </p>
         )}
@@ -143,7 +155,7 @@ function ArticleEditor({ id }: { id: string | undefined }) {
         aria-haspopup="dialog"
         aria-expanded={settingsOpen}
         aria-controls={settingsId}
-        className="fixed bottom-6 right-6 z-30 rounded-full px-4 shadow-lg"
+        className="fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 rounded-full px-4 shadow-lg sm:right-6 sm:bottom-6"
         onClick={() => setSettingsOpen(true)}
       >
         文章设置

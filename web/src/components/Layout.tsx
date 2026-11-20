@@ -32,7 +32,7 @@ export function Layout({
     { href: '/feed.xml', label: 'RSS' },
   ];
   return (
-    <div className="min-h-screen bg-white font-sans text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100">
+    <div className="reader-site min-h-screen bg-white font-sans text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:rounded focus:bg-neutral-900 focus:px-3 focus:py-2 focus:text-white"
@@ -47,13 +47,13 @@ export function Layout({
             </a>
             {site.subtitle && <span className="text-sm text-neutral-500 dark:text-neutral-400">{site.subtitle}</span>}
           </div>
-          <nav className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="站点导航">
+          <nav className="reader-nav mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="站点导航">
             {links.map(({ href, label }) => (
               <a
                 key={href}
                 href={href}
                 aria-current={currentPath === href ? 'page' : undefined}
-                className="text-neutral-600 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 aria-[current=page]:font-semibold aria-[current=page]:underline dark:text-neutral-300"
+                className="reader-nav-link text-neutral-600 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 aria-[current=page]:font-semibold aria-[current=page]:underline dark:text-neutral-300"
               >
                 {label}
               </a>

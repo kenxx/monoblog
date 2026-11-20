@@ -44,8 +44,11 @@ jobs:
           pnpm typecheck
           pnpm test
           pnpm build
-      - name: API and content publishing integration
-        run: node scripts/smoke-test.mjs --skip-code-build
+      - name: Install browser engines for responsive smoke
+        working-directory: web
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: API, content publishing and responsive browser integration
+        run: node scripts/smoke-test.mjs --skip-code-build --browser
 
   audit:
     name: Dependency audit

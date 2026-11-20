@@ -58,17 +58,19 @@ export function useArticleRecovery({ article, ready, dirty, form, base, slugTouc
   }, [article, base, dirty, form, ownId, ready, slugTouched]);
 
   function restore(copy: ArticleRecovery) {
-    if (dirty) return;
+    if (dirty) return false;
     try {
       if (window.localStorage.getItem(copy.key) !== copy.raw) {
         refresh();
         setError('恢复副本已在其他标签页更新，请重新选择。');
-        return;
+        return false;
       }
       restored.current = copy;
       apply(copy);
+      return true;
     } catch {
       setError('无法读取此浏览器的草稿恢复副本。');
+      return false;
     }
   }
 

@@ -513,6 +513,12 @@ node scripts/smoke-test.mjs --skip-code-build
 node scripts/media-smoke.mjs
 ```
 
+如需运行 CI 中的响应式浏览器集成，请先在 `web` 安装
+`pnpm exec playwright install --with-deps chromium webkit`（Linux），并在仓库根目录执行
+`node scripts/smoke-test.mjs --skip-code-build --browser`。测试使用相同的临时部署，
+覆盖桌面、窄窗口、Android / iPhone 模拟视口，以及 iPad 横竖屏模拟视口下的
+公开站导航与阅读、后台文章设置、编辑及草稿恢复。浏览器引擎与模拟视口不等于实机验收。
+
 前端使用 Oxlint 检查默认正确性规则，Oxfmt 统一格式；CI 同步执行这两项检查。
 在 `web` 中运行 `pnpm lint:fix` 自动修复可修复的问题，`pnpm format` 写入格式化结果。
 构建产物、发布目录、渲染缓存和内容快照不参与检查，锁文件不做手工格式化。

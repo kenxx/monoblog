@@ -8,6 +8,38 @@
  * 与 markdown.ts 里的 rehype 插件输出的 class 保持一致。
  */
 
+/* 读者端：长标题、代码标识符和链接文字不能撑宽整页。 */
+.reader-site {
+  overflow-wrap: anywhere;
+}
+
+/* 保留桌面导航密度，为窄屏及常见触屏设备扩大点击范围。 */
+@media (width < 48rem), (any-pointer: coarse) {
+  .reader-nav {
+    column-gap: 0.25rem;
+  }
+  .reader-nav-link {
+    display: inline-flex;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 0.5rem;
+  }
+}
+
+/* 数学公式保持原布局，超宽时局部滚动，和代码、表格、Mermaid 一致。 */
+.reader-site .katex-display {
+  max-inline-size: 100%;
+  overflow: auto hidden;
+  text-align: start;
+}
+.reader-site .katex-display > .katex {
+  display: table;
+  margin-inline: auto;
+}
+
 /* ================= 阅读增强样式（与 lib/markdown.ts 的输出 class 对应） ================= */
 
 /* ---- 表格：滚动容器 + 斑马纹 + 可排序表头 ---- */
