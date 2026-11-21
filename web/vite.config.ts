@@ -12,7 +12,7 @@ export default defineConfig({
     manifest: true,
     rolldownOptions: {
       input: {
-        styles: fileURLToPath(new URL('./src/main.css', import.meta.url)),
+        styles: fileURLToPath(new URL('./src/reader-entry.css', import.meta.url)),
         'math-style': fileURLToPath(new URL('./src/math.css', import.meta.url)),
         'gallery-style': fileURLToPath(new URL('./src/gallery-entry.css', import.meta.url)),
         comments: fileURLToPath(new URL('./src/comments.ts', import.meta.url)),

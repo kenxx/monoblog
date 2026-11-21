@@ -57,7 +57,8 @@ export function drawHistogram(canvas: HTMLCanvasElement, histogram: Histogram, m
   const w = canvas.width,
     h = canvas.height;
   ctx.clearRect(0, 0, w, h);
-  ctx.strokeStyle = '#ffffff22';
+  const style = getComputedStyle(canvas);
+  ctx.strokeStyle = style.getPropertyValue('--reader-line').trim() || '#748696';
   for (const fraction of [0.25, 0.5, 0.75]) {
     ctx.beginPath();
     ctx.moveTo(w * fraction, 0);
@@ -66,7 +67,10 @@ export function drawHistogram(canvas: HTMLCanvasElement, histogram: Histogram, m
   }
   const indexes = mode === 'rgb' ? [0, 1, 2] : [3];
   const peak = Math.max(1, ...indexes.flatMap((i) => Array.from(histogram[i])));
-  const colors = ['255,96,100', '112,231,157', '108,162,255', '231,221,210'];
+  const fallbacks = ['166 38 54', '21 112 72', '43 84 161', '42 61 66'];
+  const colors = ['red', 'green', 'blue', 'luma'].map(
+    (channel, i) => style.getPropertyValue('--reader-chart-' + channel).trim() || fallbacks[i],
+  );
   for (const i of indexes) {
     ctx.beginPath();
     ctx.moveTo(0, h);
@@ -75,7 +79,7 @@ export function drawHistogram(canvas: HTMLCanvasElement, histogram: Histogram, m
     }
     ctx.lineTo(w, h);
     ctx.closePath();
-    ctx.fillStyle = `rgba(${colors[i]},0.32)`;
+    ctx.fillStyle = `rgb(${colors[i]} / 32%)`;
     ctx.strokeStyle = `rgb(${colors[i]})`;
     ctx.fill();
     ctx.stroke();

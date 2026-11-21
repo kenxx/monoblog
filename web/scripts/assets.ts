@@ -41,7 +41,7 @@ export function loadAssets(clientDir: string): SiteAssets {
     if (!value || typeof value.file !== 'string') throw new Error(`Missing manifest entry: ${key}`);
     return value;
   };
-  const styles = new Set([url(entry('src/main.css').file)]);
+  const styles = new Set([url(entry('src/reader-entry.css').file)]);
   const visited = new Set<string>();
   const script = (key: string): string => {
     const value = entry(key);

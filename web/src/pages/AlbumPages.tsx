@@ -25,8 +25,8 @@ export function PhotoPage({
   const location = publicPhotoLocation(album.slug, photo.id);
   const date = photo.takenAt ? photo.takenAt.slice(0, 10) : '';
   return (
-    <Layout site={site} navPages={navPages} currentPath="/albums/" gallery>
-      <p className="text-sm text-neutral-500">
+    <Layout site={site} navPages={navPages} sectionPath="/albums/" wide>
+      <p className="text-sm reader-meta">
         <a href="/albums/" className="hover:underline">
           相册
         </a>{' '}
@@ -54,7 +54,7 @@ export function PhotoPage({
             <AlbumMedia media={photo} alt={photo.caption || `照片 ${photo.id}`} />
           )}
           {(photo.caption || date) && (
-            <figcaption className="mt-3 text-center text-sm text-neutral-500">
+            <figcaption className="mt-3 text-center text-sm reader-meta">
               {photo.caption}
               {photo.caption && date && ' · '}
               {date && <time dateTime={photo.takenAt ?? ''}>{date}</time>}
@@ -62,12 +62,7 @@ export function PhotoPage({
           )}
           <div className="mt-3 flex flex-wrap justify-center gap-4 text-sm">
             {albumMediaDownloads(photo).map((download) => (
-              <a
-                key={download.label}
-                href={download.url}
-                download
-                className="text-sky-700 hover:underline dark:text-sky-400"
-              >
+              <a key={download.label} href={download.url} download className="reader-link">
                 {download.label}
               </a>
             ))}
@@ -77,20 +72,14 @@ export function PhotoPage({
       </div>
       <nav className="mt-8 flex items-center justify-between text-sm" aria-label="照片导航">
         {prev ? (
-          <a
-            href={`/albums/${encodeURIComponent(album.slug)}/${prev.id}/`}
-            className="text-sky-700 hover:underline dark:text-sky-400"
-          >
+          <a href={`/albums/${encodeURIComponent(album.slug)}/${prev.id}/`} className="reader-link">
             ← 上一张
           </a>
         ) : (
           <span />
         )}
         {next ? (
-          <a
-            href={`/albums/${encodeURIComponent(album.slug)}/${next.id}/`}
-            className="text-sky-700 hover:underline dark:text-sky-400"
-          >
+          <a href={`/albums/${encodeURIComponent(album.slug)}/${next.id}/`} className="reader-link">
             下一张 →
           </a>
         ) : (

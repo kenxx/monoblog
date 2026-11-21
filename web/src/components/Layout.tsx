@@ -1,3 +1,4 @@
+import { IconFocus2 } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import type { ContentPage, SiteInfo } from '../lib/content';
 
@@ -14,14 +15,16 @@ export function Layout({
   site,
   navPages,
   currentPath,
+  sectionPath,
   children,
-  gallery = false,
+  wide = false,
 }: {
   site: SiteInfo;
   navPages: ContentPage[];
   currentPath?: string;
   children: ReactNode;
-  gallery?: boolean;
+  sectionPath?: string;
+  wide?: boolean;
 }) {
   const ordered = [...navPages].sort((a, b) => a.navOrder - b.navOrder);
   const links = [
@@ -34,30 +37,31 @@ export function Layout({
     { href: '/feed.xml', label: 'RSS' },
   ];
   return (
-    <div
-      className={`reader-site min-h-screen bg-white font-sans text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100 ${gallery ? 'gallery-layout' : ''}`}
-    >
+    <div className="reader-site">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:rounded focus:bg-neutral-900 focus:px-3 focus:py-2 focus:text-white"
+        className="reader-skip sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:rounded focus:px-3 focus:py-2"
       >
         跳到主要内容
       </a>
-      <header className="border-b border-neutral-200 dark:border-neutral-800">
-        <div className={gallery ? 'gallery-container py-4' : 'mx-auto max-w-3xl px-4 py-4'}>
-          <div className="flex flex-wrap items-baseline gap-x-3">
-            <a href="/" className="text-xl font-bold tracking-tight">
-              {site.title}
-            </a>
-            {site.subtitle && <span className="text-sm text-neutral-500 dark:text-neutral-400">{site.subtitle}</span>}
-          </div>
-          <nav className="reader-nav mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="站点导航">
+      <header className="reader-header">
+        <div className="reader-frame reader-header-inner">
+          <a className="reader-brand" href="/" aria-label={site.title}>
+            <span className="reader-brand-mark">
+              <IconFocus2 size={19} aria-hidden="true" />
+            </span>
+            <span>
+              <strong className="reader-brand-name">{site.title}</strong>
+              {site.subtitle && <span className="reader-brand-subtitle">{site.subtitle}</span>}
+            </span>
+          </a>
+          <nav className="reader-nav" aria-label="站点导航">
             {links.map(({ href, label }) => (
               <a
                 key={href}
                 href={href}
-                aria-current={currentPath === href ? 'page' : undefined}
-                className="reader-nav-link text-neutral-600 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 aria-[current=page]:font-semibold aria-[current=page]:underline dark:text-neutral-300"
+                aria-current={currentPath === href ? 'page' : sectionPath === href ? 'location' : undefined}
+                className="reader-nav-link"
               >
                 {label}
               </a>
@@ -65,16 +69,15 @@ export function Layout({
           </nav>
         </div>
       </header>
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className={gallery ? 'gallery-container gallery-main' : 'mx-auto max-w-3xl px-4 py-8'}
-      >
+      <main id="main-content" tabIndex={-1} className={wide ? 'reader-main reader-main--wide' : 'reader-main'}>
         {children}
       </main>
-      <footer className="border-t border-neutral-200 dark:border-neutral-800">
-        <div className={`${gallery ? 'gallery-container' : 'mx-auto max-w-3xl px-4'} py-6 text-sm text-neutral-500`}>
-          {site.title} · 静态站点
+      <footer className="reader-footer">
+        <div className="reader-frame reader-footer-inner">
+          <span>{site.title} · 静态站点</span>
+          <a href="/feed.xml" aria-label="RSS 订阅">
+            RSS
+          </a>
         </div>
       </footer>
     </div>

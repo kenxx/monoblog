@@ -82,6 +82,7 @@ export function createInspector(panel: HTMLElement) {
     for (const button of modeButtons)
       button.setAttribute('aria-pressed', String(button.dataset.histogramMode === mode));
   }
+  window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', renderChart);
   for (const button of modeButtons)
     button.addEventListener('click', () => {
       mode = button.dataset.histogramMode === 'luma' ? 'luma' : 'rgb';

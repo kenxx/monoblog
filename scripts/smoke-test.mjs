@@ -274,7 +274,7 @@ try {
   assert.equal(pages[0].slug, 'about');
   const album = await api('admin/albums', { method: 'POST', body: { name: 'Trip', slug: 'trip' }, status: 201 });
   const photo = await api(`admin/albums/${album.id}/photos`, { method: 'POST', body: {
-    s3_key: 'album/trip/test.jpg', url: 'https://example.com/test.jpg', caption: '测试照片',
+    s3_key: local.key, url: local.public_url, caption: '测试照片',
   }, status: 201 });
   await api(`admin/albums/${album.id}/cover`, { method: 'POST', body: { photo_id: photo.id } });
   assert.ok((await api('admin/media/sign', { method: 'POST', body: { kind: 'image', filename: 'test.png', content_type: 'image/png' } })).public_url.startsWith('/uploads/'));

@@ -49,7 +49,7 @@ function GalleryHero({
           </a>
         )}
         <p className="gallery-kicker">
-          <IconCamera size={15} aria-hidden="true" /> {back ? 'THE COLLECTION' : 'PHOTO JOURNAL'}
+          <IconCamera size={15} aria-hidden="true" /> {back ? '相册合集' : '摄影手记'}
         </p>
         <h1>{title}</h1>
         <p>{description}</p>
@@ -249,7 +249,7 @@ export function AlbumIndexPage({
   const count = albums.reduce((sum, album) => sum + album.photoCount, 0) + (articleImages?.count ?? 0);
   const cover = galleryIndexCover(albums, articleImages?.coverUrl);
   return (
-    <Layout site={site} navPages={navPages} currentPath="/albums/" gallery>
+    <Layout site={site} navPages={navPages} currentPath="/albums/" wide>
       <GalleryHero title="相册" description="用照片记录日常。" cover={cover} stats={`${albumCount} 册 · ${count} 张`} />
       <GalleryCollections albums={albums} articleImages={articleImages} site={site} />
       {photos.length > 0 ? (
@@ -264,7 +264,7 @@ export function AlbumIndexPage({
 export function AlbumPage({ site, navPages, album }: { site: SiteInfo; navPages: ContentPage[]; album: ContentAlbum }) {
   const photos = orderedAlbumPhotos(album);
   return (
-    <Layout site={site} navPages={navPages} currentPath="/albums/" gallery>
+    <Layout site={site} navPages={navPages} sectionPath="/albums/" wide>
       <GalleryHero
         title={album.name}
         description={album.description}

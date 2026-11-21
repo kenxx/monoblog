@@ -1,3 +1,4 @@
+import { ReaderHeading } from '../components/ReaderHeading';
 import { Layout } from '../components/Layout';
 import type { ContentPage, ContentPost, SiteInfo } from '../lib/content';
 import { formatDate } from '../lib/date';
@@ -26,32 +27,29 @@ export function ArchivePage({
 
   return (
     <Layout site={site} navPages={navPages} currentPath="/archive/">
-      <h1 className="mb-6 text-2xl font-bold tracking-tight">归档</h1>
+      <ReaderHeading label="时间轴" title="归档" />
       {posts.length === 0 ? (
-        <p className="text-neutral-500">还没有发布文章。</p>
+        <p className="reader-meta">还没有发布文章。</p>
       ) : (
         <div className="archive-timeline">
           {sortedYears.map((year) => (
             <section key={year} className="mb-8">
-              <h2 className="mb-3 text-xl font-bold">{year}</h2>
+              <h2 className="mb-3 font-mono text-xl font-bold">{year}</h2>
               {[...years.get(year)!.keys()]
                 .sort((a, b) => b.localeCompare(a))
                 .map((month) => (
                   <div key={month} className="mb-4">
-                    <h3 className="mb-2 text-sm font-semibold text-neutral-500">{month} 月</h3>
-                    <ul className="space-y-2 border-l-2 border-neutral-200 pl-4 dark:border-neutral-800">
+                    <h3 className="mb-2 text-sm font-semibold reader-meta">{month} 月</h3>
+                    <ul className="space-y-2 border-l-2 reader-rule pl-4">
                       {years
                         .get(year)!
                         .get(month)!
                         .map((p) => (
                           <li key={p.id} className="flex items-baseline gap-3">
-                            <time dateTime={p.publishedAt ?? ''} className="shrink-0 text-sm text-neutral-500">
+                            <time dateTime={p.publishedAt ?? ''} className="shrink-0 text-sm reader-meta">
                               {formatDate(p.publishedAt)}
                             </time>
-                            <a
-                              href={`/posts/${encodeURIComponent(p.slug)}/`}
-                              className="text-sky-700 hover:underline dark:text-sky-400"
-                            >
+                            <a href={`/posts/${encodeURIComponent(p.slug)}/`} className="reader-link">
                               {p.title}
                             </a>
                           </li>

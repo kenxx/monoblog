@@ -1,3 +1,4 @@
+import { ReaderHeading } from '../components/ReaderHeading';
 import { Layout } from '../components/Layout';
 import { articleGalleryInfo, articleImageHref } from '../lib/article-images';
 import type { ArticleImage } from '../lib/article-images';
@@ -23,25 +24,21 @@ export function ArticleImageIndexPage({
 }) {
   const gallery = articleGalleryInfo(site);
   return (
-    <Layout site={site} navPages={navPages}>
-      <p className="text-sm text-neutral-500">
+    <Layout site={site} navPages={navPages} sectionPath="/albums/" wide>
+      <p className="text-sm reader-meta">
         <a href="/albums/" className="hover:underline">
           相册
         </a>{' '}
         /
       </p>
-      <h1 className="mb-2 mt-1 text-2xl font-bold tracking-tight">{gallery.name}</h1>
-      {gallery.description && <p className="mb-6 text-neutral-500">{gallery.description}</p>}
+      <ReaderHeading label="文章图片" title={gallery.name} description={gallery.description} />
       {images.length === 0 ? (
-        <p className="text-neutral-500">已发布的文章里还没有图片。</p>
+        <p className="reader-meta">已发布的文章里还没有图片。</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
           {images.map((image) => (
             <li key={`${image.postId}/${image.id}`}>
-              <a
-                href={articleImageHref(image)}
-                className="block overflow-hidden rounded-lg bg-neutral-100 dark:bg-neutral-900"
-              >
+              <a href={articleImageHref(image)} className="block overflow-hidden reader-panel">
                 <img
                   src={image.url}
                   alt={image.alt || `${image.postTitle}的图片`}
@@ -49,13 +46,10 @@ export function ArticleImageIndexPage({
                   className="aspect-square h-full w-full object-cover transition hover:scale-105"
                 />
               </a>
-              <a
-                href={originalHref(image)}
-                className="mt-2 block font-medium text-sky-700 hover:underline dark:text-sky-400"
-              >
+              <a href={originalHref(image)} className="mt-2 block font-medium reader-link">
                 {image.postTitle}
               </a>
-              <p className="mt-1 text-sm text-neutral-500">
+              <p className="mt-1 text-sm reader-meta">
                 <ArticleDate image={image} />
               </p>
             </li>
@@ -82,8 +76,8 @@ export function ArticleImagePage({
 }) {
   const gallery = articleGalleryInfo(site);
   return (
-    <Layout site={site} navPages={navPages}>
-      <p className="text-sm text-neutral-500">
+    <Layout site={site} navPages={navPages} sectionPath="/albums/" wide>
+      <p className="text-sm reader-meta">
         <a href="/albums/" className="hover:underline">
           相册
         </a>{' '}
@@ -92,21 +86,21 @@ export function ArticleImagePage({
           {gallery.name}
         </a>
       </p>
-      <h1 className="mt-1 text-2xl font-bold tracking-tight">{image.postTitle}</h1>
+      <ReaderHeading label="文章图片" title={image.postTitle} />
       <figure className="mt-4">
         <a href={image.url} title="查看原图">
           <img
             src={image.url}
             alt={image.alt || `${image.postTitle}的图片`}
-            className="max-h-[80vh] w-full rounded-lg object-contain bg-neutral-100 dark:bg-neutral-900"
+            className="max-h-[80vh] w-full rounded-lg object-contain reader-panel"
           />
         </a>
-        {image.alt && <figcaption className="mt-3 text-center text-sm text-neutral-500">{image.alt}</figcaption>}
+        {image.alt && <figcaption className="mt-3 text-center text-sm reader-meta">{image.alt}</figcaption>}
       </figure>
-      <div className="mt-6 rounded-lg bg-neutral-100 p-4 dark:bg-neutral-900">
-        <p className="text-sm text-neutral-500">
+      <div className="mt-6 reader-panel p-4">
+        <p className="text-sm reader-meta">
           来自文章：{' '}
-          <a href={originalHref(image)} className="text-sky-700 hover:underline dark:text-sky-400">
+          <a href={originalHref(image)} className="reader-link">
             {image.postTitle}
           </a>
           {image.publishedAt && (
@@ -116,23 +110,20 @@ export function ArticleImagePage({
             </>
           )}
         </p>
-        <a
-          href={originalHref(image)}
-          className="mt-3 inline-block rounded-lg bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800"
-        >
+        <a href={originalHref(image)} className="mt-3 reader-button px-4 py-2 text-sm">
           阅读原文 →
         </a>
       </div>
       <nav className="mt-8 flex items-center justify-between text-sm" aria-label="文章图片导航">
         {prev ? (
-          <a href={articleImageHref(prev)} className="text-sky-700 hover:underline dark:text-sky-400">
+          <a href={articleImageHref(prev)} className="reader-link">
             ← 上一张
           </a>
         ) : (
           <span />
         )}
         {next ? (
-          <a href={articleImageHref(next)} className="text-sky-700 hover:underline dark:text-sky-400">
+          <a href={articleImageHref(next)} className="reader-link">
             下一张 →
           </a>
         ) : (

@@ -1,6 +1,7 @@
 /** Real browser smoke against the existing isolated, published sample site. */
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { checkArticlePalette, checkDarkroomPalette, siteChrome } from './reader-theme.mjs';
 
 const require = createRequire(new URL('../../web/package.json', import.meta.url));
 const { chromium, webkit, devices } = require('playwright');
@@ -26,7 +27,9 @@ async function noPageOverflow(page) {
 }
 
 async function publicFlow(page, origin, relatedSlug, relatedTitle, press, touch) {
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.goto(origin);
+  const homeChrome = await siteChrome(page);
   const nav = page.getByRole('navigation', { name: '站点导航' });
   assert.equal(await nav.getByRole('link', { name: '首页' }).getAttribute('aria-current'), 'page');
   if (!touch) {
@@ -55,6 +58,8 @@ async function publicFlow(page, origin, relatedSlug, relatedTitle, press, touch)
   await press(page.getByRole('navigation', { name: '相关阅读' }).getByRole('link', { name: relatedTitle, exact: true }));
   await page.waitForURL(`**/posts/${relatedSlug}/`);
   await page.getByRole('heading', { name: '手机阅读' }).waitFor();
+  assert.deepEqual(await siteChrome(page), homeChrome, 'articles must use the home masthead and footer');
+  await checkArticlePalette(page);
   await noPageOverflow(page);
   for (const selector of ['.table-scroll', '.code-block pre']) {
     const fits = await page.locator(selector).evaluate(el => el.scrollWidth > el.clientWidth);
@@ -64,6 +69,7 @@ async function publicFlow(page, origin, relatedSlug, relatedTitle, press, touch)
   await page.getByRole('heading', { name: 'Integration', exact: true }).waitFor();
   await press(nav.getByRole('link', { name: '相册', exact: true }));
   await page.waitForURL('**/albums/');
+  assert.deepEqual(await siteChrome(page), homeChrome, 'gallery must use the home masthead and footer');
   await noPageOverflow(page);
   await press(page.getByRole('link', { name: /Trip/ }));
   await page.waitForURL('**/albums/trip/');
@@ -71,6 +77,7 @@ async function publicFlow(page, origin, relatedSlug, relatedTitle, press, touch)
   await press(sample);
   const viewer = page.getByRole('dialog', { name: '测试照片' });
   await viewer.waitFor();
+  await checkDarkroomPalette(page, viewer, press);
   assert.equal(await viewer.getByRole('link', { name: '查看单张页面' }).getAttribute('href'),
     await sample.getAttribute('href'));
   await press(viewer.getByRole('button', { name: '放大照片' }));
@@ -193,7 +200,7 @@ export async function validateBrowsers({ api, origin, password, category, publis
           await publicFlow(page, origin, relatedSlug, relatedTitle, press, options.hasTouch);
           await adminFlow(page, origin, password, 'browser-qa-' + index, press, options.hasTouch);
           assert.deepEqual(errors, [], label + ' uncaught browser errors');
-          console.log('browser: passed ' + label + ' (public navigation and reading, writer drawer, draft recovery and save)');
+          console.log('browser: passed ' + label + ' (shared reader theme, light/dark workbench, writer drawer, draft recovery and save)');
         } catch (error) {
           failures.push(new Error(label + ': ' + error.message, { cause: error }));
           console.error('browser: failed ' + label + '\n' + error.stack);

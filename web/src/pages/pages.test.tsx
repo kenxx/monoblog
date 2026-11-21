@@ -163,10 +163,8 @@ describe('TagPages / CategoryPages', () => {
     for (const page of pages) {
       const html = renderToStaticMarkup(page);
       expect(html).toContain(`href="/posts/${encodeURIComponent(posts[0].slug)}/"`);
-      expect(html).toContain(
-        '<time dateTime="2026-10-01T00:00:00Z" class="shrink-0 text-sm text-neutral-500">2026-10-01</time>',
-      );
-      expect(html).toContain('<time dateTime="" class="shrink-0 text-sm text-neutral-500"></time>');
+      expect(html).toMatch(/<time dateTime="2026-10-01T00:00:00Z"[^>]*>2026-10-01<\/time>/);
+      expect(html).toMatch(/<time dateTime=""[^>]*><\/time>/);
       expect(html.indexOf('Hello')).toBeLessThan(html.indexOf('第二篇'));
     }
   });

@@ -1,32 +1,4 @@
-/* Public photo pages: warm paper, a full-width cover, and quiet chrome. */
-.gallery-layout {
-  --gallery-paper: #f7f6f2;
-  --gallery-surface: #fff;
-  --gallery-ink: #221e19;
-  --gallery-muted: #625951;
-  --gallery-rule: #e3dfd7;
-  --gallery-accent: #775140;
-  background: var(--gallery-paper);
-  color: var(--gallery-ink);
-}
-@media (prefers-color-scheme: dark) {
-  .gallery-layout {
-    --gallery-paper: #171614;
-    --gallery-surface: #211f1c;
-    --gallery-ink: #f4eee5;
-    --gallery-muted: #bfb4a7;
-    --gallery-rule: #36312a;
-    --gallery-accent: #efb697;
-  }
-}
-.gallery-container {
-  width: min(100%, 88rem);
-  margin-inline: auto;
-  padding-inline: clamp(1rem, 4vw, 4rem);
-}
-.gallery-main {
-  padding-block: clamp(1rem, 3vw, 3rem) clamp(3rem, 7vw, 7rem);
-}
+/* Photo-specific layouts reuse the public-site palette; the masthead is shared. */
 .gallery-hero {
   position: relative;
   isolation: isolate;
@@ -35,8 +7,9 @@
   align-items: end;
   overflow: hidden;
   border-radius: clamp(1rem, 3vw, 1.85rem);
-  background: linear-gradient(140deg, #3e4339, #28251f 64%, #211910);
-  color: #fff9f1;
+  border: 1px solid var(--reader-line);
+  background: linear-gradient(140deg, var(--reader-surface), var(--reader-accent-bg));
+  color: var(--reader-ink);
 }
 .gallery-hero > img,
 .gallery-hero::after {
@@ -49,9 +22,17 @@
 .gallery-hero > img {
   object-fit: cover;
 }
-.gallery-hero::after {
+/* Type stays legible over photographs regardless of photo brightness. */
+.gallery-hero:has(> img) {
+  --hero-label: #baf3e0;
+  --hero-copy: #edf6f4;
+  --hero-pill: #112521dc;
+  --hero-pill-line: #e5f4ec80;
+  color: #f3fbf9;
+}
+.gallery-hero:has(> img)::after {
   content: '';
-  background: linear-gradient(10deg, #100d0aeb, #16120e72 54%, #15120e35);
+  background: linear-gradient(12deg, #081518f5, #0d1c20bc 48%, #0a141e36);
 }
 .gallery-hero-copy {
   padding: clamp(1.25rem, 5vw, 4rem);
@@ -61,7 +42,7 @@
   align-items: center;
   gap: 0.5rem;
   margin-block: 0.65rem;
-  color: #ffdcba;
+  color: var(--hero-label, var(--reader-accent));
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.22em;
@@ -76,7 +57,7 @@
 }
 .gallery-hero-copy > p:not(.gallery-kicker) {
   margin-block: 0.75rem;
-  color: #fbf2e6;
+  color: var(--hero-copy, var(--reader-muted));
   line-height: 1.6;
 }
 .gallery-hero-copy > p:empty {
@@ -85,12 +66,12 @@
 .gallery-hero-stat {
   display: inline-flex;
   margin-top: 0.4rem;
-  border: 1px solid #fffffc60;
+  border: 1px solid var(--hero-pill-line, var(--reader-line));
   border-radius: 999px;
   padding: 0.35rem 0.75rem;
   font-size: 0.79rem;
-  color: #fff9f2;
-  background: #18130db4;
+  color: var(--hero-copy, var(--reader-accent));
+  background: var(--hero-pill, var(--reader-surface));
 }
 .gallery-back {
   display: inline-flex;
@@ -128,12 +109,12 @@
   align-items: center;
   gap: 0.65rem;
   padding: 0.4rem 0.75rem 0.4rem 0.4rem;
-  border: 1px solid var(--gallery-rule);
+  border: 1px solid var(--reader-line);
   border-radius: 0.85rem;
-  background: var(--gallery-surface);
+  background: var(--reader-surface);
 }
 .gallery-collections a:hover {
-  border-color: var(--gallery-accent);
+  border-color: var(--reader-accent);
 }
 .gallery-collections a > img,
 .gallery-collection-placeholder {
@@ -146,19 +127,19 @@
 .gallery-collection-placeholder {
   display: grid;
   place-items: center;
-  color: var(--gallery-accent);
-  background: var(--gallery-rule);
+  color: var(--reader-accent);
+  background: var(--reader-line);
 }
 .gallery-collection-description {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--gallery-muted);
+  color: var(--reader-muted);
   font-size: 0.72rem;
 }
 .gallery-collections a > svg {
   flex: none;
-  color: var(--gallery-accent);
+  color: var(--reader-accent);
 }
 .gallery-collection-copy {
   display: grid;
@@ -168,7 +149,7 @@
   font-size: 0.88rem;
 }
 .gallery-collection-copy small {
-  color: var(--gallery-muted);
+  color: var(--reader-muted);
   font-size: 0.74rem;
 }
 .gallery-month + .gallery-month {
@@ -179,7 +160,7 @@
   align-items: center;
   gap: 0.75rem;
   margin-bottom: 0.9rem;
-  color: var(--gallery-accent);
+  color: var(--reader-accent);
   font-size: 0.79rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -188,7 +169,7 @@
   content: '';
   flex: 1;
   height: 1px;
-  background: var(--gallery-rule);
+  background: var(--reader-line);
 }
 .gallery-masonry {
   columns: 2;
@@ -202,18 +183,18 @@
   display: block;
   overflow: hidden;
   border-radius: clamp(0.65rem, 1.4vw, 1rem);
-  background: var(--gallery-surface);
-  box-shadow: 0 0 0 1px var(--gallery-rule);
+  background: var(--reader-surface);
+  box-shadow: 0 0 0 1px var(--reader-line);
 }
 .gallery-tile:focus-visible,
 .gallery-collections a:focus-visible {
-  outline: 2px solid var(--gallery-accent);
+  outline: 2px solid var(--reader-accent);
   outline-offset: 3px;
 }
 .gallery-tile-media {
   position: relative;
   overflow: hidden;
-  background: var(--gallery-rule);
+  background: var(--reader-line);
 }
 .gallery-tile-media img {
   display: block;
@@ -240,11 +221,11 @@
 .gallery-tile-caption time {
   flex: none;
   font-size: 0.72rem;
-  color: var(--gallery-muted);
+  color: var(--reader-muted);
 }
 .gallery-empty {
   margin-block: 1.5rem;
-  color: var(--gallery-muted);
+  color: var(--reader-muted);
 }
 @media (width >= 43rem) {
   .gallery-masonry {
@@ -278,13 +259,13 @@ html:has(.gallery-viewer[open]) {
   max-height: calc(100dvh - 2rem);
   height: min(calc(100dvh - 2rem), 64rem);
   margin: auto;
-  border: 1px solid #ffffff24;
+  border: 1px solid var(--reader-line);
   border-radius: 1.15rem;
-  color: #f8f5ef;
-  background: #141311;
+  color: var(--reader-ink);
+  background: var(--reader-surface);
 }
 .gallery-viewer::backdrop {
-  background: #0a0908e8;
+  background: var(--reader-backdrop);
 }
 .gallery-viewer-shell {
   display: grid;
@@ -305,7 +286,7 @@ html:has(.gallery-viewer[open]) {
 }
 .gallery-viewer-shell [data-gallery-count],
 .gallery-viewer-shell time {
-  color: #c6b9ab;
+  color: var(--reader-muted);
   font-size: 0.77rem;
 }
 .gallery-viewer-actions {
@@ -320,12 +301,12 @@ html:has(.gallery-viewer[open]) {
   height: 44px;
   flex: none;
   border-radius: 100%;
-  background: #2d2823;
-  color: #fff;
+  background: var(--reader-raised);
+  color: var(--reader-ink);
 }
 .gallery-viewer button:not(:disabled):hover,
 .gallery-viewer button[aria-pressed='true'] {
-  background: #5d4b3e;
+  background: var(--reader-accent-bg);
 }
 .gallery-viewer button:disabled {
   opacity: 0.32;
@@ -335,7 +316,7 @@ html:has(.gallery-viewer[open]) {
 }
 .gallery-viewer button:focus-visible,
 .gallery-viewer a:focus-visible {
-  outline: 2px solid #fbd5bb;
+  outline: 2px solid var(--reader-accent);
   outline-offset: 2px;
 }
 .gallery-viewer-body {
@@ -378,7 +359,7 @@ html:has(.gallery-viewer[open]) {
   align-items: center;
   min-height: 44px;
   gap: 0.35rem;
-  color: #ffddc5;
+  color: var(--reader-accent);
   font-size: 0.83rem;
 }
 .gallery-viewer-shell footer > a:hover {

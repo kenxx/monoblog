@@ -15,7 +15,7 @@ function fixture() {
   mkdirSync(join(dir, 'assets'));
   mkdirSync(join(dir, '.vite'));
   const manifest: Record<string, { file: string; imports?: string[]; css?: string[] }> = {
-    'src/main.css': { file: 'assets/styles-fixed.css' },
+    'src/reader-entry.css': { file: 'assets/styles-fixed.css' },
     'src/math.css': { file: 'assets/math-fixed.css' },
     'src/gallery-entry.css': { file: 'assets/gallery-style-fixed.css' },
     'src/comments.ts': { file: 'assets/comments-fixed.js', imports: ['_shared.js'] },
@@ -58,7 +58,7 @@ describe('部署资源 manifest', () => {
 
   it('拒绝逃逸路径，避免生成无法部署的资源 URL', () => {
     const { dir, manifest, save } = fixture();
-    manifest['src/main.css'].file = 'assets/../.vite/manifest.json';
+    manifest['src/reader-entry.css'].file = 'assets/../.vite/manifest.json';
     save();
     expect(() => loadAssets(dir)).toThrow('Invalid or missing built asset');
   });

@@ -1,0 +1,169 @@
+.reader-heading {
+  margin-bottom: clamp(1.15rem, 3vw, 2rem);
+}
+.reader-heading-label {
+  display: flex;
+  align-items: center;
+  gap: 0.48rem;
+  margin-bottom: 0.65rem;
+  color: var(--reader-accent);
+  font-family: var(--reader-mono);
+  font-size: 0.76rem;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+}
+.reader-heading-label::before {
+  content: '';
+  width: 0.38rem;
+  height: 0.38rem;
+  flex: none;
+  border-radius: 0.1rem;
+  background: currentColor;
+}
+.reader-title {
+  color: var(--reader-ink);
+  font-size: clamp(2rem, 5vw, 3.1rem);
+  font-weight: 740;
+  letter-spacing: -0.035em;
+  line-height: 1.18;
+  text-wrap: balance;
+}
+.reader-summary {
+  max-width: 64ch;
+  margin-top: 0.8rem;
+  color: var(--reader-muted);
+  line-height: 1.65;
+}
+.reader-meta {
+  color: var(--reader-muted);
+}
+.reader-link {
+  color: var(--reader-accent);
+  text-underline-offset: 0.18em;
+}
+.reader-link:hover {
+  text-decoration: underline;
+}
+.reader-panel {
+  border: 1px solid var(--reader-line);
+  border-radius: 0.48rem;
+  background: var(--reader-surface);
+}
+.reader-collection {
+  border-block-start: 1px solid var(--reader-line);
+}
+.reader-collection > li {
+  border-block-end: 1px solid var(--reader-line);
+  padding-block: 0.95rem;
+}
+.reader-count {
+  padding: 0.16em 0.42em;
+  border-radius: 0.24rem;
+  background: var(--reader-raised);
+  color: var(--reader-muted);
+  font-family: var(--reader-mono);
+  font-size: 0.72rem;
+}
+.reader-tag {
+  display: inline-flex;
+  min-height: 2.3rem;
+  align-items: center;
+  gap: 0.52rem;
+  padding: 0.28rem 0.6rem;
+  border: 1px solid var(--reader-line);
+  border-radius: 0.35rem;
+  background: var(--reader-surface);
+  color: var(--reader-ink);
+}
+.reader-tag:hover {
+  border-color: var(--reader-accent);
+  color: var(--reader-accent);
+}
+.reader-rule {
+  border-color: var(--reader-line);
+}
+.reader-button,
+.reader-site .comments-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.6rem;
+  border-radius: 0.3rem;
+  color: var(--reader-on-accent);
+  background: var(--reader-accent);
+  font-weight: 650;
+}
+.reader-button:hover,
+.reader-site .comments-submit:hover:not(:disabled) {
+  opacity: 0.85;
+  background: var(--reader-accent);
+}
+.reader-reading {
+  --tw-prose-body: var(--reader-ink);
+  --tw-prose-headings: var(--reader-ink);
+  --tw-prose-lead: var(--reader-muted);
+  --tw-prose-links: var(--reader-accent);
+  --tw-prose-bold: var(--reader-ink);
+  --tw-prose-counters: var(--reader-muted);
+  --tw-prose-bullets: var(--reader-muted);
+  --tw-prose-hr: var(--reader-line);
+  --tw-prose-quotes: var(--reader-ink);
+  --tw-prose-quote-borders: var(--reader-accent);
+  --tw-prose-captions: var(--reader-muted);
+  --tw-prose-kbd: var(--reader-ink);
+  --tw-prose-code: var(--reader-accent);
+  --tw-prose-pre-code: var(--reader-ink);
+  --tw-prose-pre-bg: var(--reader-stage);
+  --tw-prose-th-borders: var(--reader-line);
+  --tw-prose-td-borders: var(--reader-line);
+  font-size: clamp(1rem, 0.94rem + 0.22vw, 1.1rem);
+  line-height: 1.85;
+}
+.reader-reading a {
+  text-underline-offset: 0.16em;
+}
+.reader-reading :is(h2, h3, h4, h5, h6) {
+  scroll-margin-top: 1rem;
+}
+.reader-reading :not(pre) > code {
+  border-radius: 0.2rem;
+  background: var(--reader-accent-bg);
+  padding: 0.1em 0.24em;
+}
+.reader-site :is(.toc, .table-scroll, .code-block, .code-head, .comments-item, .comments-input) {
+  border-color: var(--reader-line);
+  background: var(--reader-surface);
+}
+.reader-site :is(.table-scroll th, .table-scroll td) {
+  border-color: var(--reader-line);
+}
+.reader-site :is(.table-scroll thead th, .table-scroll tbody tr:nth-child(even), .code-head) {
+  background: var(--reader-raised);
+}
+.reader-site th[data-sortable]:hover,
+.reader-site :is(.code-copy, .code-fold):hover {
+  background: var(--reader-accent-bg);
+  color: var(--reader-accent);
+}
+.reader-site :is(.toc a, .code-lang, .comments-date, .comments-empty) {
+  color: var(--reader-muted);
+}
+.reader-site .toc a:hover,
+.reader-site .toc-title {
+  color: var(--reader-accent);
+}
+.reader-site :is(.code-copy, .code-fold) {
+  border-color: var(--reader-line);
+  background: var(--reader-surface);
+  color: var(--reader-ink);
+}
+.reader-site .code-block pre {
+  background: var(--reader-stage);
+  color: var(--reader-ink);
+}
+.reader-site .code-block.code-collapsed pre::after {
+  background: linear-gradient(to bottom, transparent, var(--reader-stage));
+}
+.reader-site .comments-status.comments-error {
+  color: var(--reader-error);
+}
