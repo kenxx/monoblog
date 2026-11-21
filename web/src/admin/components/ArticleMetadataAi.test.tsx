@@ -65,29 +65,35 @@ function buttons(label: string) {
 }
 
 describe('文章字段旁的 AI 操作', () => {
-  it('标题和标签操作紧挨标签文字，输入标签保持唯一关联且不含按钮', async () => {
+  it('标题和标签 AI 跟随对应控件的右侧，标签关联保持唯一', async () => {
     await render();
     expect(document.querySelector('[aria-label="AI 写作工具"]')).toBeNull();
     for (const button of buttons('AI 润色标题')) {
-      const label = button.previousElementSibling as HTMLLabelElement;
-      expect(label.tagName).toBe('LABEL');
+      const group = button.parentElement!;
+      const label = group.previousElementSibling as HTMLLabelElement;
       expect(label.textContent).toBe('标题');
-      expect(label.control).toBe(label.parentElement!.nextElementSibling);
-      expect(label.querySelector('button')).toBeNull();
-      expect(button.className).toContain('h-7 w-7 p-0');
+      expect(label.control).toBe(group.querySelector('input'));
+      expect(group.lastElementChild).toBe(button);
+      expect(group.className).toContain('focus-within:ring-2');
       expect(button.title).toBe('AI 润色标题');
       expect(button.querySelector('svg')!.closest('[aria-hidden="true"]')).not.toBeNull();
     }
-    const tags = buttons('AI 自动标签');
-    expect(tags).toHaveLength(2);
-    expect(tags[0].previousElementSibling?.textContent).toBe('标签（逗号分隔）');
-    expect(tags[1].previousElementSibling?.textContent).toBe('标签');
-    const fieldset = tags[1].parentElement!.nextElementSibling as HTMLFieldSetElement;
-    expect(document.getElementById(fieldset.getAttribute('aria-labelledby')!)).toBe(tags[1].previousElementSibling);
+    const [inlineTags, drawerTags] = buttons('AI 自动标签');
+    const inlineGroup = inlineTags.parentElement!;
+    const inlineLabel = inlineGroup.previousElementSibling as HTMLLabelElement;
+    expect(inlineLabel.control).toBe(inlineGroup.querySelector('input'));
+    expect(inlineGroup.lastElementChild).toBe(inlineTags);
+    const fieldset = drawerTags.closest('fieldset')!;
+    expect(document.getElementById(fieldset.getAttribute('aria-labelledby')!)?.textContent).toBe('标签');
+    expect(drawerTags.parentElement?.querySelector('[aria-pressed="true"]')?.textContent).toBe('Rust');
+    expect(drawerTags.parentElement?.querySelector('[aria-label="新标签名称"]')).toBeNull();
     for (const label of document.querySelectorAll('label')) {
       expect(label.control).not.toBeNull();
       expect(label.querySelector('button')).toBeNull();
     }
+    await act(() => inlineTags.click());
+    await act(() => drawerTags.click());
+    expect(onAiAction.mock.calls).toEqual([['tags'], ['tags']]);
   });
 
   it('slug和分类在输入右侧共用控件边框，保留原拼音按钮且关联可见Select', async () => {

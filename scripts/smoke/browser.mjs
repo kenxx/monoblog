@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { checkArticlePalette, checkDarkroomPalette, siteChrome } from './reader-theme.mjs';
+import { checkSourceWidth, checkWriterAlignment } from './writer-layout.mjs';
 
 const require = createRequire(new URL('../../web/package.json', import.meta.url));
 const { chromium, webkit, devices } = require('playwright');
@@ -100,6 +101,7 @@ async function adminFlow(page, origin, password, marker, press, touch) {
   await nav.getByRole('link', { name: '文章', exact: true })
     .and(page.locator('[aria-current=page]')).waitFor();
   await noPageOverflow(page);
+  await checkWriterAlignment(page);
   if (!touch) await opener.focus();
   await press(opener);
   const drawer = page.getByRole('dialog', { name: '文章设置' });
@@ -116,6 +118,7 @@ async function adminFlow(page, origin, password, marker, press, touch) {
   await drawer.waitFor({ state: 'hidden' });
   const source = page.getByRole('textbox', { name: 'Markdown 源码' });
   await press(page.getByRole('button', { name: '源码', exact: true }));
+  await checkSourceWidth(page);
   await source.fill(`<metadata>\ntitle: "${marker}"\nslug: ${marker}\n</metadata>\n\n未保存的正文 ${marker}`);
   await page.getByText('● 未保存', { exact: true }).waitFor();
   await press(page.getByRole('button', { name: '双栏', exact: true }));

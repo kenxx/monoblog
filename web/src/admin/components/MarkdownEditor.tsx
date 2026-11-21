@@ -300,7 +300,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   ];
 
   return (
-    <div>
+    <div className="w-full min-w-0">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500">
         <div
           className="inline-flex rounded-lg border border-neutral-200 bg-neutral-50 p-0.5"
@@ -334,7 +334,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
       )}
       <div
         data-preview-only={mode === 'split' && splitPane === 'preview' ? '' : undefined}
-        className={`editor-surface relative overflow-hidden rounded-xl border bg-white ${dragOver ? 'border-neutral-900 ring-2 ring-neutral-200' : 'border-neutral-300'}`}
+        className={`editor-surface relative w-full min-w-0 overflow-hidden rounded-xl border bg-white ${dragOver ? 'border-neutral-900 ring-2 ring-neutral-200' : 'border-neutral-300'}`}
         onDragOver={(event) => {
           if (!event.dataTransfer.types.includes('Files')) return;
           event.preventDefault();

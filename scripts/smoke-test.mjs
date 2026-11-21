@@ -235,7 +235,7 @@ try {
   assert.equal((await api('admin/storage')).enabled, false);
   const local = await api('admin/media/sign', { method: 'POST', body: { filename: 'local.png', content_type: 'image/png', kind: 'image' } });
   assert.ok(local.upload_url.startsWith('/api/admin/media/local/'));
-  const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j2ioAAAAASUVORK5CYII=', 'base64');
+  const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAICAIAAAB/FOjAAAAAHElEQVR42mNkYGAQZOAmHrEwyHEzMJCARjUQgwBFWAdkc2VxzwAAAABJRU5ErkJggg==', 'base64');
   const uploaded = await fetch(`${origin}${local.upload_url}`, { method: 'PUT', headers: { Origin: origin, Cookie: cookie, 'Content-Type': 'image/png' }, body: image });
   assert.equal(uploaded.status, 204);
   const localFile = await fetch(`${origin}${local.public_url}`);

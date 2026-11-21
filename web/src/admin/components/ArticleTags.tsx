@@ -11,7 +11,7 @@ interface ArticleTagsProps {
   onCreated: (tag: TagDto) => void;
   onBusyChange: (busy: boolean) => void;
   disabled: boolean;
-  labelAction?: ReactNode;
+  trailingAction?: ReactNode;
 }
 
 export function ArticleTags(props: ArticleTagsProps) {
@@ -92,24 +92,26 @@ export function ArticleTags(props: ArticleTagsProps) {
         <span id={titleId} className="text-sm font-medium text-neutral-700">
           标签
         </span>
-        {props.labelAction}
       </div>
-      <fieldset disabled={locked} aria-busy={creating} aria-labelledby={titleId} className="space-y-2">
-        <div className="flex max-h-32 flex-wrap gap-2 overflow-y-auto">
-          {tags.map((tag) => (
-            <Btn
-              key={tag.id}
-              size="sm"
-              variant={selectedIds.includes(tag.id) ? 'selected' : 'chip'}
-              disabled={locked}
-              aria-pressed={selectedIds.includes(tag.id)}
-              onClick={() => props.onToggle(tag.id)}
-              className="max-w-full break-all"
-            >
-              {tag.name}
-            </Btn>
-          ))}
-          {tags.length === 0 && <p className="text-xs text-neutral-500">暂无标签，可以在下方创建。</p>}
+      <fieldset disabled={locked} aria-busy={creating} aria-labelledby={titleId} className="min-w-0 space-y-2">
+        <div className="grid min-h-9 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+          <div className="flex max-h-32 min-w-0 flex-wrap items-center gap-2 overflow-y-auto">
+            {tags.map((tag) => (
+              <Btn
+                key={tag.id}
+                size="sm"
+                variant={selectedIds.includes(tag.id) ? 'selected' : 'chip'}
+                disabled={locked}
+                aria-pressed={selectedIds.includes(tag.id)}
+                onClick={() => props.onToggle(tag.id)}
+                className="max-w-full break-all"
+              >
+                {tag.name}
+              </Btn>
+            ))}
+            {tags.length === 0 && <p className="text-xs text-neutral-500">暂无标签，可以在下方创建。</p>}
+          </div>
+          {props.trailingAction}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Input
