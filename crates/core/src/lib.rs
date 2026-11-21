@@ -1,4 +1,4 @@
-//! monoblog-core: 数据模型、SQLite 访问、Markdown 渲染。
+//! monoblog-core: 数据模型、SQLite 访问与领域逻辑。
 //!
 //! 约定（来自计划书第 5 章）：
 //! - 只按 SQLite 写普通 SQL，不做跨库抽象层；
@@ -14,7 +14,6 @@ pub mod categories;
 mod clock;
 pub mod comments;
 pub mod db;
-pub mod markdown;
 pub mod media;
 pub mod models;
 pub mod posts;

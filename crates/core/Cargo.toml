@@ -3,12 +3,11 @@ name = "monoblog-core"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "monoblog 核心：数据模型、SQLite 访问、Markdown 渲染"
+description = "monoblog 核心：数据模型、SQLite 访问与领域逻辑"
 
 [dependencies]
 sqlx.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync"] }
-pulldown-cmark.workspace = true
 pinyin.workspace = true
 argon2.workspace = true
 rand.workspace = true
