@@ -69,7 +69,7 @@ monoblog/
 
 - Rust 1.94.0（`rustup` 按 `rust-toolchain.toml` 安装）+ C 编译器（SQLite 需要）
 - Node.js 22.22.2 / 24.15.0 以上，或 26+；仓库 `.nvmrc` 固定 22.23.5
-- pnpm 12.9.1（`web/package.json` 固定版本；使用 Corepack 或安装对应版本的 pnpm）
+- pnpm 12.17.0（`web/package.json` 固定版本；使用 Corepack 或安装对应版本的 pnpm）
 - 原生内容发布目前支持 macOS、Linux 等 Unix 平台；非 Unix 平台会明确拒绝发布
 
 依赖安装使用 `pnpm install --frozen-lockfile`；Rust 使用已提交的 `Cargo.lock` 和
