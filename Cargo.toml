@@ -17,8 +17,8 @@ libc = "0.2.190"
 pinyin = { version = "0.11.0", default-features = false, features = ["plain"] }
 percent-encoding = "2.3.2"
 rand = "0.10.3"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 sha2 = "0.11.1"
 sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio", "macros", "migrate"] }
 tempfile = "3.27.0"
@@ -30,6 +30,6 @@ tower-http = { version = "0.7.1", features = ["fs", "cors"] }
 tracing = "0.1.44"
 tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
-url = "2.5.8"
+url = "2.5.9"
 
 # Rust 管理数据与发布；Vite 预编译资源和 React 渲染器，内容发布时直接生成静态页面。
