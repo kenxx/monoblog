@@ -50,6 +50,20 @@ describe('文章草稿恢复', () => {
     expect(mocks.updatePost).toHaveBeenCalledExactlyOnceWith(9, expect.any(Object), post.revision);
     expect(readArticleRecovery(localStorage, 9, 'check')[0].form.title).toBe('本地修改');
   });
+  it('保留缺少有效服务器版本时的本地修改，并阻止保存和发布', async () => {
+    loadPost({ ...post, revision: 0 });
+    await render();
+    await title('版本缺失时的修改');
+    await click('保存草稿');
+    expect(document.body.textContent).toContain('未取得当前文章版本');
+    expect(mocks.updatePost).not.toHaveBeenCalled();
+    expect(mocks.createPost).not.toHaveBeenCalled();
+    expect(readArticleRecovery(localStorage, 9, 'check')[0].form.title).toBe('版本缺失时的修改');
+    await click('发布');
+    expect(mocks.publishPost).not.toHaveBeenCalled();
+    expect(mocks.triggerBuild).not.toHaveBeenCalled();
+  });
+
   it('flushes the most recent unsaved text on pagehide before the debounce', async () => {
     await render();
     await title('前一版');

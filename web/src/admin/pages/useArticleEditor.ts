@@ -121,8 +121,10 @@ export function useArticleEditor(id: string | undefined) {
       setSaveError('slug 只能包含小写英文字母、数字和单个连字符，长度不超过 200');
       return null;
     }
-    const expected = savedId == null ? null : articleRevision(draft.baseVersion);
-    if (savedId != null && expected == null) {
+    let expected: number | null = null;
+    try {
+      if (savedId != null) expected = articleRevision(draft.baseVersion);
+    } catch {
       draft.recovery.flush();
       setSaveError('未取得当前文章版本。修改仍保留，请刷新后核对恢复副本。');
       return null;
