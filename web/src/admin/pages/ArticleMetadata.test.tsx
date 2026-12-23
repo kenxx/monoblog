@@ -53,6 +53,7 @@ vi.mock('../components/MarkdownEditor', () => ({
 const date = '2026-10-04T00:00:00Z';
 const body = '\n正文  \n\n```text\n保留代码\n```\n';
 const basePost: PostDto = {
+  revision: 1,
   id: 31,
   title: 'Original',
   slug: 'original',
@@ -374,7 +375,11 @@ describe('文章 metadata 编辑与保存集成', () => {
     await editSource({ category: '#notes', tags: ['Rust'] });
     await click('发布');
     expect(mocks.createPost).toHaveBeenCalledOnce();
-    expect(mocks.updatePost).toHaveBeenCalledExactlyOnceWith(31, { content_md: expect.any(String) });
+    expect(mocks.updatePost).toHaveBeenCalledExactlyOnceWith(
+      31,
+      { content_md: expect.any(String) },
+      expect.any(Number),
+    );
     expect(readMetadata(stored.content_md)).toMatchObject({
       body,
       metadata: { slug: 'source-path-2', custom: { preserve: ['a', 'b'] } },
@@ -403,6 +408,7 @@ describe('文章 metadata 编辑与保存集成', () => {
     expect(mocks.updatePost.mock.calls[1]).toEqual([
       31,
       expect.objectContaining({ slug: 'source-path-2', status: 'published' }),
+      expect.any(Number),
     ]);
     expect(readMetadata(stored.content_md).metadata?.slug).toBe('source-path-2');
     expect(stored.published_at).toBe(date);

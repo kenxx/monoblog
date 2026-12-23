@@ -125,6 +125,59 @@ async fn build_failing_script_records_ok_false() {
     assert_eq!(v["ok"], json!(false));
     assert!(v["pages"].is_null());
     assert!(v["log"].as_str().unwrap().contains("boom"));
+    assert_eq!(v["failure_stage"], "publisher");
+    let (_, refreshed) = call(
+        &app,
+        json_req("GET", "/api/admin/builds", Some(&cookie), None),
+    )
+    .await;
+    assert_eq!(refreshed["last"]["failure_stage"], "publisher");
+    assert_eq!(refreshed["last"]["ok"], false);
+}
+
+#[tokio::test]
+async fn disconnected_client_does_not_lose_failed_publish_history() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = dir.path().join("publish.sh");
+    let signal = dir.path().join("ready");
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/bash\ntouch '{}'; sleep 1; echo PUBLICATION_STAGE=render >&2; exit 3\n",
+            signal.display()
+        ),
+    )
+    .unwrap();
+    let (state, _dir) = test_state_with_script(script).await;
+    let app = build_router(state.clone());
+    let cookie = authed_cookie(&app).await;
+    let request_app = app.clone();
+    let request_cookie = cookie.clone();
+    let request = tokio::spawn(async move {
+        call(
+            &request_app,
+            json_req("POST", "/api/admin/build", Some(&request_cookie), None),
+        )
+        .await
+    });
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while !signal.is_file() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        request.abort();
+        let _ = request.await;
+        let _complete = state.build_lock.lock().await;
+    })
+    .await
+    .unwrap();
+
+    let (_, refreshed) = call(
+        &app,
+        json_req("GET", "/api/admin/builds", Some(&cookie), None),
+    )
+    .await;
+    assert_eq!(refreshed["last"]["failure_stage"], "render");
+    assert_eq!(refreshed["last"]["ok"], false);
 }
 
 #[tokio::test]

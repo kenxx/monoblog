@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { adminApi } from '../api/client';
+import { adminApi, ApiError } from '../api/client';
 import type { CategoryDto, PostDto, PostStatus, TagDto } from '../api/client';
+import { articleRevision, articleVersion } from '../lib/article-recovery';
 import { asciiSlug, hasChinese } from '../lib/slug';
 import { readMetadata, writeMetadata } from '../../lib/markdown-metadata';
 import { syncArticleMetadata, type ArticleForm } from '../lib/article-form';
@@ -57,6 +58,7 @@ export function useArticleEditor(id: string | undefined) {
     setSlugLocked,
     setSlugTouched,
     setStatus,
+    setBaseVersion,
     setDirty,
     dirtyRef,
     revision,
@@ -95,7 +97,7 @@ export function useArticleEditor(id: string | undefined) {
     };
   }
 
-  async function save(targetStatus: PostStatus): Promise<number | null> {
+  async function saveContent(targetStatus: PostStatus): Promise<number | null> {
     if (savingRef.current || deletedRef.current) return null;
     const source = readMetadata(form.content);
     if (source.error || (slugLocked && source.metadata?.slug !== undefined && source.metadata.slug !== form.slug)) {
@@ -119,6 +121,14 @@ export function useArticleEditor(id: string | undefined) {
       setSaveError('slug 只能包含小写英文字母、数字和单个连字符，长度不超过 200');
       return null;
     }
+    let expected: number | null = null;
+    try {
+      if (savedId != null) expected = articleRevision(draft.baseVersion);
+    } catch {
+      draft.recovery.flush();
+      setSaveError('未取得当前文章版本。修改仍保留，请刷新后核对恢复副本。');
+      return null;
+    }
     savingRef.current = true;
     const savedRevision = revision.current;
     setSaving(true);
@@ -131,8 +141,14 @@ export function useArticleEditor(id: string | undefined) {
       setAllTags(resolved.tags);
       const input = buildInput(targetStatus, resolved.form, resolved.categories, resolved.tags);
       let post: PostDto =
-        savedId == null ? await adminApi.createPost(input) : await adminApi.updatePost(savedId, input);
-      if (mounted.current) setSavedId(post.id);
+        savedId == null || expected == null
+          ? await adminApi.createPost(input)
+          : await adminApi.updatePost(savedId, input, expected);
+      if (mounted.current) {
+        if (savedId == null) draft.recovery.committed();
+        setSavedId(post.id);
+        setBaseVersion(articleVersion(post));
+      }
       // 首次自动 slug 可能含碰撞后缀，把服务端确定的链接同时写回 metadata。
       const canonical = writeMetadata(input.content_md, { slug: post.slug });
       if (mounted.current) {
@@ -152,12 +168,17 @@ export function useArticleEditor(id: string | undefined) {
               },
         );
       }
-      if (canonical !== input.content_md) post = await adminApi.updatePost(post.id, { content_md: canonical });
+      if (canonical !== input.content_md) {
+        post = await adminApi.updatePost(post.id, { content_md: canonical }, post.revision);
+        if (mounted.current) setBaseVersion(articleVersion(post));
+      }
       const wasPublished = status === 'published' || post.status === 'published';
       // PUT 不负责切换发布状态，使用专门的状态接口。
       if (post.status !== targetStatus) {
         post =
-          targetStatus === 'published' ? await adminApi.publishPost(post.id) : await adminApi.unpublishPost(post.id);
+          targetStatus === 'published'
+            ? await adminApi.publishPost(post.id, post.revision)
+            : await adminApi.unpublishPost(post.id, post.revision);
       }
       if (mounted.current) {
         setForm((current) => {
@@ -177,10 +198,14 @@ export function useArticleEditor(id: string | undefined) {
         slugTouchedRef.current = true;
         setSlugLocked(post.published_at != null);
         setStatus(post.status);
+        setBaseVersion(articleVersion(post));
       }
       if (revision.current === savedRevision) {
         dirtyRef.current = false;
-        if (mounted.current) setDirty(false);
+        if (mounted.current) {
+          draft.recovery.committed();
+          setDirty(false);
+        }
       }
       let message: string | null = '草稿已保存';
       if (targetStatus === 'published' || wasPublished) {
@@ -194,12 +219,27 @@ export function useArticleEditor(id: string | undefined) {
       }
       return post.id;
     } catch (error) {
-      if (mounted.current) setSaveError(error instanceof Error ? error.message : '保存失败');
+      reportMutationError(error, '保存失败');
       return null;
     } finally {
       savingRef.current = false;
       if (mounted.current) setSaving(false);
     }
+  }
+
+  function reportMutationError(error: unknown, fallback: string) {
+    if (error instanceof ApiError && (error.status === 412 || error.status === 428)) {
+      draft.recovery.flush();
+      if (mounted.current) {
+        setSaveError('文章已在其他地方更新或版本已失效。当前修改仍保留，请刷新并核对恢复副本后再保存。');
+      }
+    } else if (mounted.current) {
+      setSaveError(error instanceof Error ? error.message : fallback);
+    }
+  }
+
+  async function save(targetStatus: PostStatus): Promise<number | null> {
+    return saveContent(targetStatus);
   }
 
   async function remove() {
@@ -210,10 +250,11 @@ export function useArticleEditor(id: string | undefined) {
     setSaveError('');
     setNotice('');
     try {
-      await adminApi.deletePost(savedId);
+      await adminApi.deletePost(savedId, articleRevision(draft.baseVersion));
       dirtyRef.current = false;
       deletedRef.current = true;
       if (mounted.current) {
+        draft.recovery.committed(true);
         setDirty(false);
         setDeleted(true);
       }
@@ -221,7 +262,7 @@ export function useArticleEditor(id: string | undefined) {
         status === 'published' || pendingPublication !== null ? await publishWebsite('deleted') : '内容已删除';
       if (mounted.current && message) navigate('/articles');
     } catch (error) {
-      if (mounted.current) setSaveError(error instanceof Error ? error.message : '删除失败');
+      reportMutationError(error, '删除失败');
     } finally {
       savingRef.current = false;
       if (mounted.current) setSaving(false);

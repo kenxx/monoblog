@@ -378,7 +378,7 @@ pub async fn delete_photo(pool: &SqlitePool, id: i64) -> Result<bool, Error> {
 }
 
 fn validate_taken_at(value: &str) -> Result<(), Error> {
-    chrono::DateTime::parse_from_rfc3339(value)
+    crate::clock::parse_iso(value)
         .map(|_| ())
         .map_err(|_| Error::InvalidInput("taken_at must be an RFC3339 timestamp".into()))
 }

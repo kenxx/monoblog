@@ -1,3 +1,5 @@
+import { articleVersion, type ArticleRecovery } from './article-recovery';
+import { useArticleRecovery } from './useArticleRecovery';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { ApiError, adminApi } from '../api/client';
 import type { CategoryDto, PostStatus, TagDto } from '../api/client';
@@ -48,6 +50,8 @@ export function useArticleDraft(id: string | undefined, options: DraftOptions) {
   taxonomy.current = { categories, tags: allTags };
   const [dirty, setDirty] = useState(false);
   const dirtyRef = useRef(false);
+  const restoredForm = useRef(false);
+  const [baseVersion, setBaseVersion] = useState<string | null>(null);
   const revision = useRef(0);
   const mounted = useRef(true);
   const formRef = useRef(form);
@@ -197,7 +201,7 @@ export function useArticleDraft(id: string | undefined, options: DraftOptions) {
         loadedCategories = categories.categories;
         taxonomy.current.categories = categories.categories;
         setCategories(categories.categories);
-        if (initialCategory) setForm(syncLoadedCategory);
+        if (initialCategory && !restoredForm.current) setForm(syncLoadedCategory);
         // 已有文章先加载完成时，保留随后创建、选中的标签。
         setAllTags((current) => [
           ...tags.tags,
@@ -252,6 +256,7 @@ export function useArticleDraft(id: string | undefined, options: DraftOptions) {
         slugTouchedRef.current = true;
         setSlugLocked(post.published_at != null);
         setStatus(post.status);
+        setBaseVersion(articleVersion(post));
         setSavedId(post.id);
         setLoading(false);
       })
@@ -270,6 +275,34 @@ export function useArticleDraft(id: string | undefined, options: DraftOptions) {
       alive = false;
     };
   }, [id, isNew]);
+
+  const recovery = useArticleRecovery({
+    article: savedId ?? 'new',
+    ready: !loading && !error,
+    dirty,
+    form,
+    base: baseVersion,
+    slugTouched,
+    apply(copy: ArticleRecovery) {
+      if (dirtyRef.current || savingRef.current || deletedRef.current) return;
+      restoredForm.current = true;
+      const next = slugLocked ? { ...copy.form, slug: form.slug } : copy.form;
+      if (slugLocked && !readMetadata(next.content).error) {
+        next.content = writeMetadata(next.content, { slug: form.slug });
+      }
+      slugRequest.current += 1;
+      setSlugConverting(false);
+      setSlugError('');
+      slugTouchedRef.current = slugLocked || copy.slugTouched;
+      setSlugTouched(slugTouchedRef.current);
+      formRef.current = next;
+      setForm(next);
+      revision.current += 1;
+      dirtyRef.current = true;
+      setDirty(true);
+      setNotice('已恢复到编辑器，尚未保存或发布。');
+    },
+  });
 
   const parsed = useMemo(() => readMetadata(form.content), [form.content]);
   const metadataError =
@@ -295,6 +328,8 @@ export function useArticleDraft(id: string | undefined, options: DraftOptions) {
     status,
     savedId,
     dirty,
+    recovery,
+    baseVersion,
     internal: {
       setForm,
       setCategories,
@@ -303,6 +338,7 @@ export function useArticleDraft(id: string | undefined, options: DraftOptions) {
       setSlugLocked,
       setSlugTouched,
       setStatus,
+      setBaseVersion,
       setDirty,
       dirtyRef,
       revision,

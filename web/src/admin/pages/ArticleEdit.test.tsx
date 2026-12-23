@@ -26,7 +26,11 @@ describe('文章编辑与元数据', () => {
     await act(() => trigger.click());
     expect(document.querySelector<HTMLInputElement>('aside [placeholder="文章标题"]')!.value).toBe('抽屉中编辑');
     await click('保存草稿');
-    expect(mocks.updatePost).toHaveBeenCalledWith(9, expect.objectContaining({ title: '抽屉中编辑' }));
+    expect(mocks.updatePost).toHaveBeenCalledWith(
+      9,
+      expect.objectContaining({ title: '抽屉中编辑' }),
+      expect.any(Number),
+    );
   });
 
   it('编辑页当场创建标签后自动选中，保存文章携带新标签ID', async () => {
@@ -39,7 +43,7 @@ describe('文章编辑与元数据', () => {
     expect(document.body.textContent).toContain('未保存');
     expect(document.querySelector<HTMLInputElement>('[aria-label="新标签名称"]')!.value).toBe('');
     await click('保存草稿');
-    expect(mocks.updatePost).toHaveBeenCalledWith(9, expect.objectContaining({ tags: [23] }));
+    expect(mocks.updatePost).toHaveBeenCalledWith(9, expect.objectContaining({ tags: [23] }), expect.any(Number));
     expect(readMetadata(mocks.updatePost.mock.calls[0][1].content_md).body).toBe('正文');
     expect(mocks.triggerBuild).not.toHaveBeenCalled();
   });
@@ -87,7 +91,7 @@ describe('文章编辑与元数据', () => {
     expect(mocks.createTag).toHaveBeenCalledTimes(2);
     expect(document.querySelector('[role="alert"]')).toBeNull();
     await click('发布');
-    expect(mocks.updatePost).toHaveBeenCalledWith(9, expect.objectContaining({ tags: [23] }));
+    expect(mocks.updatePost).toHaveBeenCalledWith(9, expect.objectContaining({ tags: [23] }), expect.any(Number));
     expect(mocks.triggerBuild).toHaveBeenCalledTimes(1);
   });
 
@@ -185,6 +189,7 @@ describe('文章编辑与元数据', () => {
     expect(mocks.updatePost).toHaveBeenCalledExactlyOnceWith(
       9,
       expect.objectContaining({ content_md: expect.any(String) }),
+      expect.any(Number),
     );
     expect(readMetadata(mocks.updatePost.mock.calls[0][1].content_md).metadata?.slug).toBe('original');
     expect(mocks.triggerBuild).not.toHaveBeenCalled();

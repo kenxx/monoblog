@@ -49,6 +49,7 @@ async fn test_state_with_script(script: PathBuf) -> (AppState, tempfile::TempDir
     let media_root = dir.path().join("data/uploads");
     std::fs::create_dir_all(&media_root).unwrap();
     let state = AppState {
+        web_dir: Arc::new(dir.path().join("web")),
         db: pool,
         media_root: Arc::new(media_root),
         logins: Arc::new(Mutex::new(HashMap::new())),

@@ -12,7 +12,7 @@ describe('文章发布、撤回与删除', () => {
     await render();
     expect(document.querySelector<HTMLInputElement>('[placeholder="my-first-post"]')!.readOnly).toBe(true);
     await click('保存并撤回为草稿');
-    expect(mocks.unpublishPost).toHaveBeenCalledWith(9);
+    expect(mocks.unpublishPost).toHaveBeenCalledWith(9, expect.any(Number));
     expect(mocks.triggerBuild).toHaveBeenCalledTimes(1);
     expect(document.body.textContent).toContain('已从网站撤回');
     expect(document.body.textContent).toContain('草稿');
@@ -105,7 +105,11 @@ describe('文章发布、撤回与删除', () => {
     await title('重试前修改');
     await click('发布');
     expect(mocks.createPost).toHaveBeenCalledTimes(1);
-    expect(mocks.updatePost).toHaveBeenCalledWith(9, expect.objectContaining({ title: '重试前修改' }));
+    expect(mocks.updatePost).toHaveBeenCalledWith(
+      9,
+      expect.objectContaining({ title: '重试前修改' }),
+      expect.any(Number),
+    );
     expect(mocks.triggerBuild).toHaveBeenCalledTimes(2);
   });
 
@@ -114,7 +118,7 @@ describe('文章发布、撤回与删除', () => {
     loadPost(page);
     await render();
     await click('发布');
-    expect(mocks.updatePost).toHaveBeenCalledWith(9, expect.objectContaining({ is_page: true }));
+    expect(mocks.updatePost).toHaveBeenCalledWith(9, expect.objectContaining({ is_page: true }), expect.any(Number));
     expect(mocks.triggerBuild).toHaveBeenCalledTimes(1);
     expect(document.body.textContent).toContain('已发布到网站');
   });
@@ -175,7 +179,7 @@ describe('文章发布、撤回与删除', () => {
     mocks.triggerBuild.mockResolvedValueOnce({ ok: false });
     const router = await render();
     await click('删除');
-    expect(mocks.deletePost).toHaveBeenCalledWith(9);
+    expect(mocks.deletePost).toHaveBeenCalledWith(9, expect.any(Number));
     expect(router.state.location.pathname).toBe('/articles/9');
     expect(document.body.textContent).toContain('内容已删除，网站更新失败，请重试');
     expect(document.querySelector('fieldset')!.disabled).toBe(true);

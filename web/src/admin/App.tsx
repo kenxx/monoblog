@@ -1,4 +1,4 @@
-import { Link, Navigate, Outlet, RouterProvider, createBrowserRouter } from 'react-router';
+import { Link, NavLink, Navigate, Outlet, RouterProvider, createBrowserRouter } from 'react-router';
 import { lazy, Suspense, type ReactNode } from 'react';
 import {
   IconArticle,
@@ -51,26 +51,38 @@ function Layout() {
 
   return (
     <div className="min-h-screen bg-neutral-50 font-sans text-neutral-900 antialiased">
-      <nav className="bg-white">
-        <div className="admin-container flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3">
+      <a
+        href="#admin-main"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:p-3"
+      >
+        跳到后台内容
+      </a>
+      <header className="border-b border-neutral-200 bg-white">
+        <div className="admin-container flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
           <Link to="/articles" className="shrink-0 font-bold tracking-tight">
             monoblog 后台
           </Link>
           {status === 'authed' && (
-            <>
+            <nav aria-label="后台主导航" className="flex w-full flex-wrap items-center gap-1 lg:w-auto">
               {NAV.map((n) => (
-                <Link
+                <NavLink
                   key={n.to}
                   to={n.to}
-                  className="inline-flex items-center gap-1.5 text-sm text-neutral-600 hover:text-neutral-900"
+                  className={({ isActive }) =>
+                    `inline-flex min-h-10 shrink-0 items-center gap-1 rounded-md px-2 text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                      isActive
+                        ? 'bg-neutral-100 font-semibold text-neutral-900'
+                        : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
+                    }`
+                  }
                 >
                   <span aria-hidden="true">{n.icon}</span>
                   {n.label}
-                </Link>
+                </NavLink>
               ))}
-            </>
+            </nav>
           )}
-          <div className="ml-auto flex flex-wrap items-center gap-1">
+          <div className="flex w-full flex-wrap items-center gap-1 sm:ml-auto sm:w-auto">
             <DisplayControls {...display} />
             {status === 'authed' && (
               <>
@@ -91,8 +103,8 @@ function Layout() {
             )}
           </div>
         </div>
-      </nav>
-      <main className="admin-container px-4 py-6">
+      </header>
+      <main id="admin-main" tabIndex={-1} className="admin-container px-4 py-4 sm:py-6">
         <Outlet />
       </main>
     </div>

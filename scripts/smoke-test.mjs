@@ -15,13 +15,15 @@ import { assertMarkdownPublication, integrationArticle } from './smoke/markdown.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const web = join(root, 'web');
 const skipCodeBuild = process.argv.includes('--skip-code-build');
-assert.ok(process.argv.slice(2).every((arg) => arg === '--skip-code-build'), 'unknown smoke-test argument');
+const browserCheck = process.argv.includes('--browser');
+assert.ok(process.argv.slice(2).every((arg) => ['--skip-code-build', '--browser'].includes(arg)), 'unknown smoke-test argument');
 const temporary = await mkdtemp(join(tmpdir(), 'monoblog publish test '));
 const deployment = join(temporary, 'web deployment');
 const db = join(temporary, 'test database.db');
 const dist = join(deployment, 'dist');
 const cache = join(deployment, '.render-cache.json');
-const publisher = join(root, 'target/debug/monoblog-publish');
+const binaries = resolve(root, process.env.CARGO_TARGET_DIR || 'target', 'debug');
+const publisher = join(binaries, 'monoblog-publish');
 const forbiddenLog = join(temporary, 'forbidden-tools.log');
 let server;
 let output = '';
@@ -92,10 +94,10 @@ async function activeRelease() {
   return target;
 }
 
-async function api(path, { method = 'GET', body, status = 200 } = {}) {
+async function api(path, { method = 'GET', body, status = 200, revision } = {}) {
   const response = await fetch(`${origin}/api/${path}`, {
     method,
-    headers: { Origin: origin, Cookie: cookie, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    headers: { Origin: origin, Cookie: cookie, ...(body ? { 'Content-Type': 'application/json' } : {}), ...(revision == null ? {} : { 'If-Match': `"${revision}"` }) },
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(120000),
   });
@@ -206,7 +208,7 @@ try {
     return { release, stats };
   }
 
-  server = spawn(join(root, 'target/debug/monoblog-api'), [], { cwd: root, env });
+  server = spawn(join(binaries, 'monoblog-api'), [], { cwd: root, env });
   const capture = (chunk) => { output = (output + chunk).slice(-16000); };
   server.stdout.on('data', capture);
   server.stderr.on('data', capture);
@@ -223,15 +225,17 @@ try {
       await delay(100);
     }
   }
+  assert.deepEqual(JSON.parse((await publicText('/healthz')).text), { ok: true });
+  assert.deepEqual(JSON.parse((await publicText('/readyz')).text), { ok: true });
   const unpublished = await publicText('/', 503);
   assert.match(unpublished.text, /\/admin\//, 'first-run homepage should link to the admin');
   await api('admin/login', { method: 'POST', body: { password: env.ADMIN_PASSWORD } });
-  await validateAuthoring(api);
+  await validateAuthoring(api, { origin, password: env.ADMIN_PASSWORD });
   await validateAi(api, origin, cookie);
   assert.equal((await api('admin/storage')).enabled, false);
   const local = await api('admin/media/sign', { method: 'POST', body: { filename: 'local.png', content_type: 'image/png', kind: 'image' } });
   assert.ok(local.upload_url.startsWith('/api/admin/media/local/'));
-  const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j2ioAAAAASUVORK5CYII=', 'base64');
+  const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAICAIAAAB/FOjAAAAAHElEQVR42mNkYGAQZOAmHrEwyHEzMJCARjUQgwBFWAdkc2VxzwAAAABJRU5ErkJggg==', 'base64');
   const uploaded = await fetch(`${origin}${local.upload_url}`, { method: 'PUT', headers: { Origin: origin, Cookie: cookie, 'Content-Type': 'image/png' }, body: image });
   assert.equal(uploaded.status, 204);
   const localFile = await fetch(`${origin}${local.public_url}`);
@@ -260,7 +264,7 @@ try {
     assert.equal(post[field], integration[field], `saved ${field} must match the metadata fixture`);
   }
   assert.deepEqual(post.tags.map(({ id }) => id), integration.tags);
-  await api(`admin/posts/${post.id}/publish`, { method: 'POST' });
+  await api(`admin/posts/${post.id}/publish`, { method: 'POST', revision: post.revision });
   assert.equal(post.cover_url, local.public_url);
   const withdrawn = await api('admin/posts', { method: 'POST', body: { title: 'Second', slug: 'second', content_md: '普通文章', cover_url: 'https://example.com/second-cover.png', status: 'published' }, status: 201 });
   await api('admin/posts', { method: 'POST', body: { title: 'Private draft', slug: 'private-draft',
@@ -270,7 +274,7 @@ try {
   assert.equal(pages[0].slug, 'about');
   const album = await api('admin/albums', { method: 'POST', body: { name: 'Trip', slug: 'trip' }, status: 201 });
   const photo = await api(`admin/albums/${album.id}/photos`, { method: 'POST', body: {
-    s3_key: 'album/trip/test.jpg', url: 'https://example.com/test.jpg', caption: '测试照片',
+    s3_key: local.key, url: local.public_url, caption: '测试照片',
   }, status: 201 });
   await api(`admin/albums/${album.id}/cover`, { method: 'POST', body: { photo_id: photo.id } });
   assert.ok((await api('admin/media/sign', { method: 'POST', body: { kind: 'image', filename: 'test.png', content_type: 'image/png' } })).public_url.startsWith('/uploads/'));
@@ -338,6 +342,12 @@ try {
   assert.equal((await publicText('/feed.xml')).text, await readFile(join(dist, 'feed.xml'), 'utf8'));
   await publicText('/posts/nonexistent/', 404);
   await publicText('/.render-cache.json', 404);
+  await publicText('/.release-status/', 404);
+  assert.ok(article.includes('rel="canonical"') && article.includes('property="og:title"'));
+  assert.ok((await publicText('/')).text.includes('href="/categories/"'));
+  const activeBuilds = await api('admin/builds');
+  assert.equal(activeBuilds.active_release.release, first.release.split('/').at(-1));
+  assert.equal(activeBuilds.content_pending, false);
   await publicText('/build/server/render.mjs', 404);
   await publicText('/dist-ai/worker.mjs', 404);
   assert.ok(article.includes('data-api-base=""'), 'PUBLIC_API_BASE must be read at publication time');
@@ -368,7 +378,7 @@ try {
 
   // 后台连续发布包含新增、修改和撤回；新 release 不得残留旧页面。
   const added = await api('admin/posts', { method: 'POST', body: { title: 'API addition', slug: 'api-added', summary: '固定摘要，用于验证仅正文更新', content_md: 'API 新增正文', status: 'published' }, status: 201 });
-  await api(`admin/posts/${withdrawn.id}/unpublish`, { method: 'POST' });
+  await api(`admin/posts/${withdrawn.id}/unpublish`, { method: 'POST', revision: withdrawn.revision });
   const third = await publishFromApi();
   assert.notEqual(third.release, second.release);
   assert.ok(third.stats.removed > 0, 'withdrawal must remove pages from the release and cache');
@@ -380,7 +390,7 @@ try {
   assert.ok(!(await publicText('/article-images/')).text.includes(withdrawnImageHref));
   assert.ok(!(await readFile(join(dist, 'sitemap.xml'), 'utf8')).includes('/posts/second/'));
   const beforeBodyEdit = await fingerprint(dist);
-  await api(`admin/posts/${added.id}`, { method: 'PUT', body: { content_md: 'API 再次更新正文' } });
+  await api(`admin/posts/${added.id}`, { method: 'PUT', revision: added.revision, body: { content_md: 'API 再次更新正文' } });
   const { DatabaseSync } = await import('node:sqlite');
   // 固定为首次发布当天的不同时间，午夜运行测试也不改变 sitemap 的日期。
   const sameDayFixture = new DatabaseSync(db);
@@ -403,7 +413,7 @@ try {
   }
 
   // 硬删除已发布文章也必须清除公开页面和对应缓存条目。
-  await api(`admin/posts/${cliAdded.id}`, { method: 'DELETE' });
+  await api(`admin/posts/${cliAdded.id}`, { method: 'DELETE', revision: cliAdded.revision });
   const deleted = await publishFromApi();
   assert.ok(deleted.stats.removed > 0, 'deletion must remove pages from the release and cache');
   await assert.rejects(stat(join(dist, 'posts/cli-added/index.html')), { code: 'ENOENT' });
@@ -464,6 +474,10 @@ try {
     const response = await fetch(`${origin}${asset[1]}`);
     assert.equal(response.status, 200, asset[1]);
     assert.ok(!response.headers.get('content-type')?.includes('text/html'), asset[1]);
+  }
+  if (browserCheck) {
+    const { validateBrowsers } = await import('./smoke/browser.mjs');
+    await validateBrowsers({ api, origin, password: env.ADMIN_PASSWORD, category, publish: publishFromApi });
   }
   assert.deepEqual(await existingSite(join(web, 'dist')), originalSite, 'smoke test polluted project dist');
   assert.deepEqual(await existingCache(join(web, '.render-cache.json')), originalCache, 'smoke test polluted project render cache');

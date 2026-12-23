@@ -1,3 +1,4 @@
+import { ReaderHeading } from '../components/ReaderHeading';
 import { Layout } from '../components/Layout';
 import { TableOfContents } from '../components/TableOfContents';
 import type { ContentPage, ContentPost, SiteInfo } from '../lib/content';
@@ -15,20 +16,22 @@ export function PostPage({
   site,
   navPages,
   post,
+  related = [],
   rendered,
   apiBase,
 }: {
   site: SiteInfo;
   navPages: ContentPage[];
   post: ContentPost;
+  related?: { title: string; slug: string }[];
   rendered: RenderedMarkdown;
   apiBase: string;
 }) {
   return (
-    <Layout site={site} navPages={navPages}>
+    <Layout site={site} navPages={navPages} sectionPath="/">
       <article>
-        <h1 className="text-3xl font-bold tracking-tight">{post.title}</h1>
-        <div className="mt-2 text-sm text-neutral-500">
+        <ReaderHeading label="文章" title={post.title} />
+        <div className="reader-meta flex flex-wrap gap-x-3 gap-y-1 text-sm">
           <time dateTime={post.publishedAt ?? ''}>{formatDate(post.publishedAt)}</time>
           {post.category && (
             <span>
@@ -56,24 +59,37 @@ export function PostPage({
           <img
             src={post.coverUrl}
             alt={`${post.title}的封面`}
-            className="mt-6 max-h-[70vh] w-full rounded-lg object-contain"
+            className="reader-panel mt-6 max-h-[70vh] w-full object-contain"
           />
         )}
         <TableOfContents headings={rendered.toc} label="文章目录" />
-        <div
-          className="prose prose-neutral mt-6 max-w-none dark:prose-invert"
-          dangerouslySetInnerHTML={{ __html: rendered.html }}
-        />
+        <div className="prose reader-reading mt-6 max-w-none" dangerouslySetInnerHTML={{ __html: rendered.html }} />
       </article>
+      {related.length > 0 && (
+        <nav aria-labelledby="related-heading" className="mt-10 border-t reader-rule pt-6">
+          <h2 id="related-heading" className="mb-3 text-lg font-semibold">
+            相关阅读
+          </h2>
+          <ul className="space-y-2">
+            {related.map(({ slug, title }) => (
+              <li key={slug}>
+                <a href={`/posts/${encodeURIComponent(slug)}/`} className="reader-link underline">
+                  {title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
       {post.commentsEnabled && (
         <section
-          className="comments mt-12 border-t border-neutral-200 pt-8 dark:border-neutral-800"
+          className="comments mt-12 border-t reader-rule pt-8"
           data-comments
           data-slug={post.slug}
           data-api-base={apiBase}
         >
           <noscript>
-            <p className="text-sm text-neutral-500">评论区需要启用 JavaScript 才能加载。</p>
+            <p className="text-sm reader-meta">评论区需要启用 JavaScript 才能加载。</p>
           </noscript>
         </section>
       )}

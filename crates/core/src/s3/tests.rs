@@ -120,9 +120,7 @@ fn constructor_applies_default_public_base_for_custom_endpoint_and_dotted_bucket
 fn path_style_signature_includes_endpoint_prefix_and_bucket() {
     let mut cfg = test_config();
     cfg.endpoint = Some("https://MINIO.EXAMPLE:9000/storage/".into());
-    let now = chrono::DateTime::parse_from_rfc3339("2013-05-24T00:00:00Z")
-        .unwrap()
-        .to_utc();
+    let now = crate::clock::parse_iso("2013-05-24T00:00:00Z").unwrap();
     let p = presign_put_at(&cfg, "a b.png", "image/png", 900, now).unwrap();
     assert!(p
         .upload_url

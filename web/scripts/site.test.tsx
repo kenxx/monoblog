@@ -105,8 +105,11 @@ const opts = {
   apiBase: '/api',
   assets: {
     styles: ['/assets/styles-fixed.css'],
+    mathStyle: '/assets/katex.css',
+    galleryStyle: '/assets/gallery.css',
     tableSort: '/assets/table-sort-fixed.js',
     codeTools: '/assets/code-tools-fixed.js',
+    galleryViewer: '/assets/gallery.js',
     comments: '/assets/comments-fixed.js',
   },
 };
@@ -221,6 +224,7 @@ describe('planSite 页面依赖', () => {
     const rendered: RenderedMarkdown = {
       html: '<p>cached</p>',
       toc: [],
+      hasMath: false,
       hasTable: false,
       hasCode: false,
       hasMermaid: false,
@@ -317,10 +321,18 @@ describe('planSite 页面依赖', () => {
   it('照片说明、日期与缩略图分别依赖网格、大图和有效封面', () => {
     const caption = structuredClone(fixture);
     caption.albums[0].photos[0].caption = 'Changed caption';
-    expect(changed(fixture, caption)).toEqual(['albums/trip/11/index.html', 'albums/trip/index.html']);
+    expect(changed(fixture, caption)).toEqual([
+      'albums/index.html',
+      'albums/trip/11/index.html',
+      'albums/trip/index.html',
+    ]);
     const date = structuredClone(fixture);
     date.albums[0].photos[0].takenAt = '2026-10-01T00:00:00Z';
-    expect(changed(fixture, date)).toEqual(['albums/trip/11/index.html']);
+    expect(changed(fixture, date)).toEqual([
+      'albums/index.html',
+      'albums/trip/11/index.html',
+      'albums/trip/index.html',
+    ]);
     const thumbnail = structuredClone(fixture);
     thumbnail.albums[0].photos[0].thumbUrl = 'https://cdn/new-thumb.jpg';
     expect(changed(fixture, thumbnail)).toEqual(['albums/index.html', 'albums/trip/index.html']);
@@ -351,7 +363,7 @@ describe('planSite 页面依赖', () => {
     expect((await newFeed.render()).html).toContain(new Date(after.generatedAt).toUTCString());
   });
 
-  it('导航正文只影响自身，导航标题影响所有 HTML，基地址只影响 XML', () => {
+  it('导航正文只影响自身，导航标题影响所有 HTML，基地址变化同步更新 HTML 和 XML', () => {
     const body = structuredClone(fixture);
     body.pages[0].contentMd = 'Changed body';
     expect(changed(fixture, body)).toEqual(['pages/about/index.html']);
@@ -369,17 +381,17 @@ describe('planSite 页面依赖', () => {
         .filter((p) => oldPlans.get(p.relPath) !== JSON.stringify(p.input))
         .map((p) => p.relPath)
         .sort(),
-    ).toEqual(['feed.xml', 'sitemap.xml']);
+    ).toEqual([...oldPlans.keys()].sort());
   });
 
-  it('归档只在无发布时间时依赖更新年月', () => {
+  it('文章分享包含更新时间；归档只在无发布时间时依赖更新年月', () => {
     const before = structuredClone(fixture);
     before.posts[0].publishedAt = null;
     const after = structuredClone(before);
     after.posts[0].updatedAt = '2026-11-02T00:00:00Z';
-    expect(changed(before, after)).toEqual(['archive/index.html', 'sitemap.xml']);
+    expect(changed(before, after)).toEqual(['archive/index.html', 'posts/hello/index.html', 'sitemap.xml']);
     after.posts[0].updatedAt = '2026-10-03T00:00:00Z';
-    expect(changed(before, after)).toEqual(['sitemap.xml']);
+    expect(changed(before, after)).toEqual(['posts/hello/index.html', 'sitemap.xml']);
   });
 
   it('撤回文章和分页收缩不会留下已删除的页面计划', () => {
@@ -393,4 +405,81 @@ describe('planSite 页面依赖', () => {
     expect(paths).not.toContain('posts/plain/index.html');
     expect(changed(before, after)).toEqual(['archive/index.html', 'feed.xml', 'index.html', 'sitemap.xml']);
   });
+});
+
+describe('读者导航与分享', () => {
+  it('首页只展示一次推荐文章，并生成文章的分享和相关阅读', async () => {
+    const content = structuredClone(fixture);
+    content.posts[0].coverUrl = '/uploads/cover.jpg';
+    content.posts[1].category = content.posts[0].category;
+    const plans = planSite(content, opts, async () => ({
+      html: '<p>正文</p>',
+      toc: [],
+      hasMath: false,
+      hasTable: false,
+      hasCode: false,
+      hasMermaid: false,
+      mermaidFailed: false,
+      warnings: [],
+    }));
+    const home = (await plans.find((p) => p.relPath === 'index.html')!.render()).html;
+    expect(home).toContain('近期推荐');
+    expect(home.match(/href="\/posts\/hello\/"/g)).toHaveLength(1);
+    expect(home).toContain('href="/categories/"');
+    expect(home).toContain('href="/tags/"');
+    expect(home).toContain('href="#main-content"');
+    expect(home).toContain('href="/" aria-current="page"');
+    const article = (await plans.find((p) => p.relPath === 'posts/hello/index.html')!.render()).html;
+    expect(article).toContain('rel="canonical" href="https://blog.example.com/posts/hello/"');
+    expect(article).toContain('property="og:image" content="https://blog.example.com/uploads/cover.jpg"');
+    expect(article).toContain('"@type":"BlogPosting"');
+    expect(article).toContain('相关阅读');
+    expect(article).toContain('href="/posts/plain/"');
+    const after = structuredClone(content);
+    after.posts[1].title = 'Updated related title';
+    const oldInput = plans.find((p) => p.relPath === 'posts/hello/index.html')!.input;
+    const newInput = planSite(after, opts).find((p) => p.relPath === 'posts/hello/index.html')!.input;
+    expect(newInput).not.toEqual(oldInput);
+    after.posts[0].coverUrl = '/uploads/new-cover.jpg';
+    const oldHome = plans.find((p) => p.relPath === 'index.html')!.input;
+    const newHome = planSite(after, opts).find((p) => p.relPath === 'index.html')!.input;
+    expect(newHome).not.toEqual(oldHome);
+  });
+});
+
+it('只向实际含公式的内容页和相册页注入专属样式', async () => {
+  const content = {
+    ...fixture,
+    posts: fixture.posts.map((post, index) => ({
+      ...post,
+      contentMd: index === 0 ? '欧拉公式 $e^{iπ}+1=0$' : '金额：\\$100，或 `$f(x)$`',
+    })),
+  };
+  const { pages } = await buildSite(content, opts);
+  const html = (path: string) => pages.find((item) => item.relPath === path)?.html;
+  expect(html('posts/hello/index.html')).toContain('/assets/katex.css');
+  expect(html('posts/plain/index.html')).not.toContain('/assets/katex.css');
+  expect(html('pages/about/index.html')).not.toContain('/assets/katex.css');
+  expect(html('index.html')).not.toMatch(/assets\/(gallery|katex)\.css/);
+  expect(html('albums/index.html')).toContain('/assets/gallery.css');
+  expect(html('albums/trip/11/index.html')).toContain('/assets/gallery.css');
+  expect(html('albums/trip/11/index.html')).not.toContain('/assets/katex.css');
+});
+
+it('样式变更只让相关缓存页面失效', () => {
+  const content = {
+    ...fixture,
+    posts: fixture.posts.map((post, index) => (index === 0 ? { ...post, contentMd: '$x$' } : post)),
+  };
+  const index = (options: typeof opts) =>
+    new Map(planSite(content, options).map((page) => [page.relPath, JSON.stringify(page.input)]));
+  const before = index(opts);
+  const after = index({
+    ...opts,
+    assets: { ...opts.assets, mathStyle: '/assets/math-new.css', galleryStyle: '/assets/gallery-new.css' },
+  });
+  expect(after.get('index.html')).toBe(before.get('index.html'));
+  expect(after.get('posts/plain/index.html')).toBe(before.get('posts/plain/index.html'));
+  expect(after.get('posts/hello/index.html')).not.toBe(before.get('posts/hello/index.html'));
+  expect(after.get('albums/trip/index.html')).not.toBe(before.get('albums/trip/index.html'));
 });

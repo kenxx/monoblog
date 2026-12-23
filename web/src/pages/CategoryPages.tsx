@@ -1,3 +1,4 @@
+import { ReaderHeading } from '../components/ReaderHeading';
 import { Layout } from '../components/Layout';
 import type { ContentCategory, ContentPage, ContentPost, SiteInfo } from '../lib/content';
 import { PostListRow } from '../components/PostListRow';
@@ -14,22 +15,19 @@ export function CategoryIndexPage({
   counts: Map<string, number>;
 }) {
   return (
-    <Layout site={site} navPages={navPages}>
-      <h1 className="mb-6 text-2xl font-bold tracking-tight">分类</h1>
+    <Layout site={site} navPages={navPages} currentPath="/categories/">
+      <ReaderHeading label="浏览" title="分类" />
       {categories.length === 0 ? (
-        <p className="text-neutral-500">还没有分类。</p>
+        <p className="reader-meta">还没有分类。</p>
       ) : (
-        <ul className="space-y-4">
+        <ul className="reader-collection">
           {categories.map((c) => (
             <li key={c.id}>
-              <a
-                href={`/categories/${encodeURIComponent(c.slug)}/`}
-                className="text-lg font-semibold text-sky-700 hover:underline dark:text-sky-400"
-              >
+              <a href={`/categories/${encodeURIComponent(c.slug)}/`} className="reader-link text-lg font-semibold">
                 {c.name}
               </a>
-              <span className="ml-2 text-sm text-neutral-400">×{counts.get(c.slug) ?? 0}</span>
-              {c.description && <p className="mt-1 text-sm text-neutral-500">{c.description}</p>}
+              <span className="reader-count ml-2">×{counts.get(c.slug) ?? 0}</span>
+              {c.description && <p className="mt-1 text-sm reader-meta">{c.description}</p>}
             </li>
           ))}
         </ul>
@@ -50,19 +48,20 @@ export function CategoryPage({
   posts: ContentPost[];
 }) {
   return (
-    <Layout site={site} navPages={navPages}>
-      <p className="text-sm text-neutral-500">
-        <a href="/categories/" className="hover:underline">
-          分类
-        </a>{' '}
-        /
-      </p>
-      <h1 className="mb-6 mt-1 text-2xl font-bold tracking-tight">{category.name}</h1>
-      {category.description && <p className="mb-6 text-neutral-500">{category.description}</p>}
+    <Layout site={site} navPages={navPages} sectionPath="/categories/">
+      <ReaderHeading
+        label={
+          <a className="reader-link" href="/categories/">
+            分类
+          </a>
+        }
+        title={category.name}
+        description={category.description}
+      />
       {posts.length === 0 ? (
-        <p className="text-neutral-500">这个分类下还没有文章。</p>
+        <p className="reader-meta">这个分类下还没有文章。</p>
       ) : (
-        <ul className="space-y-3">
+        <ul className="reader-collection">
           {posts.map((p) => (
             <PostListRow key={p.id} post={p} />
           ))}

@@ -9,6 +9,10 @@
  * 内容发布直接生成最终 HTML，不再经过 Vite。
  */
 import { renderToStaticMarkup } from 'react-dom/server';
+import { buildFeed, buildSitemap, type SitemapUrl } from './syndication.js';
+import { shell, type ArticleMetadata } from './page-shell.js';
+import { relatedPostsFor } from './related-posts.js';
+import { countPosts, indexPostTaxonomy } from './post-taxonomy.js';
 import type { SiteAssets } from './assets.js';
 import type { ContentPost, SiteContent } from '../src/lib/content.js';
 import { validateContent } from '../src/lib/content.js';
@@ -17,7 +21,15 @@ import { AlbumIndexPage, AlbumPage, PhotoPage } from '../src/pages/AlbumPages.js
 import { ArticleImageIndexPage, ArticleImagePage } from '../src/pages/ArticleImagePages.js';
 import { articleGalleryInfo, articleImageHref, type ArticleImage } from '../src/lib/article-images.js';
 import { collectArticleImages } from './article-images.js';
-import { albumDetailPhoto, albumGridPhoto } from './album-projection.js';
+import { albumDetailPhoto } from './album-projection.js';
+import {
+  galleryCover,
+  galleryHeroCover,
+  galleryIndexCover,
+  galleryPhotoProjection,
+  orderedAlbumPhotos,
+  recentGalleryPhotos,
+} from '../src/lib/gallery.js';
 import { ArchivePage } from '../src/pages/ArchivePage.js';
 import { CategoryIndexPage, CategoryPage } from '../src/pages/CategoryPages.js';
 import { CustomPage } from '../src/pages/CustomPage.js';
@@ -51,47 +63,6 @@ export interface PlannedPage {
   render: () => Promise<{ html: string; warnings: string[] }>;
 }
 
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-function escapeXml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
-}
-
-function shell(opts: {
-  title: string;
-  siteTitle: string;
-  styles: string[];
-  description?: string;
-  body: string;
-  scripts?: string[];
-}): string {
-  const desc = opts.description ? `\n<meta name="description" content="${escapeHtml(opts.description)}">` : '';
-  const scripts = (opts.scripts ?? []).map((s) => `<script type="module" src="${escapeHtml(s)}"></script>`).join('\n');
-  const styles = opts.styles.map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`).join('\n');
-  const scriptBlock = scripts ? `\n${scripts}` : '';
-  return `<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(opts.title)}</title>${desc}
-${styles}
-<link rel="alternate" type="application/rss+xml" title="${escapeHtml(opts.siteTitle)}" href="/feed.xml">${scriptBlock}
-</head>
-<body>
-${opts.body}
-</body>
-</html>
-`;
-}
-
 /** 按发布时间倒序；publishedAt 为空的沉底。 */
 export function sortPosts(posts: ContentPost[]): ContentPost[] {
   return [...posts].sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''));
@@ -102,45 +73,6 @@ function scriptsFor(r: RenderedMarkdown, assets: SiteAssets, extra: string[] = [
   if (r.hasTable) s.push(assets.tableSort);
   if (r.hasCode) s.push(assets.codeTools);
   return s;
-}
-
-function buildFeed(content: SiteContent, baseUrl: string): string {
-  const items = sortPosts(content.posts)
-    .slice(0, 20)
-    .map((p) => {
-      const link = `${baseUrl}/posts/${encodeURIComponent(p.slug)}/`;
-      const pubDate = p.publishedAt ? new Date(p.publishedAt).toUTCString() : '';
-      return [
-        '  <item>',
-        `    <title>${escapeXml(p.title)}</title>`,
-        `    <link>${escapeXml(link)}</link>`,
-        `    <guid isPermaLink="true">${escapeXml(link)}</guid>`,
-        pubDate ? `    <pubDate>${pubDate}</pubDate>` : '',
-        p.summary ? `    <description>${escapeXml(p.summary)}</description>` : '',
-        '  </item>',
-      ]
-        .filter(Boolean)
-        .join('\n');
-    })
-    .join('\n');
-  return [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<rss version="2.0">',
-    '<channel>',
-    `  <title>${escapeXml(content.site.title)}</title>`,
-    `  <link>${escapeXml(baseUrl)}</link>`,
-    `  <description>${escapeXml(content.site.subtitle)}</description>`,
-    `  <lastBuildDate>${new Date(content.generatedAt).toUTCString()}</lastBuildDate>`,
-    items,
-    '</channel>',
-    '</rss>',
-    '',
-  ].join('\n');
-}
-
-interface SitemapUrl {
-  loc: string;
-  lastmod?: string;
 }
 
 function sitemapUrls(content: SiteContent, baseUrl: string, articleImages: ArticleImage[]): SitemapUrl[] {
@@ -174,24 +106,6 @@ function sitemapUrls(content: SiteContent, baseUrl: string, articleImages: Artic
   return urls;
 }
 
-function buildSitemap(urls: SitemapUrl[]): string {
-  const body = urls
-    .map(
-      (u) =>
-        `  <url>\n    <loc>${escapeXml(u.loc)}</loc>` +
-        (u.lastmod ? `\n    <lastmod>${u.lastmod}</lastmod>` : '') +
-        '\n  </url>',
-    )
-    .join('\n');
-  return [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    body,
-    '</urlset>',
-    '',
-  ].join('\n');
-}
-
 /** 按组件实际读取的字段创建计划；生成计划不会渲染 Markdown 或 React。 */
 export function planSite(
   content: SiteContent,
@@ -221,25 +135,42 @@ export function planSite(
     nav: [...navPages]
       .sort((a, b) => a.navOrder - b.navOrder)
       .map(({ id, slug, title, navOrder }) => ({ id, slug, title, navOrder })),
-    assets: opts.assets,
+    assets: { ...opts.assets, mathStyle: undefined, galleryStyle: undefined },
+    baseUrl: opts.baseUrl,
   };
 
   const add = (
     relPath: string,
     title: string,
     input: unknown,
-    render: () => Promise<{ body: string; description?: string; scripts?: string[]; warnings?: string[] }>,
+    render: () => Promise<{
+      body: string;
+      description?: string;
+      scripts?: string[];
+      warnings?: string[];
+      hasMath?: boolean;
+    }>,
+    article?: ArticleMetadata,
+    couldUseMath = false,
   ): void => {
+    const galleryStyle = relPath.startsWith('albums/') ? opts.assets.galleryStyle : undefined;
+    const mathStyle = couldUseMath ? opts.assets.mathStyle : undefined; // remark-math expressions require $.
     plans.push({
       relPath,
-      input: { shared, page: input },
+      input: { shared, page: input, article, galleryStyle, mathStyle },
       render: async () => {
         const result = await render();
         return {
           html: shell({
             title,
+            canonical: `${opts.baseUrl}/${relPath.replace(/index\.html$/, '')}`,
+            article,
             siteTitle: site.title,
-            styles: opts.assets.styles,
+            styles: [
+              ...opts.assets.styles,
+              ...(galleryStyle ? [galleryStyle] : []),
+              ...(result.hasMath && mathStyle ? [mathStyle] : []),
+            ],
             description: result.description,
             body: result.body,
             scripts: result.scripts,
@@ -256,24 +187,35 @@ export function planSite(
   const totalPages = Math.max(1, Math.ceil(posts.length / perPage));
   for (let i = 1; i <= totalPages; i++) {
     const slice = posts.slice((i - 1) * perPage, i * perPage);
+    const featured = i === 1 ? slice.find((p) => p.coverUrl) : undefined;
     add(
       i === 1 ? 'index.html' : `page/${i}/index.html`,
       i === 1 ? site.title : `${site.title} · 第 ${i} 页`,
       {
         page: i,
         totalPages,
+        featured: featured ? { id: featured.id, coverUrl: featured.coverUrl } : null,
         posts: slice.map((p) => ({ ...postLine(p), summary: p.summary, categoryName: p.category?.name ?? null })),
       },
       async () => ({
         body: renderToStaticMarkup(
-          <HomePage site={site} navPages={navPages} posts={slice} page={i} totalPages={totalPages} />,
+          <HomePage
+            site={site}
+            navPages={navPages}
+            posts={slice}
+            featured={featured}
+            page={i}
+            totalPages={totalPages}
+          />,
         ),
         description: site.subtitle || undefined,
       }),
     );
   }
 
+  const relatedPosts = relatedPostsFor(posts);
   for (const p of posts) {
+    const related = relatedPosts(p);
     add(
       `posts/${p.slug}/index.html`,
       `${p.title} · ${site.title}`,
@@ -284,6 +226,7 @@ export function planSite(
         coverUrl: p.coverUrl ?? null,
         category: p.category ? { name: p.category.name, slug: p.category.slug } : null,
         tags: p.tags.map(({ name, slug }) => ({ name, slug })),
+        related,
         commentsEnabled: p.commentsEnabled,
         apiBase: p.commentsEnabled ? opts.apiBase : null,
       },
@@ -291,30 +234,32 @@ export function planSite(
         const r = await markdown(p.contentMd);
         return {
           body: renderToStaticMarkup(
-            <PostPage site={site} navPages={navPages} post={p} rendered={r} apiBase={opts.apiBase} />,
+            <PostPage site={site} navPages={navPages} post={p} related={related} rendered={r} apiBase={opts.apiBase} />,
           ),
           description: p.summary || undefined,
+          hasMath: r.hasMath,
           scripts: scriptsFor(r, opts.assets, p.commentsEnabled ? [opts.assets.comments] : []),
           warnings: r.warnings.map((w) => `[posts/${p.slug}] ${w}`),
         };
       },
+      { headline: p.title, publishedAt: p.publishedAt, updatedAt: p.updatedAt, coverUrl: p.coverUrl ?? null },
+      p.contentMd.includes('$'),
     );
   }
 
-  const tagCounts = new Map<string, number>();
-  for (const p of posts) for (const t of p.tags) tagCounts.set(t.slug, (tagCounts.get(t.slug) ?? 0) + 1);
+  const { byTag, byCategory } = indexPostTaxonomy(posts);
   add(
     'tags/index.html',
     `标签 · ${site.title}`,
-    content.tags.map(({ slug, name }) => ({ slug, name, count: tagCounts.get(slug) ?? 0 })),
+    content.tags.map(({ slug, name }) => ({ slug, name, count: byTag.get(slug)?.length ?? 0 })),
     async () => ({
       body: renderToStaticMarkup(
-        <TagIndexPage site={site} navPages={navPages} tags={content.tags} counts={tagCounts} />,
+        <TagIndexPage site={site} navPages={navPages} tags={content.tags} counts={countPosts(byTag)} />,
       ),
     }),
   );
   for (const t of content.tags) {
-    const ps = posts.filter((p) => p.tags.some((x) => x.slug === t.slug));
+    const ps = byTag.get(t.slug) ?? [];
     add(
       `tags/${t.slug}/index.html`,
       `${t.name} · ${site.title}`,
@@ -323,8 +268,6 @@ export function planSite(
     );
   }
 
-  const catCounts = new Map<string, number>();
-  for (const p of posts) if (p.category) catCounts.set(p.category.slug, (catCounts.get(p.category.slug) ?? 0) + 1);
   add(
     'categories/index.html',
     `分类 · ${site.title}`,
@@ -332,16 +275,21 @@ export function planSite(
       slug,
       name,
       description,
-      count: catCounts.get(slug) ?? 0,
+      count: byCategory.get(slug)?.length ?? 0,
     })),
     async () => ({
       body: renderToStaticMarkup(
-        <CategoryIndexPage site={site} navPages={navPages} categories={content.categories} counts={catCounts} />,
+        <CategoryIndexPage
+          site={site}
+          navPages={navPages}
+          categories={content.categories}
+          counts={countPosts(byCategory)}
+        />,
       ),
     }),
   );
   for (const c of content.categories) {
-    const ps = posts.filter((p) => p.category?.slug === c.slug);
+    const ps = byCategory.get(c.slug) ?? [];
     add(
       `categories/${c.slug}/index.html`,
       `${c.name} · ${site.title}`,
@@ -369,15 +317,19 @@ export function planSite(
         return {
           body: renderToStaticMarkup(<CustomPage site={site} navPages={navPages} page={pg} rendered={r} />),
           description: pg.summary || undefined,
+          hasMath: r.hasMath,
           scripts: scriptsFor(r, opts.assets),
           warnings: r.warnings.map((w) => `[pages/${pg.slug}] ${w}`),
         };
       },
+      undefined,
+      pg.contentMd.includes('$'),
     );
   }
 
   const articleAlbum = { count: articleImages.length, coverUrl: articleImages[0]?.url ?? null };
   const gallery = articleGalleryInfo(site);
+  const recentPhotos = recentGalleryPhotos(content.albums);
   add(
     'albums/index.html',
     `相册 · ${site.title}`,
@@ -387,15 +339,18 @@ export function planSite(
         name: a.name,
         description: a.description,
         photoCount: a.photoCount,
-        cover: a.coverUrl || a.photos[0]?.thumbUrl || a.photos[0]?.url || null,
+        cover: galleryCover(a),
       })),
       articleAlbum,
+      hero: galleryIndexCover(content.albums, articleAlbum.coverUrl),
+      recent: recentPhotos.map(galleryPhotoProjection),
       gallery: articleImages.length > 0 ? gallery : null,
     },
     async () => ({
       body: renderToStaticMarkup(
         <AlbumIndexPage site={site} navPages={navPages} albums={content.albums} articleImages={articleAlbum} />,
       ),
+      scripts: recentPhotos.length ? [opts.assets.galleryViewer] : [],
     }),
   );
   if (site.articleGalleryEnabled === true) {
@@ -431,13 +386,22 @@ export function planSite(
     });
   }
   for (const a of content.albums) {
-    const photos = [...a.photos].sort((x, y) => x.sortOrder - y.sortOrder || x.id - y.id);
+    const ordered = orderedAlbumPhotos(a);
+    const photos = ordered.map(({ photo }) => photo);
     add(
       `albums/${a.slug}/index.html`,
       `${a.name} · ${site.title}`,
-      { slug: a.slug, name: a.name, description: a.description, photos: photos.map(albumGridPhoto) },
+      {
+        slug: a.slug,
+        name: a.name,
+        description: a.description,
+        cover: galleryHeroCover(a),
+        count: a.photoCount,
+        photos: ordered.map(galleryPhotoProjection),
+      },
       async () => ({
         body: renderToStaticMarkup(<AlbumPage site={site} navPages={navPages} album={a} />),
+        scripts: photos.length ? [opts.assets.galleryViewer] : [],
         description: a.description || undefined,
       }),
     );
@@ -449,7 +413,7 @@ export function planSite(
         `${ph.caption || `照片 ${ph.id}`} · ${a.name} · ${site.title}`,
         {
           album: { slug: a.slug, name: a.name },
-          photo: albumDetailPhoto(ph),
+          photo: albumDetailPhoto(ph, a.slug),
           prev: prev?.id ?? null,
           next: next?.id ?? null,
         },
@@ -457,6 +421,7 @@ export function planSite(
           body: renderToStaticMarkup(
             <PhotoPage site={site} navPages={navPages} album={a} photo={ph} prev={prev} next={next} />,
           ),
+          scripts: [opts.assets.galleryViewer],
         }),
       );
     });
@@ -470,7 +435,7 @@ export function planSite(
       baseUrl: opts.baseUrl,
       posts: posts.slice(0, 20).map((p) => ({ ...postLine(p), summary: p.summary })),
     },
-    render: async () => ({ html: buildFeed(content, opts.baseUrl), warnings: [] }),
+    render: async () => ({ html: buildFeed(content, posts, opts.baseUrl), warnings: [] }),
   });
   const urls = sitemapUrls(content, opts.baseUrl, articleImages);
   plans.push({ relPath: 'sitemap.xml', input: urls, render: async () => ({ html: buildSitemap(urls), warnings: [] }) });

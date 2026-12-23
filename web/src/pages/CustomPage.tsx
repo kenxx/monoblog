@@ -1,3 +1,4 @@
+import { ReaderHeading } from '../components/ReaderHeading';
 import { Layout } from '../components/Layout';
 import { TableOfContents } from '../components/TableOfContents';
 import type { ContentPage, SiteInfo } from '../lib/content';
@@ -16,14 +17,11 @@ export function CustomPage({
   rendered: RenderedMarkdown;
 }) {
   return (
-    <Layout site={site} navPages={navPages}>
+    <Layout site={site} navPages={navPages} currentPath={`/pages/${encodeURIComponent(page.slug)}/`}>
       <article>
-        <h1 className="text-3xl font-bold tracking-tight">{page.title}</h1>
+        <ReaderHeading label="页面" title={page.title} />
         <TableOfContents headings={rendered.toc} label="页面目录" />
-        <div
-          className="prose prose-neutral mt-6 max-w-none dark:prose-invert"
-          dangerouslySetInnerHTML={{ __html: rendered.html }}
-        />
+        <div className="prose reader-reading mt-6 max-w-none" dangerouslySetInnerHTML={{ __html: rendered.html }} />
       </article>
     </Layout>
   );

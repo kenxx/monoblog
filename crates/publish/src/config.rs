@@ -19,20 +19,6 @@ pub(crate) fn nonempty_env(name: &str) -> Option<String> {
         .filter(|value| !value.trim().is_empty())
 }
 
-fn default_web_dir() -> PathBuf {
-    let mut candidates = Vec::new();
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            candidates.extend([dir.join("web"), dir.join("../web"), dir.join("../../web")]);
-        }
-    }
-    candidates.push(PathBuf::from("web"));
-    candidates
-        .into_iter()
-        .find(|path| path.is_dir())
-        .unwrap_or_else(|| PathBuf::from("web"))
-}
-
 impl PublishConfig {
     pub fn from_args(args: impl IntoIterator<Item = String>) -> Result<Self> {
         let mut web_dir = nonempty_env("MONOBLOG_WEB_DIR").map(PathBuf::from);
@@ -52,7 +38,7 @@ impl PublishConfig {
             }
         }
         let web_dir = web_dir
-            .unwrap_or_else(default_web_dir)
+            .unwrap_or_else(monoblog_core::publication::default_web_dir)
             .canonicalize()
             .context("web directory not found; set --web-dir or MONOBLOG_WEB_DIR")?;
         let database_url = database_url.unwrap_or_else(|| {

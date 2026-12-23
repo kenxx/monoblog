@@ -52,7 +52,7 @@ pub fn slugify(title: &str, prefix: &str) -> String {
         } else {
             "post"
         };
-        format!("{prefix}-{}", chrono::Utc::now().timestamp())
+        format!("{prefix}-{}", crate::clock::now().unix_timestamp())
     } else {
         out
     }

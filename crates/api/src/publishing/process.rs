@@ -3,7 +3,7 @@
 use sqlx::ConnectOptions;
 use std::{
     collections::VecDeque,
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Output, Stdio},
     time::Duration,
 };
@@ -11,6 +11,7 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 
 /// 构建输出只在内存保留最后 64 KiB（stdout / stderr 分别限额）。
 pub(crate) const BUILD_LOG_MAX_BYTES: usize = 64 * 1024;
+pub(crate) use monoblog_core::publication::PENDING_JOURNAL as JOURNAL;
 
 #[derive(Clone, Debug)]
 pub(crate) enum Publisher {
@@ -87,6 +88,42 @@ pub(crate) async fn run_publisher(
     publisher: &Publisher,
     timeout: Duration,
     database_url: Option<&str>,
+    web_dir: Option<&Path>,
+) -> Result<Output, String> {
+    publisher_command(publisher, timeout, database_url, web_dir, false).await
+}
+
+pub(crate) async fn recover_if_pending(
+    publisher: &Publisher,
+    web_dir: &Path,
+) -> Result<(), String> {
+    if !matches!(publisher, Publisher::Native(_)) || !web_dir.join(JOURNAL).is_file() {
+        return Ok(());
+    }
+    let result = publisher_command(
+        publisher,
+        Duration::from_secs(30),
+        None,
+        Some(web_dir),
+        true,
+    )
+    .await?;
+    if result.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "publication reconciliation failed: {}",
+            String::from_utf8_lossy(&result.stderr)
+        ))
+    }
+}
+
+async fn publisher_command(
+    publisher: &Publisher,
+    timeout: Duration,
+    database_url: Option<&str>,
+    web_dir: Option<&Path>,
+    reconcile: bool,
 ) -> Result<Output, String> {
     // 转绝对路径后再切 cwd，避免兼容脚本的相对路径被拼接两次。
     let path = publisher
@@ -104,6 +141,12 @@ pub(crate) async fn run_publisher(
             cmd
         }
     };
+    if let Some(web_dir) = web_dir {
+        cmd.env("MONOBLOG_WEB_DIR", web_dir);
+    }
+    if reconcile {
+        cmd.arg("--reconcile");
+    }
     cmd.stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -168,6 +211,7 @@ pub(crate) async fn run_publish_script(
         &Publisher::Script(script.to_path_buf()),
         timeout,
         database_url,
+        None,
     )
     .await
 }

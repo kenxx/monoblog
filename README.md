@@ -1,5 +1,7 @@
 # monoblog
 
+部署、备份和恢复见 [部署与恢复手册](OPERATIONS.md)，版本发布见其 [GitHub Actions + Changesets 章节](OPERATIONS.md#版本发布github-actions--changesets)。
+
 个人博客系统（单人自用）：Rust 底座 + React 预渲染静态前台 + SPA 写作后台。
 计划书见 `~/workspace/your_files/blog-system-plan/blog-system-plan.pdf`。
 
@@ -7,11 +9,12 @@
 
 - **公开站**：多页静态站（非 SPA），Vite + React + TS + Tailwind。代码部署时预编译
   renderer 和浏览器资源；内容发布时从数据库快照增量生成 HTML（含表格、Mermaid SVG、代码高亮）。
+  阅读页与相册共享页头、页脚和配色；看图工作台、直方图与地图也随系统浅色／深色切换。
 - **后台**：SPA 写作台（`/admin`，由 Rust 服务托管），默认所见即所得，支持 Markdown 源码、双栏预览、数学公式输入、
   图片粘贴默认存到本地 data，也可在后台启用 S3；点击文章「发布」即保存并上线。
 - **Rust**：Axum API（管理/评论/上传签名/内容发布）+ SQLite + 一致内容快照 + 原子发布。
 - **评论**：自建，站点级总开关默认**关闭**，可逐篇文章开启，人工审核后展示。
-- **相册**：独立于文章，后台上传管理，前台三级浏览页。
+- **相册**：前台照片墙、看图弹窗和独立单张页；支持缩略图条、RGB/亮度直方图和拍摄信息。
 - **文章相册**：默认隐藏；开启后自动汇总已发布文章的封面与正文图片，大图页可阅读原文。
 - **AI 写作**：AI SDK 接入模型，assistant-ui 提供带当前草稿上下文的聊天；支持标题、slug、分类、标签、摘要和正文建议。
 
@@ -65,8 +68,8 @@ monoblog/
 ## 前置要求
 
 - Rust 1.94.0（`rustup` 按 `rust-toolchain.toml` 安装）+ C 编译器（SQLite 需要）
-- Node.js 22.22.2 / 24.15.0 以上，或 26+；仓库 `.nvmrc` 固定 22.22.2
-- pnpm 12.9.1（`web/package.json` 固定版本；使用 Corepack 或安装对应版本的 pnpm）
+- Node.js 22.22.2 / 24.15.0 以上，或 26+；仓库 `.nvmrc` 固定 22.23.5
+- pnpm 12.17.0（`web/package.json` 固定版本；使用 Corepack 或安装对应版本的 pnpm）
 - 原生内容发布目前支持 macOS、Linux 等 Unix 平台；非 Unix 平台会明确拒绝发布
 
 依赖安装使用 `pnpm install --frozen-lockfile`；Rust 使用已提交的 `Cargo.lock` 和
@@ -183,6 +186,16 @@ renderer 环境或网站产物。备份时保留数据库和整个 `data` 目录
 删除文章/相册记录不会自动删除已上传文件。若公开站由外部静态服务托管，需同源反代
 `/uploads` 到 Rust 服务。
 
+### 本地草稿恢复
+
+写作台会将未保存的文章表单保留在同浏览器、同站点的本地存储中；各编辑标签页保留独立副本。
+重新打开文章时可选择恢复或丢弃；恢复仅载入编辑器，不会提交到服务器或自动发布。
+如果副本基于更早的服务器版本，写作台会标明并要求你核对后手动保存。服务器在同一写事务内检查
+版本和保存内容，可防止不同标签页或设备上的旧版本覆盖更新内容。
+
+副本会跨刷新、重启和登出保留，不是加密备份。共享浏览器请不要保留私密草稿；浏览器禁用存储、
+配额已满或清理站点数据时，恢复副本可能无法保存或被删除。
+
 ## AI 写作配置
 
 先编译前端代码，在后台「设置 → AI 写作」选择供应商、填写模型 ID 和 API Key，勾选
@@ -196,8 +209,8 @@ renderer 环境或网站产物。备份时保留数据库和整个 `data` 目录
 时必须提供新密钥或明确清除旧密钥。配置存于私有 SQLite 数据库，不进入通用站点设置、
 内容快照、公开页面、renderer 环境或发布日志。保存后下次 AI 请求使用新配置，无需重启。
 
-标题和标签文字后提供 AI 小按钮；slug 和分类输入右侧提供生成按钮，摘要右上侧提供
-生成按钮，正文工具栏内提供润色图标，与格式按钮一起排列和换行。标签数量可选
+标题、slug、分类与标签的 AI 小按钮在各自控件的右侧；摘要使用右上角，
+正文润色跟随编辑工具栏，与格式按钮一起排列和换行。标签数量可选
 1–10 个，默认 5 个；分类和标签优先复用已有名称，新名称随文章保存创建。每项操作
 先展示建议，点击应用才修改草稿；请求期间或建议展示后编辑过草稿，需要重新生成，
 迟到结果不会覆盖后续修改。AI slug 根据标题和正文生成简短英文链接，原有中文拼音
@@ -264,6 +277,15 @@ COOKIE_SECURE=true \
 指向 `<MONOBLOG_WEB_DIR>/dist`，并通过同源反代访问 `/api`、`/admin` 和 `/uploads`。
 `dist-admin` 独立于公开站 release。
 部署的目录、生产依赖和配置先准备齐全，再执行首次内容发布。
+
+### 文章写入并发保护
+
+管理 API 返回文章的整数 `revision`。更新、删除、发布和撤回已有文章时，调用方必须传
+`If-Match: "<revision>"`，其中整数来自此前读到的该篇文章或最近一次成功的写入响应。
+缺少版本返回 HTTP 428，版本已变返回 HTTP 412；应重新读取、比较差异之后再操作，不应
+自动用最新版本重试并覆盖。新建文章无此要求。旧版调用方需随新版 API 一同升级。
+后台编辑器遇到冲突会保留输入，本地草稿恢复副本使用当前服务器 revision 标记基线，
+在输入停顿、持续输入检查点或页面离开时写入。旧版恢复副本仍可手动恢复，但会提醒先核对。
 
 ## 内容发布
 
@@ -334,7 +356,7 @@ Live Photo 请从照片应用导出「未修改的原件」，一次选中同名
 静态原件、MOV 原件和网页播放 MP4 分别保留，单独上传的 MOV 则按普通视频处理。
 
 上述服务端转换需要安装 ImageMagick（启用 HEIC、AVIF、WebP、TIFF 解码）及 FFmpeg（含 libx264/AAC）并让 API 可执行。
-macOS 可用 `brew install imagemagick ffmpeg`；本机验证版本为 ImageMagick 7.1.2-29、FFmpeg 9.0.1。
+macOS 可用 `brew install imagemagick ffmpeg`；短片转换已在 FFmpeg 7.1 验证，输出保持显示比例并使用方形像素。
 部署环境也须提供这些工具；缺少工具或文件解码失败会明确提示，普通可解码照片仍可直接上传。
 转换在私有临时目录执行，限制并发、内存、尺寸和超时；不会把媒体转换放进网站发布流程。
 测试素材和可复现下载/验证命令见 [媒体测试说明](scripts/media-fixtures/README.md)。
@@ -349,6 +371,14 @@ macOS 可用 `brew install imagemagick ffmpeg`；本机验证版本为 ImageMagi
 正文图片，按文章发布时间倒序排列。同一文章重复使用同一张图只显示一次；多篇
 文章使用同一张图时分别保留文章来源。点击图片查看大图，再点「阅读原文」进入文章。
 草稿、导航页、未引用的上传文件不会进入文章相册。
+普通相册的看图弹窗在宽屏默认打开信息栏，窄屏可点「媒体信息」展开。直方图依据可读取的预览像素近似计算，不是 RAW 直方图。浏览器仅在显示信息时按需读取公开原图头部（至多 512 KiB）；不读取 GPS、设备序列号或作者字段。原图没有 EXIF、格式不支持或图片存储未开放跨域读取时，信息栏保留可取得的项目并说明缺失；这不会影响图片展示或视频播放。
+
+### 公站相册地点（可选）
+
+暗房右侧的地点卡仅使用明确列入 `web/src/lib/photo-inspector/public-locations.json` 的**公开约略位置**，不从原图 EXIF 读 GPS。文件默认为空；例如要将相册 `coast` 中编号 `42` 的照片标记在里斯本附近，可加 `{"coast/42":{"name":"里斯本附近","lat":38.72,"lon":-9.14}}`，然后重新构建和发布。最好填写城市或地区代表点，而不是精确拍摄点。页面会将输入限制在两位小数。
+
+内嵌地图使用 [Natural Earth 1:50m 陆地数据](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_50m_land.geojson)（[公有领域](https://www.naturalearthdata.com/about/terms-of-use/)），以量化、差分压缩后的轮廓包随站点提供；只有点击“打开地图”才访问 OpenStreetMap。地点卡与原图下载相互独立：如果公开原图本身带 GPS，访客下载后仍可读到，发布前应使用去除位置元数据的公开副本。
+
 关闭开关并更新网站后，文章相册入口、索引、大图页面和 sitemap 链接都会移除，
 旧相册页面返回 404。旧版快照缺少此设置时同样默认隐藏。
 
@@ -446,8 +476,8 @@ SYNC_CMD='rsync -av "$MONOBLOG_DIST/" user@host:/var/www/' \
 | POST | /api/admin/login · /api/admin/logout | 单账号登录/登出（限速） |
 | GET/POST | /api/admin/posts | 列表（status/q/分页）· 新建 |
 | POST | /api/admin/slug | 预览拼音 slug，`{text}` → `{slug}`，最多 1000 字符 |
-| GET/PUT/DELETE | /api/admin/posts/:id | 详情（含 tags）· 更新 · 硬删除 |
-| POST | /api/admin/posts/:id/publish · /unpublish | 发布/撤回 |
+| GET/PUT/DELETE | /api/admin/posts/:id | 详情（含 tags 与 revision）· 更新/硬删除（需 If-Match） |
+| POST | /api/admin/posts/:id/publish · /unpublish | 发布/撤回（需 If-Match） |
 | GET | /api/admin/pages | 导航页（is_page=1）列表 |
 | POST | /api/admin/pages/reorder | `{ids}` 完整导航页 ID 顺序，事务校验并更新；返回 `{pages}` |
 | GET/POST · PUT/DELETE | /api/admin/categories[/:id] | 分类管理 |
@@ -501,9 +531,28 @@ node scripts/smoke-test.mjs --skip-code-build
 node scripts/media-smoke.mjs
 ```
 
+如需运行 CI 中的响应式浏览器集成，请先在 `web` 安装
+`pnpm exec playwright install --with-deps chromium webkit`（Linux），并在仓库根目录执行
+`node scripts/smoke-test.mjs --skip-code-build --browser`。测试使用相同的临时部署，
+覆盖桌面、窄窗口、Android / iPhone 模拟视口，以及 iPad 横竖屏模拟视口下的
+公开站导航与阅读、后台文章设置、编辑及草稿恢复。浏览器引擎与模拟视口不等于实机验收。
+
 前端使用 Oxlint 检查默认正确性规则，Oxfmt 统一格式；CI 同步执行这两项检查。
 在 `web` 中运行 `pnpm lint:fix` 自动修复可修复的问题，`pnpm format` 写入格式化结果。
 构建产物、发布目录、渲染缓存和内容快照不参与检查，锁文件不做手工格式化。
+
+CI 将依赖安全审计与代码/集成验证分为独立任务。审计运行 `pnpm audit` 和
+`cargo deny --locked --all-features check advisories`，每次提交和每周按相同锁文件检查，
+不阻止并行构建和集成验证。原有 `check` 汇总两者，任何任务失败、取消或跳过均不通过。
+RustSec 命中应区分实际启用功能与锁定版本，升级后验证签名、数据库与旧会话兼容；
+不要靠忽略公告解决。第三方 CI Action 固定提交 SHA。
+`web/pnpm-workspace.yaml` 拒绝发布未满一天的 npm 依赖；仅对仍请求受影响
+KaTeX、Undici、postcss-selector-parser 的路径用正式修复版。上游版本出危险范围后删除覆盖并重验。
+相册 EXIF 解析器保持固定版本、按需加载和前缀读取；更换它之前先用损坏 JPEG、
+忽略 Range 的响应及取消请求等用例验证，不因为发布日期较旧而草率替换。
+ProseMirror history 1.5.1 / view 1.42.6 暂固定（包括传递 view），避免撤销选择
+书签和中文 IME 的回归；下一次升级先跑写作历史、格式快捷键和组合输入测试。
+jsdom 跨主版本和不同格式化结果的 Oxfmt 升级分开验证，不混入业务补丁。
 
 `smoke-test.mjs` 使用临时数据库和隔离的 `MONOBLOG_WEB_DIR`，不改项目中的
 `dist`。默认先执行一次 `pnpm build`，并验证编译不会打开不存在的数据库；上面的

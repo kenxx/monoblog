@@ -58,17 +58,22 @@ function TitleFields(
   >,
 ) {
   const { disabled } = props;
+  const titleId = useId();
   const slugId = useId();
   const summaryId = useId();
   return (
     <>
-      <Field label="标题" labelAction={aiAction(props, 'title')}>
-        <Input
-          value={props.form.title}
-          placeholder="文章标题"
-          disabled={disabled}
-          onChange={(event) => props.updateForm({ title: event.target.value })}
-        />
+      <Field label="标题" htmlFor={titleId}>
+        <InputButtonGroup>
+          <Input
+            id={titleId}
+            value={props.form.title}
+            placeholder="文章标题"
+            disabled={disabled}
+            onChange={(event) => props.updateForm({ title: event.target.value })}
+          />
+          {aiAction(props, 'title')}
+        </InputButtonGroup>
       </Field>
       <Field label={props.slugLocked ? 'slug（发布后固定）' : 'slug（中文自动转拼音）'} htmlFor={slugId}>
         <InputButtonGroup>
@@ -122,6 +127,8 @@ export function ArticleMetadataPanel(props: Props) {
   const { disabled } = props;
   const [open, setOpen] = useState(props.savedId == null);
   const categoryId = useId();
+  const tagId = useId();
+  const tagHintId = useId();
   const metadata = props.metadata;
   function patchMetadata(patch: Record<string, unknown>) {
     props.updateForm((current) => ({ content: writeMetadata(current.content, patch) }));
@@ -130,9 +137,10 @@ export function ArticleMetadataPanel(props: Props) {
     <details
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
-      className="rounded-lg bg-neutral-50/60"
+      data-article-metadata=""
+      className="min-w-0"
     >
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium">
+      <summary className="flex cursor-pointer list-none items-center gap-2 py-3 text-sm font-medium">
         <IconFileInfo size={18} aria-hidden="true" />
         文章信息
         <span className="min-w-0 flex-1 truncate font-normal text-neutral-500">
@@ -140,7 +148,7 @@ export function ArticleMetadataPanel(props: Props) {
         </span>
         <IconChevronDown size={16} className={open ? 'rotate-180' : ''} aria-hidden="true" />
       </summary>
-      <fieldset disabled={disabled || Boolean(props.metadataError)} className="space-y-4 px-4 pb-4">
+      <fieldset disabled={disabled || Boolean(props.metadataError)} className="min-w-0 space-y-4 pb-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <TitleFields {...props} disabled={disabled || Boolean(props.metadataError)} />
         </div>
@@ -172,15 +180,23 @@ export function ArticleMetadataPanel(props: Props) {
               {aiAction(props, 'category')}
             </InputButtonGroup>
           </Field>
-          <Field label="标签（逗号分隔）" labelAction={aiAction(props, 'tags')} hint="未创建的标签会随文章一起保存。">
-            <Input
-              value={(
-                metadata?.tags ??
-                props.allTags.filter((tag) => props.form.tagIds.includes(tag.id)).map((tag) => tag.name)
-              ).join(', ')}
-              placeholder="tag-1, tag-2"
-              onChange={(event) => patchMetadata({ tags: event.target.value })}
-            />
+          <Field label="标签（逗号分隔）" htmlFor={tagId}>
+            <InputButtonGroup>
+              <Input
+                id={tagId}
+                aria-describedby={tagHintId}
+                value={(
+                  metadata?.tags ??
+                  props.allTags.filter((tag) => props.form.tagIds.includes(tag.id)).map((tag) => tag.name)
+                ).join(', ')}
+                placeholder="tag-1, tag-2"
+                onChange={(event) => patchMetadata({ tags: event.target.value })}
+              />
+              {aiAction(props, 'tags')}
+            </InputButtonGroup>
+            <p id={tagHintId} className="mt-1 text-xs text-neutral-500">
+              未创建的标签会随文章一起保存。
+            </p>
           </Field>
         </div>
       </fieldset>
@@ -237,7 +253,7 @@ export function ArticleMetadataSidebar(props: Props) {
         onCreated={props.addTag}
         onBusyChange={props.onTagCreating}
         disabled={disabled}
-        labelAction={aiAction(props, 'tags')}
+        trailingAction={aiAction(props, 'tags')}
         onToggle={(tagId) =>
           props.updateForm((current) => ({
             tagIds: current.tagIds.includes(tagId)

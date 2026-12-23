@@ -107,3 +107,40 @@ exit 7
     assert!(!error.contains("backend-access-key"));
     assert!(!error.contains("backend-secret-key"));
 }
+
+#[tokio::test]
+async fn staged_s3_and_pointer_use_separate_objects_without_legacy_deletion() {
+    let (_dir, config, _pool) = fixture().await;
+    let target = S3Sync::Legacy("test-only-bucket".into());
+    let stage = versioned_stage_command(
+        OsStr::new("fake-aws"),
+        &config,
+        &config.web_dir,
+        &target,
+        "release-example",
+    );
+    let promote = versioned_pointer_command(
+        OsStr::new("fake-aws"),
+        &config,
+        &config.web_dir.join("private-manifest"),
+        &target,
+    );
+    let args = |command: &Command| {
+        command
+            .as_std()
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+    };
+    let staged = args(&stage);
+    assert_eq!(staged[1], "sync");
+    assert_eq!(
+        staged[3],
+        "s3://test-only-bucket/site-releases/release-example/"
+    );
+    assert!(!staged.iter().any(|arg| arg == "--delete"));
+    let switched = args(&promote);
+    assert_eq!(switched[1], "cp");
+    assert_eq!(switched[3], "s3://test-only-bucket/site-current.json");
+    assert!(switched.iter().any(|arg| arg == "no-cache"));
+}

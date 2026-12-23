@@ -85,11 +85,14 @@ async fn slug_preview_matches_created_articles_and_draft_explicit_chinese_paths(
     let url = format!("/api/admin/posts/{}", duplicate["id"]);
     let (status, updated) = call(
         &app,
-        json_req(
-            "PUT",
-            &url,
-            Some(&cookie),
-            Some(json!({ "slug": "中文路径" })),
+        super::articles::versioned(
+            json_req(
+                "PUT",
+                &url,
+                Some(&cookie),
+                Some(json!({ "slug": "中文路径" })),
+            ),
+            &duplicate,
         ),
     )
     .await;
@@ -97,11 +100,14 @@ async fn slug_preview_matches_created_articles_and_draft_explicit_chinese_paths(
     assert_eq!(updated["slug"], "zhong-wen-lu-jing");
     let (status, _) = call(
         &app,
-        json_req(
-            "PUT",
-            &url,
-            Some(&cookie),
-            Some(json!({ "slug": "ascii_invalid" })),
+        super::articles::versioned(
+            json_req(
+                "PUT",
+                &url,
+                Some(&cookie),
+                Some(json!({ "slug": "ascii_invalid" })),
+            ),
+            &updated,
         ),
     )
     .await;

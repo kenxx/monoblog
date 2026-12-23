@@ -1,3 +1,4 @@
+import { ReaderHeading } from '../components/ReaderHeading';
 import { Layout } from '../components/Layout';
 import type { ContentPage, ContentPost, ContentTag, SiteInfo } from '../lib/content';
 import { PostListRow } from '../components/PostListRow';
@@ -14,20 +15,17 @@ export function TagIndexPage({
   counts: Map<string, number>;
 }) {
   return (
-    <Layout site={site} navPages={navPages}>
-      <h1 className="mb-6 text-2xl font-bold tracking-tight">标签</h1>
+    <Layout site={site} navPages={navPages} currentPath="/tags/">
+      <ReaderHeading label="浏览" title="标签" />
       {tags.length === 0 ? (
-        <p className="text-neutral-500">还没有标签。</p>
+        <p className="reader-meta">还没有标签。</p>
       ) : (
         <ul className="flex flex-wrap gap-2">
           {tags.map((t) => (
             <li key={t.id}>
-              <a
-                href={`/tags/${encodeURIComponent(t.slug)}/`}
-                className="inline-block rounded-full border border-neutral-200 px-3 py-1 text-sm text-neutral-700 hover:border-sky-500 hover:text-sky-700 dark:border-neutral-700 dark:text-neutral-300"
-              >
+              <a href={`/tags/${encodeURIComponent(t.slug)}/`} className="reader-tag text-sm">
                 {t.name}
-                <span className="ml-1 text-neutral-400">×{counts.get(t.slug) ?? 0}</span>
+                <span className="reader-count">×{counts.get(t.slug) ?? 0}</span>
               </a>
             </li>
           ))}
@@ -49,18 +47,19 @@ export function TagPage({
   posts: ContentPost[];
 }) {
   return (
-    <Layout site={site} navPages={navPages}>
-      <p className="text-sm text-neutral-500">
-        <a href="/tags/" className="hover:underline">
-          标签
-        </a>{' '}
-        /
-      </p>
-      <h1 className="mb-6 mt-1 text-2xl font-bold tracking-tight">{tag.name}</h1>
+    <Layout site={site} navPages={navPages} sectionPath="/tags/">
+      <ReaderHeading
+        label={
+          <a className="reader-link" href="/tags/">
+            标签
+          </a>
+        }
+        title={tag.name}
+      />
       {posts.length === 0 ? (
-        <p className="text-neutral-500">这个标签下还没有文章。</p>
+        <p className="reader-meta">这个标签下还没有文章。</p>
       ) : (
-        <ul className="space-y-3">
+        <ul className="reader-collection">
           {posts.map((p) => (
             <PostListRow key={p.id} post={p} />
           ))}

@@ -3,6 +3,9 @@
 //! 反垃圾基线（计划书第 9 章）：内容 ≤ 2000 字符、链接数 ≤ 3、
 //! 同一 IP 每小时最多 10 次提交。邮箱只存不公开。
 
+mod page;
+pub use page::{admin_page, commentable_post_id, public_page};
+
 use crate::models::{AdminComment, Comment, CommentStatus, NewComment, PublicComment};
 use crate::{utc_now_iso, Error};
 use sha2::{Digest, Sha256};
@@ -77,8 +80,7 @@ pub async fn submit_comment(
     // 先取得写锁，确保并发请求不能同时通过配额检查。
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     let hash = ip_hash(ip);
-    let since = (chrono::Utc::now() - chrono::Duration::hours(1))
-        .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let since = crate::clock::ago_one_hour_iso();
     let n: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM comments WHERE ip_hash = ? AND created_at > ?")
             .bind(&hash)
@@ -127,24 +129,7 @@ pub async fn list_comments(
     pool: &SqlitePool,
     status: Option<&str>,
 ) -> Result<Vec<AdminComment>, Error> {
-    if let Some(s) = status {
-        if CommentStatus::parse(s).is_none() {
-            return Err(Error::InvalidInput(
-                "status must be pending|approved|rejected|spam".into(),
-            ));
-        }
-    }
-    let rows = sqlx::query_as::<_, AdminComment>(
-        "SELECT c.id, c.post_id, p.title AS post_title, c.author_name, c.author_email,
-                c.content, c.status, c.created_at
-         FROM comments c JOIN posts p ON p.id = c.post_id
-         WHERE (?1 IS NULL OR c.status = ?1)
-         ORDER BY c.id DESC",
-    )
-    .bind(status)
-    .fetch_all(pool)
-    .await?;
-    Ok(rows)
+    Ok(admin_page(pool, status, None, None, 100).await?.items)
 }
 
 /// 审核：设置评论状态。
@@ -197,14 +182,7 @@ pub async fn list_approved_comments(
     pool: &SqlitePool,
     post_id: i64,
 ) -> Result<Vec<PublicComment>, Error> {
-    let rows = sqlx::query_as::<_, PublicComment>(
-        "SELECT author_name, content, created_at FROM comments
-         WHERE post_id = ? AND status = 'approved' ORDER BY id ASC",
-    )
-    .bind(post_id)
-    .fetch_all(pool)
-    .await?;
-    Ok(rows)
+    Ok(public_page(pool, post_id, None, 100).await?.items)
 }
 
 #[cfg(test)]

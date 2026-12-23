@@ -29,6 +29,8 @@ const ACTION_LABEL: Record<CommentAction, string> = {
 export function CommentsPage() {
   const [status, setStatus] = useState<CommentStatus>('pending');
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [nextCursor, setNextCursor] = useState<number | null>(null);
   const [comments, setComments] = useState<CommentDto[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -46,25 +48,38 @@ export function CommentsPage() {
   const visibleIds = visibleComments.map((comment) => comment.id);
   const visibleSelected = selected.filter((id) => visibleIds.includes(id));
 
-  const load = useCallback(async () => {
-    const request = ++requests.current;
-    setLoading(true);
-    setError('');
-    try {
-      const res = await adminApi.listComments(status);
-      if (request !== requests.current) return;
-      setComments(res.comments);
-      setSelected([]);
-    } catch (err) {
-      if (request !== requests.current) return;
-      setError(err instanceof Error ? err.message : '加载失败');
-    } finally {
-      if (request === requests.current) setLoading(false);
-    }
-  }, [status]);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(query.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const load = useCallback(
+    async (before?: number) => {
+      const request = ++requests.current;
+      setLoading(true);
+      setError('');
+      try {
+        const res =
+          before === undefined && !debouncedQuery
+            ? await adminApi.listComments(status)
+            : await adminApi.listComments(status, before, debouncedQuery || undefined);
+        if (request !== requests.current) return;
+        setComments((previous) => (before === undefined ? res.comments : [...previous, ...res.comments]));
+        setNextCursor(res.next_cursor ?? null);
+        if (before === undefined) setSelected([]);
+      } catch (err) {
+        if (request !== requests.current) return;
+        setError(err instanceof Error ? err.message : '加载失败');
+      } finally {
+        if (request === requests.current) setLoading(false);
+      }
+    },
+    [status, debouncedQuery],
+  );
 
   useEffect(() => {
     setComments([]);
+    setNextCursor(null);
     setSelected([]);
     void load();
     return () => {
@@ -250,6 +265,11 @@ export function CommentsPage() {
             </ListItem>
           ))}
         </List>
+      )}
+      {nextCursor !== null && (
+        <Btn disabled={busy || loading} onClick={() => void load(nextCursor)}>
+          {loading ? '加载中…' : '加载更多评论'}
+        </Btn>
       )}
     </ManagementPage>
   );

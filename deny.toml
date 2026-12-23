@@ -1,0 +1,7 @@
+[advisories]
+version = 2
+# Follow the full active dependency graph; do not hide advisory IDs or yanked releases.
+unmaintained = "all"
+yanked = "deny"
+unused-ignored-advisory = "deny"
+ignore = []

@@ -2,26 +2,41 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+    branches: [main]
+  schedule:
+    - cron: "27 19 * * 1"
+
+# Avoid duplicate branch push and PR builds; retain exact main commit checks for releases.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  check:
-    runs-on: ubuntu-latest
+  validation:
+    name: Code and integration
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
-          version: 12.9.1
+          version: 12.17.0
+      - name: Install release tools and test release metadata
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm release:check
+          pnpm release:test
       - name: Source file length
         run: node scripts/check-source-lines.mjs
       - name: Install project Rust toolchain
@@ -43,6 +58,52 @@ jobs:
           pnpm typecheck
           pnpm test
           pnpm build
-          pnpm audit
-      - name: API and content publishing integration
-        run: node scripts/smoke-test.mjs --skip-code-build
+      - name: Install browser engines for responsive smoke
+        working-directory: web
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: API, content publishing and responsive browser integration
+        run: node scripts/smoke-test.mjs --skip-code-build --browser
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: 12.17.0
+      - name: Audit release tooling lockfile
+        run: pnpm audit
+      - name: Audit committed npm lockfile
+        if: ${{ !cancelled() }}
+        working-directory: web
+        run: pnpm audit
+      - name: Audit committed Rust lockfile
+        if: ${{ !cancelled() }}
+        uses: EmbarkStudios/cargo-deny-action@17aeb3c839e42274e2b8adf721c8c65edfdc74dd # v2
+        with:
+          rust-version: 1.94.0
+          arguments: --locked --all-features
+          command: check advisories
+
+  # Preserve the existing required check name while requiring both independent jobs.
+  check:
+    needs: [validation, audit]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require code, integration and dependency audit success
+        env:
+          VALIDATION_RESULT: ${{ needs.validation.result }}
+          AUDIT_RESULT: ${{ needs.audit.result }}
+        run: |
+          test "$VALIDATION_RESULT" = success
+          test "$AUDIT_RESULT" = success

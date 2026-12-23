@@ -1,0 +1,53 @@
+.photo-map-frame {
+  margin-top: 0.65rem;
+  overflow: hidden;
+  border: 1px solid var(--reader-line);
+  border-radius: 0.25rem;
+  background:
+    linear-gradient(90deg, var(--reader-line) 1px, transparent 1px),
+    linear-gradient(var(--reader-line) 1px, transparent 1px), var(--reader-map-water);
+  background-position: center;
+  background-size: 18px 18px;
+}
+.photo-map-frame svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.photo-map-land {
+  fill: var(--reader-map-land);
+  stroke: var(--reader-map-edge);
+  stroke-width: 0.8;
+}
+.photo-map-pin {
+  fill: var(--reader-accent);
+  stroke: var(--reader-surface);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 4px var(--reader-shadow));
+}
+.photo-map-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+  font-size: 0.75rem;
+}
+.photo-map-footer small {
+  display: block;
+  color: var(--inspector-muted);
+  font-variant-numeric: tabular-nums;
+}
+.photo-map-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  flex: none;
+  color: var(--reader-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.photo-inspector .photo-map-credit {
+  margin-top: 0;
+  font-size: 0.63rem;
+}

@@ -1,0 +1,19 @@
+{
+  "name": "monoblog",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Release tooling for the Rust MonoBlog workspace; not an npm package",
+  "packageManager": "pnpm@12.17.0",
+  "scripts": {
+    "changeset": "changeset",
+    "version:release": "changeset version && node scripts/release.mjs sync",
+    "release:plan": "node scripts/release.mjs plan",
+    "release:publish": "node scripts/release.mjs publish",
+    "release:check": "node scripts/release.mjs check",
+    "release:test": "node --test scripts/release/*.test.mjs"
+  },
+  "devDependencies": {
+    "@changesets/cli": "3.0.3",
+    "@iarna/toml": "2.2.5"
+  }
+}

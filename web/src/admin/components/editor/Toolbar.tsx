@@ -171,7 +171,7 @@ export function Toolbar(props: Props) {
       <div
         role="toolbar"
         aria-label="正文格式"
-        className="flex flex-wrap items-center gap-0.5 rounded-lg bg-neutral-50/70 p-1.5"
+        className="editor-format-toolbar flex flex-wrap items-center gap-0.5 rounded-lg bg-neutral-50/70 p-1.5"
       >
         <Tool
           icon={IconArrowBackUp}

@@ -6,12 +6,12 @@ use crate::{
 };
 use axum::{
     extract::{Path, Query, State},
-    http::StatusCode,
+    http::{header::IF_MATCH, HeaderMap, StatusCode},
     response::IntoResponse,
     Json,
 };
 use monoblog_core::{
-    models::{NewPost, PostDetail, PostPatch},
+    models::{NewPost, PostDetail, PostPatch, PostStatus},
     posts,
 };
 use serde::Deserialize;
@@ -65,13 +65,9 @@ pub(crate) async fn create_post(
     State(state): State<AppState>,
     Json(input): Json<NewPost>,
 ) -> impl IntoResponse {
-    let post = match posts::create_post(&state.db, &input).await {
-        Ok(p) => p,
-        Err(e) => return map_core_err(e).into_response(),
-    };
-    match post_detail_or_404(&state, post.id).await {
-        Ok(d) => (StatusCode::CREATED, Json(json!(d))).into_response(),
-        Err(e) => e.into_response(),
+    match posts::create_post_detail(&state.db, &input).await {
+        Ok(detail) => (StatusCode::CREATED, Json(json!(detail))).into_response(),
+        Err(e) => map_core_err(e).into_response(),
     }
 }
 
@@ -85,58 +81,89 @@ pub(crate) async fn get_post(
     }
 }
 
-pub(crate) async fn update_post(
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-    Json(patch): Json<PostPatch>,
-) -> impl IntoResponse {
-    match posts::update_post(&state.db, id, &patch).await {
-        Ok(Some(_)) => match post_detail_or_404(&state, id).await {
-            Ok(d) => (StatusCode::OK, Json(json!(d))).into_response(),
-            Err(e) => e.into_response(),
-        },
+fn expected_revision(headers: &HeaderMap) -> Result<i64, (StatusCode, Json<Value>)> {
+    let header = headers.get(IF_MATCH).ok_or_else(|| {
+        err(
+            StatusCode::PRECONDITION_REQUIRED,
+            "article revision required; reload the editor",
+        )
+    })?;
+    let value = header
+        .to_str()
+        .ok()
+        .and_then(|s| s.strip_prefix('"'))
+        .and_then(|s| s.strip_suffix('"'))
+        .and_then(|s| s.parse::<i64>().ok())
+        .filter(|value| *value > 0);
+    value.ok_or_else(|| err(StatusCode::BAD_REQUEST, "invalid article revision"))
+}
+
+fn mutation_result(
+    result: Result<Option<PostDetail>, monoblog_core::Error>,
+) -> axum::response::Response {
+    match result {
+        Ok(Some(detail)) => (StatusCode::OK, Json(json!(detail))).into_response(),
         Ok(None) => err(StatusCode::NOT_FOUND, "post not found").into_response(),
         Err(e) => map_core_err(e).into_response(),
     }
 }
 
+pub(crate) async fn update_post(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    headers: HeaderMap,
+    Json(patch): Json<PostPatch>,
+) -> impl IntoResponse {
+    let revision = match expected_revision(&headers) {
+        Ok(revision) => revision,
+        Err(e) => return e.into_response(),
+    };
+    mutation_result(posts::update_post_if_current(&state.db, id, revision, &patch).await)
+}
+
 pub(crate) async fn delete_post(
     State(state): State<AppState>,
     Path(id): Path<i64>,
+    headers: HeaderMap,
 ) -> impl IntoResponse {
-    match posts::delete_post(&state.db, id).await {
+    let revision = match expected_revision(&headers) {
+        Ok(revision) => revision,
+        Err(e) => return e.into_response(),
+    };
+    match posts::delete_post_if_current(&state.db, id, revision).await {
         Ok(true) => (StatusCode::OK, Json(json!({ "ok": true }))).into_response(),
         Ok(false) => err(StatusCode::NOT_FOUND, "post not found").into_response(),
         Err(e) => map_core_err(e).into_response(),
     }
 }
 
+async fn set_post_status(
+    state: &AppState,
+    id: i64,
+    headers: HeaderMap,
+    status: PostStatus,
+) -> axum::response::Response {
+    let revision = match expected_revision(&headers) {
+        Ok(revision) => revision,
+        Err(e) => return e.into_response(),
+    };
+    mutation_result(posts::set_status_if_current(&state.db, id, revision, status).await)
+}
+
 pub(crate) async fn publish_post(
     State(state): State<AppState>,
     Path(id): Path<i64>,
+    headers: HeaderMap,
 ) -> impl IntoResponse {
-    match posts::publish_post(&state.db, id).await {
-        Ok(Some(_)) => match post_detail_or_404(&state, id).await {
-            Ok(d) => (StatusCode::OK, Json(json!(d))).into_response(),
-            Err(e) => e.into_response(),
-        },
-        Ok(None) => err(StatusCode::NOT_FOUND, "post not found").into_response(),
-        Err(e) => map_core_err(e).into_response(),
-    }
+    set_post_status(&state, id, headers, PostStatus::Published).await
 }
 
 pub(crate) async fn unpublish_post(
     State(state): State<AppState>,
     Path(id): Path<i64>,
+    headers: HeaderMap,
 ) -> impl IntoResponse {
-    match posts::unpublish_post(&state.db, id).await {
-        Ok(Some(_)) => match post_detail_or_404(&state, id).await {
-            Ok(d) => (StatusCode::OK, Json(json!(d))).into_response(),
-            Err(e) => e.into_response(),
-        },
-        Ok(None) => err(StatusCode::NOT_FOUND, "post not found").into_response(),
-        Err(e) => map_core_err(e).into_response(),
-    }
+    set_post_status(&state, id, headers, PostStatus::Draft).await
 }
 
 /// 自定义导航页列表（is_page = 1，含草稿）。

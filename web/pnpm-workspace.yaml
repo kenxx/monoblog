@@ -1,2 +1,22 @@
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
+
 allowBuilds:
   esbuild@0.28.2: true
+
+overrides:
+  # Keep the entire editor on one EditorView type until upstream IME/history regressions are resolved.
+  prosemirror-view: 1.42.6
+  # Remove when the remaining consumers no longer request these vulnerable ranges.
+  # Mermaid / rehype-katex / micromark: GHSA-238p-pmpm-9mq7; 0.18.11 is deprecated.
+  katex@<0.18.2: 0.18.10
+  # Keep patched releases inside each installed Undici major.
+  undici@>=7.0.0 <7.30.1: 7.30.2
+  undici@>=8.0.0 <8.12.2: 8.12.3
+  # GHSA-rj75-hqrm-r3gf: requested by @tailwindcss/typography.
+  postcss-selector-parser@>=6.0.0 <6.1.6: 6.1.6
+  # Security fixes in transitive dependencies; remove when upstream ranges permit them.
+  cross-spawn@>=7.0.0 <7.1.1: 7.1.1
+  parse5@>=7.0.0 <8.1.1: 8.1.1
+  es-toolkit@>=1.26.0 <1.53.1: 1.53.1
+  dompurify@<3.5.0: 3.5.2

@@ -18,25 +18,27 @@ async fn run_hook(mut command: Command, label: &str) -> Result<()> {
     Ok(())
 }
 
-pub(crate) async fn custom_sync_and_purge(config: &PublishConfig) -> Result<()> {
+async fn configured_hook(config: &PublishConfig, script: &str, name: &str) -> Result<()> {
     let root = config.web_dir.parent().unwrap_or(&config.web_dir);
-    if let Some(sync) = &config.sync_cmd {
-        let mut command = Command::new("bash");
-        command
-            .arg("-c")
-            .arg(sync)
-            .current_dir(root)
-            .env("MONOBLOG_DIST", config.web_dir.join("dist"));
-        run_hook(command, "SYNC_CMD").await?;
-    }
-    if let Some(purge) = &config.purge_cmd {
-        let mut command = Command::new("bash");
-        command
-            .arg("-c")
-            .arg(purge)
-            .current_dir(root)
-            .env("MONOBLOG_DIST", config.web_dir.join("dist"));
-        run_hook(command, "PURGE_CMD").await?;
+    let mut command = Command::new("bash");
+    command
+        .arg("-c")
+        .arg(script)
+        .current_dir(root)
+        .env("MONOBLOG_DIST", config.web_dir.join("dist"));
+    run_hook(command, name).await
+}
+
+pub(crate) async fn purge(config: &PublishConfig) -> Result<()> {
+    if let Some(script) = &config.purge_cmd {
+        configured_hook(config, script, "PURGE_CMD").await?;
     }
     Ok(())
+}
+
+pub(crate) async fn custom_sync_and_purge(config: &PublishConfig) -> Result<()> {
+    if let Some(script) = &config.sync_cmd {
+        configured_hook(config, script, "SYNC_CMD").await?;
+    }
+    purge(config).await
 }

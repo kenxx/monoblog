@@ -17,8 +17,17 @@ export async function readFixture(directory, entry) {
   assert.ok(path.startsWith(`${resolve(directory)}/`), `fixture escapes directory: ${entry.path}`);
   assert.ok(mediaMime(entry.path), `unknown MIME for ${entry.path}`);
   const bytes = await readFile(path);
-  assert.equal(bytes.length, entry.bytes, `fixture size changed: ${entry.path}`);
-  assert.equal(sha256(bytes), entry.sha256, `fixture hash changed: ${entry.path}`);
+  const hash = sha256(bytes);
+  if (hash === entry.sha256 || entry.url || !entry.recipe) {
+    assert.equal(bytes.length, entry.bytes, `fixture size changed: ${entry.path}`);
+    assert.equal(hash, entry.sha256, `fixture hash changed: ${entry.path}`);
+  } else {
+    // Local derivations can encode differently across toolchains. The verifier
+    // decodes them and checks format and dimensions, then records their hash.
+    const report = JSON.parse(await readFile(join(directory, 'verification.json'), 'utf8'));
+    const verified = report.files?.find((file) => file.path === entry.path);
+    assert.equal(verified?.sha256, hash, `verify the generated fixture again: ${entry.path}`);
+  }
   return bytes;
 }
 

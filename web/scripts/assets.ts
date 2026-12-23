@@ -3,7 +3,10 @@ import { resolve, sep } from 'node:path';
 
 export interface SiteAssets {
   styles: string[];
+  mathStyle?: string;
+  galleryStyle?: string;
   tableSort: string;
+  galleryViewer: string;
   codeTools: string;
   comments: string;
 }
@@ -38,7 +41,7 @@ export function loadAssets(clientDir: string): SiteAssets {
     if (!value || typeof value.file !== 'string') throw new Error(`Missing manifest entry: ${key}`);
     return value;
   };
-  const styles = new Set([url(entry('src/main.css').file)]);
+  const styles = new Set([url(entry('src/reader-entry.css').file)]);
   const visited = new Set<string>();
   const script = (key: string): string => {
     const value = entry(key);
@@ -52,5 +55,14 @@ export function loadAssets(clientDir: string): SiteAssets {
   const comments = script('src/comments.ts');
   const tableSort = script('src/enhancements/table-sort.ts');
   const codeTools = script('src/enhancements/code-tools.ts');
-  return { styles: [...styles], tableSort, codeTools, comments };
+  const galleryViewer = script('src/enhancements/gallery-viewer.ts');
+  return {
+    styles: [...styles],
+    mathStyle: url(entry('src/math.css').file),
+    galleryStyle: url(entry('src/gallery-entry.css').file),
+    tableSort,
+    codeTools,
+    comments,
+    galleryViewer,
+  };
 }

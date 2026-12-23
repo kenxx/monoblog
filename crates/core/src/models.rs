@@ -42,6 +42,7 @@ impl PostStatus {
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct Post {
     pub id: i64,
+    pub revision: i64,
     pub slug: String,
     pub title: String,
     pub content_md: String,
@@ -337,9 +338,10 @@ pub struct AdminComment {
     pub created_at: String,
 }
 
-/// 公开评论：只含可公开的三个字段。
+/// 公开评论：只含可公开字段。
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct PublicComment {
+    pub id: i64,
     pub author_name: String,
     pub content: String,
     pub created_at: String,

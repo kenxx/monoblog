@@ -4,6 +4,7 @@
 use monoblog_core::article_gallery;
 use monoblog_core::models::*;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
 use std::collections::HashMap;
 
@@ -15,6 +16,8 @@ const EXPORT_VERSION: u32 = 2;
 struct ExportDoc {
     version: u32,
     generated_at: String,
+    #[serde(skip)]
+    publication_revision: String,
     site: ExportSite,
     posts: Vec<ExportPost>,
     pages: Vec<ExportPage>,
@@ -238,12 +241,19 @@ async fn build_export_doc(pool: &SqlitePool) -> anyhow::Result<ExportDoc> {
     let all_albums: Vec<Album> = sqlx::query_as("SELECT * FROM albums ORDER BY sort_order, id")
         .fetch_all(&mut *tx)
         .await?;
+    let mut photos_by_album: HashMap<i64, Vec<Photo>> = HashMap::new();
+    let photos: Vec<Photo> =
+        sqlx::query_as("SELECT * FROM photos ORDER BY album_id, sort_order, id")
+            .fetch_all(&mut *tx)
+            .await?;
+    for photo in photos {
+        photos_by_album
+            .entry(photo.album_id)
+            .or_default()
+            .push(photo);
+    }
     for a in all_albums {
-        let photos: Vec<Photo> =
-            sqlx::query_as("SELECT * FROM photos WHERE album_id = ? ORDER BY sort_order, id")
-                .bind(a.id)
-                .fetch_all(&mut *tx)
-                .await?;
+        let photos = photos_by_album.remove(&a.id).unwrap_or_default();
         // 封面：指定照片或排序首张的静态缩略图；旧数据没有缩略图时用 url。
         let cover_url = a
             .cover_photo_id
@@ -282,10 +292,12 @@ async fn build_export_doc(pool: &SqlitePool) -> anyhow::Result<ExportDoc> {
         });
     }
 
+    let publication_revision = monoblog_core::publication::revision(&mut tx).await?;
     tx.commit().await?;
     Ok(ExportDoc {
         version: EXPORT_VERSION,
         generated_at: monoblog_core::utc_now_iso(),
+        publication_revision,
         site,
         posts: posts_out,
         pages: pages_out,
@@ -300,6 +312,35 @@ async fn build_export_doc(pool: &SqlitePool) -> anyhow::Result<ExportDoc> {
 pub async fn snapshot_json(pool: &SqlitePool) -> anyhow::Result<Vec<u8>> {
     let doc = build_export_doc(pool).await?;
     Ok(serde_json::to_vec_pretty(&doc)?)
+}
+
+/// 指纹只比较静态站的内容输入，不受导出时间、后台草稿或发布记录影响。
+fn version_of(doc: &mut ExportDoc) -> anyhow::Result<String> {
+    let timestamp = std::mem::take(&mut doc.generated_at);
+    let serialized = serde_json::to_vec(&doc);
+    doc.generated_at = timestamp;
+    Ok(hex::encode(Sha256::digest(serialized?)))
+}
+
+pub async fn content_version(pool: &SqlitePool) -> anyhow::Result<String> {
+    version_of(&mut build_export_doc(pool).await?)
+}
+
+pub async fn versioned_snapshot_json(pool: &SqlitePool) -> anyhow::Result<(Vec<u8>, String)> {
+    let mut doc = build_export_doc(pool).await?;
+    let version = version_of(&mut doc)?;
+    Ok((serde_json::to_vec_pretty(&doc)?, version))
+}
+
+/// 发布版本与文档从同一 SQLite 读取事务获得。
+pub async fn publication_snapshot(pool: &SqlitePool) -> anyhow::Result<(Vec<u8>, String, String)> {
+    let mut doc = build_export_doc(pool).await?;
+    let version = version_of(&mut doc)?;
+    Ok((
+        serde_json::to_vec_pretty(&doc)?,
+        version,
+        doc.publication_revision,
+    ))
 }
 
 /// 接受完整 SQLite URL 或数据库文件路径，不重复添加前缀。

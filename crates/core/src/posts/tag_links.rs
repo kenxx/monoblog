@@ -52,12 +52,20 @@ pub(super) async fn set_post_tags_in_transaction(
 
 /// 取一篇文章的标签（按 tag id 排序）。
 pub async fn tags_for_post(pool: &SqlitePool, post_id: i64) -> Result<Vec<Tag>, Error> {
+    let mut conn = pool.acquire().await?;
+    tags_for_post_on(&mut conn, post_id).await
+}
+
+pub(super) async fn tags_for_post_on(
+    conn: &mut SqliteConnection,
+    post_id: i64,
+) -> Result<Vec<Tag>, Error> {
     let tags = sqlx::query_as::<_, Tag>(
         "SELECT t.* FROM tags t JOIN post_tags pt ON pt.tag_id = t.id
          WHERE pt.post_id = ? ORDER BY t.id",
     )
     .bind(post_id)
-    .fetch_all(pool)
+    .fetch_all(conn)
     .await?;
     Ok(tags)
 }

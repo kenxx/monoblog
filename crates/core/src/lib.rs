@@ -1,4 +1,4 @@
-//! monoblog-core: 数据模型、SQLite 访问、Markdown 渲染。
+//! monoblog-core: 数据模型、SQLite 访问与领域逻辑。
 //!
 //! 约定（来自计划书第 5 章）：
 //! - 只按 SQLite 写普通 SQL，不做跨库抽象层；
@@ -11,12 +11,13 @@ pub mod albums;
 pub mod article_gallery;
 pub mod auth;
 pub mod categories;
+mod clock;
 pub mod comments;
 pub mod db;
-pub mod markdown;
 pub mod media;
 pub mod models;
 pub mod posts;
+pub mod publication;
 pub mod s3;
 pub mod settings;
 pub mod slug;
@@ -28,7 +29,7 @@ mod test_support;
 
 /// 当前 UTC 时间的 ISO8601 文本（`2026-10-04T05:30:00Z`），入库统一用它。
 pub fn utc_now_iso() -> String {
-    chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+    clock::now_iso()
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -39,6 +40,8 @@ pub enum Error {
     Migrate(#[from] sqlx::migrate::MigrateError),
     #[error("invalid input: {0}")]
     InvalidInput(String),
+    #[error("the article has changed; reload before retrying")]
+    PostRevisionConflict,
     #[error("auth error: {0}")]
     Auth(String),
     /// 触发限频（API 层转 429）。

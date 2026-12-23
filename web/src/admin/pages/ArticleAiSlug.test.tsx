@@ -26,6 +26,7 @@ vi.mock('../components/MarkdownEditor', () => ({
   MarkdownEditor: ({ metadataEditor }: { metadataEditor: ReactNode }) => <div>{metadataEditor}</div>,
 }));
 const post: PostDto = {
+  revision: 1,
   id: 9,
   title: '中文文章',
   slug: 'original',
@@ -90,6 +91,7 @@ describe('AI slug 与文章提交', () => {
     expect(mocks.updatePost).toHaveBeenCalledWith(
       9,
       expect.objectContaining({ slug: 'writing-with-rust', title: post.title }),
+      expect.any(Number),
     );
     const saved = mocks.updatePost.mock.calls[0][1] as PostPatch;
     expect(readMetadata(saved.content_md!).metadata?.slug).toBe('writing-with-rust');

@@ -1,0 +1,478 @@
+@import './photo-map.css';
+
+/* Photo count, captions and thumbnail rails must not create an intrinsic-width track. */
+.gallery-viewer-shell {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+}
+.photo-inspector {
+  --inspector-paper: var(--reader-surface);
+  --inspector-ink: var(--reader-ink);
+  --inspector-muted: var(--reader-muted);
+  --inspector-rule: var(--reader-line);
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--inspector-paper);
+  color: var(--inspector-ink);
+  padding: clamp(0.8rem, 2vw, 1.3rem);
+}
+.photo-inspector[hidden],
+.photo-inspector [hidden],
+.gallery-filmstrip[hidden] {
+  display: none;
+}
+.photo-inspector h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.8rem;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+.photo-inspector h2 svg {
+  color: var(--reader-accent);
+}
+.photo-inspector section {
+  margin-top: 0.8rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--inspector-rule);
+}
+.photo-inspector h3 {
+  font-size: 0.81rem;
+  font-weight: 650;
+}
+.photo-inspector p {
+  color: var(--inspector-muted);
+  font-size: 0.74rem;
+}
+.photo-inspector p:not(:empty) {
+  margin-top: 0.42rem;
+}
+.photo-histogram header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.photo-histogram header > div {
+  display: flex;
+  gap: 0.25rem;
+}
+.photo-inspector .photo-histogram button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 42px;
+  height: 36px;
+  border-radius: 0.42rem;
+  padding-inline: 0.25rem;
+  color: var(--inspector-ink);
+  background: var(--reader-raised);
+  font-size: 0.72rem;
+}
+.photo-inspector .photo-histogram button[aria-pressed='true'] {
+  background: var(--reader-accent-bg);
+}
+.photo-histogram canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin-top: 0.55rem;
+  border: 1px solid var(--inspector-rule);
+  border-radius: 0.45rem;
+  background: var(--reader-stage);
+}
+.photo-inspector .photo-histogram canvas[hidden] {
+  display: none;
+}
+.photo-histogram-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.25rem;
+  color: var(--inspector-muted);
+  font-size: 0.66rem;
+}
+.photo-histogram:has(canvas[hidden]) .photo-histogram-axis {
+  display: none;
+}
+.photo-inspector dl {
+  margin-top: 0.4rem;
+  font-size: 0.76rem;
+}
+.photo-inspector dl > div {
+  display: grid;
+  grid-template-columns: minmax(4.25rem, 0.85fr) minmax(0, 1.25fr);
+  gap: 0.5rem;
+  padding-block: 0.28rem;
+}
+.photo-inspector dt {
+  color: var(--inspector-muted);
+}
+.photo-inspector dd {
+  margin: 0;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.gallery-filmstrip {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  justify-content: safe center;
+  gap: 0.35rem;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 0.13rem 0.2rem 0.2rem;
+}
+.gallery-viewer .gallery-filmstrip button {
+  width: clamp(40px, 5vw, 64px);
+  height: clamp(36px, 4vw, 50px);
+  padding: 2px;
+  border: 1px solid var(--reader-line);
+  border-radius: 0.4rem;
+  overflow: hidden;
+}
+.gallery-filmstrip button[aria-current='true'] {
+  border-color: var(--reader-accent);
+  background: var(--reader-accent-bg);
+}
+.gallery-filmstrip img {
+  width: 100%;
+  height: 100%;
+  border-radius: 0.23rem;
+  object-fit: cover;
+}
+.gallery-single {
+  display: grid;
+  margin-inline: auto;
+  max-width: 74rem;
+  gap: 1rem;
+}
+.gallery-single > figure {
+  min-width: 0;
+  width: 100%;
+}
+.gallery-single > .photo-inspector {
+  align-self: start;
+  margin-top: 1rem;
+  border: 1px solid var(--reader-line);
+  border-radius: 0.48rem;
+}
+@media (width >= 56rem) {
+  .gallery-single:has(> .photo-inspector:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+}
+.photo-inspector .photo-exposure-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.3rem;
+  margin-top: 0.7rem;
+}
+.photo-inspector .photo-exposure-strip[hidden] {
+  display: none;
+}
+.photo-inspector .photo-exposure-strip > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.08rem;
+  border-radius: 0.45rem;
+  background: var(--reader-raised);
+  text-align: center;
+  padding: 0.35rem 0.12rem;
+}
+.photo-inspector .photo-exposure-strip dt {
+  font-size: 0.65rem;
+}
+.photo-inspector .photo-exposure-strip dd {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+/* Darkroom: independent full-height inspection surface and a left-only film rail. */
+.gallery-viewer {
+  --darkroom-bg: var(--reader-bg);
+  --darkroom-edge: var(--reader-line);
+  --darkroom-accent: var(--reader-accent);
+  --darkroom-muted: var(--reader-muted);
+  width: min(calc(100% - 2rem), 105rem);
+  height: calc(100dvh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border-color: var(--darkroom-edge);
+  border-radius: 0.65rem;
+  color: var(--reader-ink);
+  background: var(--darkroom-bg);
+}
+.gallery-viewer::backdrop {
+  background: var(--reader-backdrop, #1c313aa6);
+}
+.gallery-viewer .gallery-viewer-shell {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.gallery-workbench {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+.gallery-workbench-toolbar,
+.gallery-workbench-status {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.gallery-workbench-toolbar {
+  padding: 0.55rem 1rem;
+  background: var(--reader-surface);
+  border-bottom: 1px solid var(--darkroom-edge);
+}
+.gallery-workbench-identity {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 0.65rem;
+}
+.gallery-workbench-mark {
+  display: grid;
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  place-items: center;
+  border: 1px solid var(--reader-line);
+  border-radius: 0.25rem;
+  color: var(--darkroom-accent);
+  background: var(--reader-accent-bg);
+}
+.gallery-workbench-heading {
+  min-width: 0;
+}
+.gallery-workbench-heading p,
+.gallery-workbench-status,
+.photo-inspector-index,
+.photo-inspector h3 small,
+.gallery-filmstrip button > span {
+  font-family: var(--reader-mono);
+  font-variant-numeric: tabular-nums;
+}
+.gallery-workbench-heading p {
+  font-size: 0.66rem;
+  font-weight: 650;
+  letter-spacing: 0.13em;
+  color: var(--darkroom-accent);
+}
+.gallery-workbench-heading p span {
+  color: var(--darkroom-muted);
+}
+.gallery-workbench-heading h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(0.93rem, 1.6vw, 1.15rem);
+}
+.gallery-viewer .gallery-workbench button {
+  border: 1px solid transparent;
+  border-radius: 0.3rem;
+  color: var(--reader-ink);
+  background: transparent;
+}
+.gallery-viewer .gallery-workbench button:not(:disabled):hover,
+.gallery-viewer .gallery-workbench button[aria-expanded='true'],
+.gallery-viewer .gallery-workbench button[aria-pressed='true'] {
+  border-color: var(--reader-accent);
+  color: var(--darkroom-accent);
+  background: var(--reader-accent-bg);
+}
+.gallery-viewer button:focus-visible,
+.gallery-viewer a:focus-visible {
+  outline-color: var(--darkroom-accent);
+}
+.gallery-viewer .gallery-viewer-body {
+  padding: clamp(0.5rem, 1.7vw, 1.4rem);
+  background:
+    radial-gradient(ellipse at center, var(--reader-raised), transparent 77%),
+    radial-gradient(circle, var(--reader-line) 0.7px, transparent 0.8px) 0 0 / 12px 12px,
+    var(--reader-stage);
+}
+.gallery-viewer .gallery-viewer-media {
+  background: var(--reader-mat);
+  border: 1px solid var(--reader-line);
+  box-shadow: 0 12px 40px var(--reader-shadow);
+  scrollbar-width: thin;
+}
+.gallery-viewer .gallery-viewer-media:not([data-zoomed]) :is(img, video) {
+  max-height: 100%;
+}
+.gallery-workbench-rail {
+  min-width: 0;
+  background: var(--reader-surface);
+  border-top: 1px solid var(--darkroom-edge);
+}
+.gallery-workbench-status {
+  padding-inline: 1rem;
+  min-height: 2.2rem;
+  font-size: 0.73rem;
+  color: var(--darkroom-muted);
+}
+.gallery-viewer .gallery-workbench-status a {
+  font-family: system-ui, sans-serif;
+  color: var(--darkroom-accent);
+}
+.gallery-status-dot {
+  display: inline-block;
+  margin-inline-end: 0.28rem;
+  width: 0.37rem;
+  height: 0.37rem;
+  background: var(--darkroom-accent);
+  box-shadow: 0 0 0.7rem var(--reader-shadow);
+  border-radius: 50%;
+}
+.gallery-viewer .gallery-workbench .gallery-filmstrip {
+  display: flex;
+  justify-content: safe center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.75rem 0.7rem;
+}
+.gallery-viewer .gallery-workbench .gallery-filmstrip[hidden] {
+  display: none;
+}
+.gallery-viewer .gallery-workbench .gallery-filmstrip button {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 0.9rem;
+  gap: 0.12rem;
+  width: clamp(49px, 6vw, 88px);
+  height: clamp(53px, 5.7vw, 74px);
+  padding: 3px;
+  border-color: var(--darkroom-edge);
+  color: var(--darkroom-muted);
+  background: var(--reader-stage);
+}
+.gallery-filmstrip button > span {
+  font-size: 0.65rem;
+  line-height: 1;
+}
+.gallery-viewer .gallery-workbench .gallery-filmstrip button[aria-current='true'] {
+  border-color: var(--darkroom-accent);
+  color: var(--darkroom-accent);
+  background: var(--reader-accent-bg);
+}
+.photo-inspector {
+  padding: 0.85rem 1.05rem 1.1rem;
+  scrollbar-width: thin;
+}
+.photo-inspector h2 {
+  margin: 0;
+  min-height: 2.55rem;
+  font-size: 0.96rem;
+}
+.photo-inspector-index {
+  margin-inline-start: auto;
+  color: var(--inspector-muted);
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+}
+.photo-inspector h2 svg {
+  color: var(--reader-accent);
+}
+.photo-inspector section {
+  margin-top: 0.65rem;
+}
+.photo-inspector h3 small {
+  color: var(--inspector-muted);
+  font-size: 0.57rem;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+}
+.photo-inspector .photo-histogram button,
+.photo-inspector .photo-exposure-strip > div,
+.photo-histogram canvas {
+  border-radius: 0.23rem;
+}
+.photo-inspector .photo-histogram button[aria-pressed='true'] {
+  background: var(--reader-accent-bg);
+  color: var(--reader-accent);
+}
+.photo-histogram canvas {
+  background: var(--reader-stage);
+}
+.photo-inspector .photo-exposure-strip > div {
+  border: 1px solid var(--reader-line);
+  background: var(--reader-raised);
+}
+.photo-inspector .photo-exposure-strip dd {
+  font-family: var(--reader-mono);
+  color: var(--reader-accent);
+}
+@media (width >= 56rem) {
+  .gallery-viewer .gallery-viewer-shell:has(> .photo-inspector:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) clamp(17.25rem, 25vw, 23rem);
+  }
+  .gallery-viewer-shell > .photo-inspector {
+    border-inline-start: 1px solid var(--darkroom-edge);
+  }
+}
+@media (width < 56rem) {
+  .gallery-viewer .gallery-viewer-shell:has(> .photo-inspector:not([hidden])) {
+    grid-template-rows: minmax(0, 1fr) minmax(0, min(48dvh, 25rem));
+  }
+  .gallery-viewer-shell > .photo-inspector {
+    border-top: 1px solid var(--darkroom-edge);
+    padding-bottom: max(1.1rem, env(safe-area-inset-bottom));
+  }
+}
+@media (width < 40rem) {
+  .gallery-viewer {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .gallery-workbench-toolbar {
+    padding: max(0.35rem, env(safe-area-inset-top)) 0.55rem 0.35rem;
+  }
+  .gallery-workbench-heading p span {
+    display: none;
+  }
+  .gallery-viewer .gallery-viewer-body {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    gap: 0;
+    padding: 0.45rem 0.35rem;
+  }
+  .gallery-viewer .gallery-viewer-body button {
+    grid-area: 1 / 1;
+    translate: 0;
+    margin-inline: 0.24rem;
+    background: var(--reader-surface);
+  }
+  .gallery-viewer .gallery-viewer-body [data-gallery-prev] {
+    justify-self: start;
+  }
+  .gallery-viewer .gallery-viewer-body [data-gallery-next] {
+    justify-self: end;
+  }
+  .gallery-viewer .gallery-workbench .gallery-filmstrip button {
+    height: 48px;
+  }
+  .gallery-viewer-actions {
+    gap: 0.06rem;
+  }
+  .gallery-workbench-status {
+    padding-inline: 0.5rem;
+  }
+  .gallery-workbench-rail {
+    padding-bottom: max(0.15rem, env(safe-area-inset-bottom));
+  }
+  .gallery-viewer-shell > .photo-inspector .photo-histogram button {
+    min-width: 44px;
+    height: 44px;
+  }
+}

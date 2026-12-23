@@ -130,3 +130,58 @@ async fn runtime_live_photo_heic_and_mov_create_browser_derivatives_without_chan
         motion
     );
 }
+
+#[tokio::test]
+#[ignore = "requires FFmpeg with libx264 and ImageMagick 7 installed locally"]
+async fn runtime_anamorphic_video_keeps_display_ratio_with_square_pixels() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("anamorphic.mp4");
+    let mut generate = Command::new("ffmpeg");
+    generate
+        .args([
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=s=720x480:r=8:d=0.5",
+            "-vf",
+            "setsar=4/3",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+        ])
+        .arg(&input);
+    process::run(generate, "FFmpeg", Duration::from_secs(10))
+        .await
+        .unwrap();
+
+    let bytes = tokio::fs::read(&input).await.unwrap();
+    let output = convert("video", Bytes::from(bytes), &Tools::from_env())
+        .await
+        .unwrap();
+    let mp4 = dir.path().join("square.mp4");
+    tokio::fs::write(&mp4, output.video.unwrap()).await.unwrap();
+    let mut probe = Command::new("ffprobe");
+    probe
+        .args([
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=width,height,sample_aspect_ratio",
+            "-of",
+            "json",
+        ])
+        .arg(mp4);
+    let output = process::run(probe, "FFprobe", Duration::from_secs(10))
+        .await
+        .unwrap();
+    let output: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    let stream = &output["streams"][0];
+    assert_eq!(stream["width"], 720);
+    assert_eq!(stream["height"], 360);
+    assert_eq!(stream["sample_aspect_ratio"], "1:1");
+}

@@ -1,5 +1,5 @@
 .editor-document {
-  min-height: 440px;
+  min-height: clamp(14rem, 60dvh, 27.5rem);
   outline: none;
   padding: 1.25rem;
   line-height: 1.85;
@@ -15,9 +15,26 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
+.editor-source {
+  height: clamp(14rem, 60dvh, 30rem);
+}
+@container article-editor (width < 48rem) {
+  .editor-surface[data-preview-only] .editor-format-toolbar,
+  .editor-source-split[data-pane='source'] .editor-split-preview,
+  .editor-source-split[data-pane='preview'] .editor-split-source {
+    display: none;
+  }
+}
 @container article-editor (min-width: 48rem) {
   .editor-source-split {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .editor-split-controls {
+    display: none;
+  }
+  .editor-split-preview {
+    max-height: 30rem;
+    border-inline-start: 1px solid var(--color-neutral-200);
   }
 }
 /* The shared input ring belongs to standalone fields; the editor has one border. */

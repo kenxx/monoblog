@@ -181,19 +181,48 @@ async function boot(mount: HTMLElement): Promise<void> {
   mount.append(title, listWrap, formWrap);
   buildForm(mount, slug, apiBase);
 
-  try {
-    const res = await fetch(`${apiBase}/api/public/posts/${encodeURIComponent(slug)}/comments`);
-    if (res.status === 404) {
-      // 服务端已关闭本篇评论：整个评论区不上屏
-      mount.remove();
-      return;
+  let rows: CommentItem[] = [];
+  let cursor: number | null = null;
+  let loading = false;
+  const more = el('button', 'comments-submit', '加载更多评论') as HTMLButtonElement;
+  more.type = 'button';
+  more.hidden = true;
+  mount.insertBefore(more, formWrap);
+  const status = el('p', 'comments-empty');
+  status.setAttribute('role', 'status');
+  mount.insertBefore(status, formWrap);
+
+  async function load(after: number | null) {
+    if (loading) return;
+    loading = true;
+    more.disabled = true;
+    status.textContent = '';
+    try {
+      const suffix = after === null ? '' : `?after=${after}`;
+      const res = await fetch(`${apiBase}/api/public/posts/${encodeURIComponent(slug ?? '')}/comments${suffix}`);
+      if (res.status === 404) {
+        mount.remove();
+        return;
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data: unknown = await res.json();
+      const incoming = normalizeComments(data);
+      rows = after === null ? incoming : [...rows, ...incoming];
+      renderList(mount, rows);
+      const next = (data as { next_cursor?: unknown } | null)?.next_cursor;
+      cursor = typeof next === 'number' && Number.isSafeInteger(next) && next > (after ?? 0) ? next : null;
+      more.hidden = cursor === null;
+    } catch {
+      status.textContent = after === null ? '评论加载失败，请稍后刷新重试。' : '未能加载更多评论，请重试。';
+    } finally {
+      loading = false;
+      more.disabled = false;
     }
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    renderList(mount, normalizeComments(await res.json()));
-  } catch {
-    const list = mount.querySelector('[data-comments-list]');
-    if (list) list.appendChild(el('p', 'comments-empty', '评论加载失败，请稍后刷新重试。'));
   }
+  more.addEventListener('click', () => {
+    if (cursor !== null) void load(cursor);
+  });
+  await load(null);
 }
 
 function init(): void {

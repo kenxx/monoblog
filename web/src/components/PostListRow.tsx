@@ -5,13 +5,10 @@ import { formatDate } from '../lib/date';
 export function PostListRow({ post }: { post: ContentPost }) {
   return (
     <li className="flex items-baseline gap-3">
-      <time dateTime={post.publishedAt ?? ''} className="shrink-0 text-sm text-neutral-500">
+      <time dateTime={post.publishedAt ?? ''} className="shrink-0 text-sm reader-meta">
         {formatDate(post.publishedAt)}
       </time>
-      <a
-        href={`/posts/${encodeURIComponent(post.slug)}/`}
-        className="font-medium text-sky-700 hover:underline dark:text-sky-400"
-      >
+      <a href={`/posts/${encodeURIComponent(post.slug)}/`} className="font-medium reader-link">
         {post.title}
       </a>
     </li>

@@ -27,6 +27,7 @@ const opts = {
     styles: ['/assets/site.css'],
     tableSort: '/assets/table.js',
     codeTools: '/assets/code.js',
+    galleryViewer: '/assets/gallery.js',
     comments: '/assets/comments.js',
   },
 };
@@ -77,7 +78,8 @@ describe('公开相册媒体', () => {
     expect(grid).not.toContain('<video');
     const index = await html(content, 'albums/index.html');
     expect(index).toContain('src="/uploads/thumb.webp"');
-    expect(index).not.toContain('/uploads/play.mp4');
+    expect(index).toContain('data-video="/uploads/play.mp4"');
+    expect(index).not.toContain('<video');
     const detail = await html(content, 'albums/trip/1/index.html');
     expect(detail).toContain(
       '<video src="/uploads/play.mp4" poster="/uploads/poster.webp" controls="" playsInline="" preload="metadata"',
@@ -105,7 +107,7 @@ describe('公开相册媒体', () => {
     expect(result).toContain('href="/uploads/motion.mov" download=""');
   });
 
-  it('播放源和原件仅使详情失效，时长仅使带badge的网格失效', () => {
+  it('按照片墙查看器及单张页的实际输出计算媒体依赖', () => {
     const before = fixture(video);
     for (const [key, value] of [
       ['videoUrl', '/uploads/new.mp4'],
@@ -113,12 +115,20 @@ describe('公开相册媒体', () => {
     ] as const) {
       const after = structuredClone(before);
       after.albums[0].photos[0][key] = value;
-      expect(changed(before, after)).toEqual(['albums/trip/1/index.html']);
+      expect(changed(before, after)).toEqual(
+        key === 'videoUrl'
+          ? ['albums/index.html', 'albums/trip/1/index.html', 'albums/trip/index.html']
+          : ['albums/trip/1/index.html'],
+      );
     }
     const duration = fixture({ ...video, durationMs: 3000 });
-    expect(changed(before, duration)).toEqual(['albums/trip/index.html']);
+    expect(changed(before, duration)).toEqual([
+      'albums/index.html',
+      'albums/trip/1/index.html',
+      'albums/trip/index.html',
+    ]);
     const live = fixture({ ...video, mediaType: 'live_photo', motionOriginalUrl: '/uploads/live.mov' });
-    expect(changed(before, live)).toEqual(['albums/trip/1/index.html', 'albums/trip/index.html']);
+    expect(changed(before, live)).toEqual(['albums/index.html', 'albums/trip/1/index.html', 'albums/trip/index.html']);
     const motion = structuredClone(live);
     motion.albums[0].photos[0].motionOriginalUrl = '/uploads/new-live.mov';
     expect(changed(live, motion)).toEqual(['albums/trip/1/index.html']);
