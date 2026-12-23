@@ -8,6 +8,7 @@ interface Step {
   uses?: string;
   with?: Record<string, string>;
   run?: string;
+  'working-directory'?: string;
   if?: string;
   env?: Record<string, string>;
   'continue-on-error'?: boolean;
@@ -30,14 +31,19 @@ describe('CI gates', () => {
     expect(audit.needs).toBeUndefined();
     expect(audit.if).toBeUndefined();
     expect(audit['continue-on-error']).toBeUndefined();
-    const step = audit.steps.find((step) => step.run === 'pnpm audit');
-    expect(step).toBeDefined();
-    expect(step?.if).toBeUndefined();
-    expect(step?.['continue-on-error']).toBeUndefined();
+    const root = audit.steps.find((step) => step.name === 'Audit release tooling lockfile');
+    expect(root?.run).toBe('pnpm audit');
+    expect(root?.if).toBeUndefined();
+    expect(root?.['continue-on-error']).toBeUndefined();
+    const web = audit.steps.find((step) => step.name === 'Audit committed npm lockfile');
+    expect(web?.run).toBe('pnpm audit');
+    expect(web?.['working-directory']).toBe('web');
+    expect(web?.if).toBe('${{ !cancelled() }}');
+    expect(web?.['continue-on-error']).toBeUndefined();
     const rust = audit.steps.find((step) => step.with?.command === 'check advisories');
     expect(rust?.uses).toMatch(/^EmbarkStudios\/cargo-deny-action@[0-9a-f]{40}$/);
     expect(rust?.with?.arguments).toContain('--locked');
-    expect(rust?.if).toBeUndefined();
+    expect(rust?.if).toBe('${{ !cancelled() }}');
     expect(rust?.['continue-on-error']).toBeUndefined();
   });
 

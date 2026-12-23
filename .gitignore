@@ -24,3 +24,7 @@ data/
 .vscode/
 *.swp
 .DS_Store
+
+# Root release tools and archives
+/node_modules/
+/dist/

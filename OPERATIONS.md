@@ -48,3 +48,11 @@
 - `monoblog-publish --prune --keep 3 --web-dir /srv/monoblog/web` 只列出候选；增加 `--apply` 才真正删除。仅裁剪带回执的已知 release；保留生效版本、上一回退目标和最近的明确成功版本。旧目录、临时缓存和对象存储独立处理。保留所有历史哈希不是承诺；新版仅沿用上一版产物需用的资产。
 - 旧版回执无数据库公开内容版本，设置页会显示无法核对；当前版本成功发布一次后即可核对。SQLite 版本只反映数据库中的静态站输入，不比较编译资源、环境变量和 CDN。
 - 可选 `MONOBLOG_S3_VERSIONED=1` 仅用于内置 S3 同步已启用、且你的源站明确支持按指针选前缀的部署。发布器上传到 `site-releases/<release>/`，完成本地激活后覆盖 `site-current.json`，再执行已配置的 `PURGE_CMD`。源站必须单次解析指针再路由到同一版本，固定以 `site/` 为根的现有 CDN 不会自动切换。不开启时继续沿用 `site/` 直接同步；启用自定义同步钩子时内置 S3 同步仍禁用。指针更新失败不回退本地；网络不确定时先核对实际指针；用 `monoblog-publish --retry-s3-pointer --web-dir /srv/monoblog/web` 重试当前已上传候选的指针或未完成的缓存清理，不必重建，也不会清理生产对象。远端前缀保留策略由存储运营方管理。
+
+## 版本发布（GitHub Actions + Changesets）
+ 
+- 在仓库根目录执行 `pnpm install --frozen-lockfile --ignore-scripts`，运行 `pnpm changeset`，选择 monoblog 及 patch/minor/major，填写变更说明并随改动提交。
+- 合并 main 后由 Changesets 创建版本 PR；版本 PR 同步根声明、Rust workspace、Cargo.lock 和 web/package.json 的版本，写入 CHANGELOG.md。版本 PR 的 CI 若需人工启动需在 Actions 中确认；不关闭现有审核门禁。
+- 绝不发布 npm 包。版本 PR 合并后，构建 Linux x86_64/aarch64 安装包，验证解压后的隔离站点与校验和。仅对应 main 提交的 CI 全绿时创建 Release，完整资产上传并校验后才公开。重跑不会移动已经存在的标签或改写正式发布。
+- 下载适配本机架构的 `monoblog-v<版本>-<架构>-unknown-linux-gnu.tar.gz` 和 `SHA256SUMS`，验证对应 sha256 文件或汇总清单中的该文件校验和；解压到新版本目录。包包含 Rust 二进制、编译后的 web 资源、Node 生产依赖，不包含数据库、上传、站点 release、配置凭证或 Node 运行时。运行主机需 Node 与本文所列媒体工具，Linux glibc 2.39 及以上（Ubuntu 24.04 构建环境）。
+- 按前文设置 `DATABASE_URL`、`MONOBLOG_WEB_DIR`、`PUBLISH_BIN`、`NODE_BIN` 和站点 origin，先演练数据库备份及迁移，部署过程中保留旧版本。GitHub Release 不会自动改动实际网站。

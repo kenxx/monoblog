@@ -1,6 +1,6 @@
 # monoblog
 
-部署、备份和恢复见 [部署与恢复手册](OPERATIONS.md)。
+部署、备份和恢复见 [部署与恢复手册](OPERATIONS.md)，版本发布见其 [GitHub Actions + Changesets 章节](OPERATIONS.md#版本发布github-actions--changesets)。
 
 个人博客系统（单人自用）：Rust 底座 + React 预渲染静态前台 + SPA 写作后台。
 计划书见 `~/workspace/your_files/blog-system-plan/blog-system-plan.pdf`。

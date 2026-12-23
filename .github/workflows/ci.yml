@@ -25,6 +25,11 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 12.17.0
+      - name: Install release tools and test release metadata
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm release:check
+          pnpm release:test
       - name: Source file length
         run: node scripts/check-source-lines.mjs
       - name: Install project Rust toolchain
@@ -67,7 +72,10 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 12.17.0
+      - name: Audit release tooling lockfile
+        run: pnpm audit
       - name: Audit committed npm lockfile
+        if: ${{ !cancelled() }}
         working-directory: web
         run: pnpm audit
       - name: Audit committed Rust lockfile
